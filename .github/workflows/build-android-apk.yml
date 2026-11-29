@@ -9,6 +9,12 @@ on:
       - ".github/workflows/build-android-apk.yml"
       - "expo-app/**"
       - "config/public-backend.json"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-android-apk.yml"
+      - "expo-app/**"
+      - "config/public-backend.json"
   workflow_dispatch:
 
 permissions:
@@ -32,8 +38,17 @@ jobs:
       - name: Check out app source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.event_name == 'pull_request' && 'main' || github.ref }}
+          fetch-depth: 0
 
+      - name: Verify checked-out source is current main
+        if: github.event_name == 'pull_request'
+        run: |
+          SOURCE_SHA="$(git rev-parse HEAD)"
+          MAIN_SHA="$(git ls-remote origin refs/heads/main | cut -f1)"
+          test -n "$MAIN_SHA"
+          test "$SOURCE_SHA" = "$MAIN_SHA"
+          echo "Verified APK source commit: $SOURCE_SHA"
       - name: Set up Bun for shared logic tests
         uses: oven-sh/setup-bun@v2
 
@@ -161,6 +176,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}-${{ github.run_attempt }}
+          target_commitish: ${{ github.event_name == 'pull_request' && 'main' || github.ref_name }}
           name: Android APK ${{ github.run_number }}
           prerelease: true
           draft: false
