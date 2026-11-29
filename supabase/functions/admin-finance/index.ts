@@ -401,6 +401,22 @@ Deno.serve(async (req: Request) => {
         admin.from("coupons").select("*").eq("distribution_template", true).order("created_at", { ascending: false }).limit(200),
       ]);
       if (transactions.error || coupons.error) return json({ error: "finance_data_load_failed" }, 500);
+      const templateRows = coupons.data ?? [];
+      const templateIds = templateRows.map((row: any) => row.id);
+      const { data: couponSteps, error: couponStepsError } = templateIds.length
+        ? await admin.from("coupon_usage_steps").select("coupon_id,usage_number,discount_percent").in("coupon_id", templateIds)
+        : { data: [], error: null };
+      if (couponStepsError) return json({ error: "coupon_steps_load_failed" }, 500);
+      const stepsByCoupon = new Map<string, any[]>();
+      for (const step of couponSteps ?? []) {
+        const list = stepsByCoupon.get(step.coupon_id) ?? [];
+        list.push({ use: step.usage_number, percent: Number(step.discount_percent) });
+        stepsByCoupon.set(step.coupon_id, list);
+      }
+      const couponTemplates = templateRows.map((row: any) => ({
+        ...row,
+        usage_steps: (stepsByCoupon.get(row.id) ?? []).sort((a: any, b: any) => a.use - b.use),
+      }));
       const transactionRows = transactions.data ?? [];
       const userIds = [...new Set(transactionRows.map((row: any) => row.user_id).filter(Boolean))];
       const { data: profiles, error: profilesError } = userIds.length
@@ -417,7 +433,7 @@ Deno.serve(async (req: Request) => {
         currency: "IQD",
         profiles: profileMap.get(row.user_id) ?? null,
       }));
-      return json({ transactions: walletTransactions, coupons: coupons.data ?? [] });
+      return json({ transactions: walletTransactions, coupons: couponTemplates });
     }
 
     if (body.action === "list_transactions") {
@@ -484,24 +500,34 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body.action === "save_coupon") {
+      const steps = Array.isArray(body.usage_steps) ? body.usage_steps : [];
       if ((body.id !== undefined && !uuid(body.id)) ||
           typeof body.code !== "string" || body.code.trim().length < 2 || body.code.length > 50 ||
-          !["percentage", "fixed"].includes(body.type) ||
-          typeof body.value !== "number" || !Number.isFinite(body.value) || body.value <= 0 ||
-          !Number.isInteger(body.max_uses) || body.max_uses < 1 || body.max_uses > 10000000 ||
+          !Number.isInteger(body.max_uses) || body.max_uses < 1 || body.max_uses > 1000 ||
+          !Number.isInteger(body.max_recipients) || body.max_recipients < 1 || body.max_recipients > 1000000 ||
           typeof body.active !== "boolean" ||
           typeof body.min_amount !== "number" || !Number.isFinite(body.min_amount) || body.min_amount < 0 ||
+          (body.max_discount_iqd !== null && body.max_discount_iqd !== undefined &&
+            (!Number.isSafeInteger(body.max_discount_iqd) || body.max_discount_iqd < 1)) ||
+          steps.length !== body.max_uses ||
+          steps.some((value: unknown) => typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 100) ||
           (body.expires_at !== null && body.expires_at !== undefined &&
             (typeof body.expires_at !== "string" || !Number.isFinite(Date.parse(body.expires_at))))) {
         return json({ error: "invalid_request" }, 400);
       }
       const categoryKey = ["taxi","large_vehicle","technician"].includes(String(body.category_key)) ? String(body.category_key) : "taxi";
       await requirePermission("promotions.manage");
-      return await rpc("admin_save_coupon_v3", {
-        p_id: body.id ?? null, p_code: body.code.trim().toUpperCase(),
-        p_type: body.type, p_value: body.value, p_max_uses: body.max_uses,
-        p_expires_at: body.expires_at ?? null, p_active: body.active,
-        p_min_amount: body.min_amount, p_category_key: categoryKey,
+      return await rpc("admin_save_coupon_v4", {
+        p_id: body.id ?? null,
+        p_code: body.code.trim().toUpperCase(),
+        p_max_uses: body.max_uses,
+        p_max_recipients: body.max_recipients,
+        p_expires_at: body.expires_at ?? null,
+        p_active: body.active,
+        p_min_amount: body.min_amount,
+        p_category_key: categoryKey,
+        p_max_discount_iqd: body.max_discount_iqd ?? null,
+        p_usage_steps: steps,
       });
     }
 
@@ -517,7 +543,7 @@ Deno.serve(async (req: Request) => {
       await requirePermission("promotions.read");
       const templateId = body.coupon_id === undefined || body.coupon_id === null ? null : uuid(body.coupon_id) ? body.coupon_id : undefined;
       if (templateId === undefined) return json({ error: "invalid_coupon_id" }, 400);
-      const { data, error } = await caller.rpc("admin_list_coupon_issued_codes", { p_template_id: templateId });
+      const { data, error } = await caller.rpc("admin_list_coupon_issued_codes_v2", { p_template_id: templateId });
       if (error) return json({ error: error.message }, 400);
       return json({ codes: data ?? [] });
     }
