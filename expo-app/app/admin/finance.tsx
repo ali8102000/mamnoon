@@ -4,6 +4,7 @@ import { Stack } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { palette, radius, space } from "@/styles/theme";
+import AdminCouponManager from "@/components/admin-coupon-manager";
 
 type UserRow = { id: string; full_name: string | null; phone: string | null; email: string | null };
 type Coupon = { id: string; code: string; type: string; value: number; max_uses: number; used_count?: number; active: boolean; expires_at?: string | null; min_amount?: number; category_key?: string };
@@ -197,77 +198,7 @@ export default function AdminFinanceScreen() {
         </>}
         {!canManageWallet && <Text style={s.muted}>حسابك يملك صلاحية العرض المالي فقط، ولا يملك صلاحية تسوية المحافظ.</Text>}
       </>}
-      {tab === "coupons" && <>
-        <Text style={s.title}>إدارة الكوبونات</Text>
-        <View style={s.card}>
-          <View style={s.row}>
-            <Text style={[s.cardTitle, { flex: 1 }]}>الحساب المالي لخصومات الكوبونات</Text>
-            <TouchableOpacity disabled={metricsLoading} onPress={() => void loadCouponMetrics()} style={s.small}>
-              <Text style={s.smallText}>{metricsLoading ? "جاري التحديث..." : "تحديث"}</Text>
-            </TouchableOpacity>
-          </View>
-          {!!metricsError && <Text style={s.errorText}>{metricsError}</Text>}
-          {subsidyReport ? <>
-            <View style={s.row}>
-              <View style={[s.choice, { minWidth: "45%" }]}>
-                <Text style={s.muted}>مبالغ مستحقة على المنصة</Text>
-                <Text style={s.cardTitle}>{Number(subsidyReport.payable_total ?? 0).toLocaleString("ar-IQ")} د.ع</Text>
-                <Text style={s.muted}>{Number(subsidyReport.payable_count ?? 0).toLocaleString("ar-IQ")} طلب مكتمل</Text>
-              </View>
-              <View style={[s.choice, { minWidth: "45%" }]}>
-                <Text style={s.muted}>خصومات بطلبات قيد التنفيذ</Text>
-                <Text style={s.cardTitle}>{Number(subsidyReport.pending_total ?? 0).toLocaleString("ar-IQ")} د.ع</Text>
-                <Text style={s.muted}>{Number(subsidyReport.pending_count ?? 0).toLocaleString("ar-IQ")} طلب</Text>
-              </View>
-            </View>
-            <Text style={s.muted}>خصومات ملغاة: {Number(subsidyReport.void_count ?? 0).toLocaleString("ar-IQ")}</Text>
-            <Text style={s.muted}>المبالغ المستحقة سجل محاسبي للمطابقة والتسوية، وليست إثباتاً على تحويل نقدي.</Text>
-          </> : metricsLoading ? <Text style={s.muted}>جارٍ تحميل الحساب المالي...</Text> : null}
-          <Text style={s.muted}>عدد الزبائن المؤهلين للتوزيع: {audienceCount === null ? "—" : audienceCount.toLocaleString("ar-IQ")}</Text>
-          <Text style={s.muted}>الكوبون مخصص لطلبات التكسي الاعتيادي فقط، ولا يشمل الفنيين أو مركبات الكيا الكبيرة.</Text>
-        </View>
-        {canManageCoupons && <View style={s.card}>
-          <Text style={s.cardTitle}>إنشاء قالب كوبون شخصي</Text>
-          <Text style={s.muted}>الرمز هنا داخلي للحملة. ممنون ينشئ رمزاً مختلفاً لكل زبون عند التوزيع.</Text>
-          <Text style={s.muted}>فئة الكوبون</Text>
-          <View style={[s.row,s.filterRow]}>{([["taxi","التكسي"],["large_vehicle","السيارات الكبيرة"],["technician","الفنيون"]] as const).map(([k,label])=><TouchableOpacity key={k} onPress={()=>setCategoryKey(k)} style={[s.choice,categoryKey===k&&s.active]}><Text style={[s.tabText,categoryKey===k&&s.activeText]}>{label}</Text></TouchableOpacity>)}</View>
-          <TextInput value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="اسم/رمز الحملة الداخلي" placeholderTextColor={palette.muted} style={s.input}/>
-          <View style={s.row}>{(["percentage","fixed"] as const).map(k=><TouchableOpacity key={k} onPress={()=>setCouponType(k)} style={[s.choice,couponType===k&&s.active]}><Text style={[s.tabText,couponType===k&&s.activeText]}>{k==="percentage"?"نسبة مئوية":"مبلغ ثابت"}</Text></TouchableOpacity>)}</View>
-          <TextInput value={value} onChangeText={setValue} keyboardType="decimal-pad" placeholder={couponType==="percentage"?"النسبة":"قيمة الخصم بالدينار"} placeholderTextColor={palette.muted} style={s.input}/>
-          <TextInput value={maxUses} onChangeText={setMaxUses} keyboardType="number-pad" placeholder="الحد الأقصى لعدد المستفيدين" placeholderTextColor={palette.muted} style={s.input}/>
-          <TextInput value={minAmount} onChangeText={setMinAmount} keyboardType="decimal-pad" placeholder="الحد الأدنى للطلب" placeholderTextColor={palette.muted} style={s.input}/>
-          <Action label="حفظ الكوبون" disabled={busy} onPress={() => void saveCoupon()}/>
-        </View>}
-        <View style={s.card}>
-          <Text style={s.cardTitle}>الفئة المستهدفة بالتوزيع</Text>
-          <View style={[s.row,s.filterRow]}>{([["customers","كل الزبائن"],["customers_1","طلب واحد"],["customers_2","طلبان"],["customers_3","3 طلبات"],["customers_4","4 طلبات"],["customers_5","5+ طلبات"],["single","مستخدم محدد"]] as const).map(([k,label])=><TouchableOpacity key={k} onPress={()=>setTarget(k)} style={[s.choice,target===k&&s.active]}><Text style={[s.tabText,target===k&&s.activeText]}>{label}</Text></TouchableOpacity>)}</View>
-          {target==="single"&&<View style={{gap:8}}>
-            <TextInput value={query} onChangeText={setQuery} placeholder="اسم الزبون أو رقم هاتفه" placeholderTextColor={palette.muted} style={s.input} textAlign="right"/>
-            <Action label={busy?"جارٍ البحث...":"بحث عن زبون"} disabled={busy} onPress={()=>void searchCouponUsers()}/>
-            {users.map(u=><TouchableOpacity key={u.id} onPress={()=>setSelected(u)} style={[s.choice,selected?.id===u.id&&s.active]}>
-              <Text style={[s.tabText,selected?.id===u.id&&s.activeText]}>{u.full_name||"زبون"} · {u.phone||u.email||u.id}</Text>
-            </TouchableOpacity>)}
-            {!!selected&&<Text style={s.muted}>الزبون المحدد: {selected.full_name||selected.phone}</Text>}
-          </View>}
-        </View>
-        {coupons.map(c=><View key={c.id} style={s.card}>
-          <Text style={s.cardTitle}>{c.code}</Text><Text style={s.muted}>الفئة: {c.category_key==="large_vehicle"?"السيارات الكبيرة":c.category_key==="technician"?"الفنيون":"التكسي"} · {c.type==="percentage"?c.value+"%":Number(c.value).toLocaleString("ar-IQ")+" د.ع"} · الموزع {c.used_count ?? 0} من {c.max_uses}</Text>
-          <Text style={s.muted}>{c.active?"فعال":"متوقف"}{c.expires_at?" · ينتهي "+new Date(c.expires_at).toLocaleDateString("ar-IQ"):""}</Text>
-          {(canPublishCoupons || canDeleteCoupons) && <View style={s.row}>
-            {canPublishCoupons && <TouchableOpacity style={s.small} disabled={busy} onPress={()=>distribute(c)}><Text style={s.smallText}>توزيع</Text></TouchableOpacity>}
-            {canDeleteCoupons && <TouchableOpacity style={s.smallDanger} disabled={busy} onPress={()=>Alert.alert("إيقاف قالب الكوبون","راح يتوقف القالب وكل الرموز الشخصية التابعة إله، بدون حذف سجل الاستخدام.",[{text:"رجوع",style:"cancel"},{text:"إيقاف",style:"destructive",onPress:()=>void run({action:"delete_coupon",coupon_id:c.id},"تم إيقاف القالب والرموز التابعة.")}])}><Text style={s.smallText}>إيقاف</Text></TouchableOpacity>}
-          </View>}
-        </View>)}
-        {!coupons.length && <Text style={s.muted}>ماكو قوالب كوبونات مسجلة حالياً.</Text>}
-        <View style={s.card}>
-          <Text style={s.cardTitle}>الرموز الشخصية الموزعة</Text>
-          {issuedCoupons.length===0?<Text style={s.muted}>ماكو رموز موزعة لحد الآن.</Text>:issuedCoupons.slice(0,100).map(item=><View key={item.coupon_id} style={{borderTopWidth:1,borderTopColor:palette.line,paddingTop:9,gap:3}}>
-            <Text style={s.cardTitle}>{item.code}</Text>
-            <Text style={s.muted}>{item.full_name||"زبون"} · {item.phone||"—"} · {item.category_key==="large_vehicle"?"السيارات الكبيرة":item.category_key==="technician"?"الفنيون":"التكسي"}</Text>
-            <Text style={s.muted}>{item.used?"مستخدم":item.active?"متاح":"متوقف"} · {new Date(item.assigned_at).toLocaleString("ar-IQ")}</Text>
-          </View>)}
-        </View>
-      </>}
+      {tab === "coupons" && <AdminCouponManager canManage={canManageCoupons} canPublish={canPublishCoupons} canDelete={canDeleteCoupons} />}
       {tab === "transactions" && <>
         <Text style={s.title}>آخر المعاملات</Text><Text style={s.muted}>آخر {transactions.length} معاملة. القيم معروضة كما رجعت من سجل المعاملات.</Text>
         {transactions.map(t=><View key={t.id} style={s.card}>
