@@ -25,6 +25,11 @@ type Coupon = {
   applicable_vehicle_categories: string[];
   applicable_service_slugs: string[];
   category_key: string;
+  used_count: number;
+  max_uses: number;
+  uses_remaining: number;
+  max_discount_iqd: number | null;
+  usage_steps: { use: number; percent: number }[];
 };
 
 function MyCouponsPage() {
@@ -39,7 +44,7 @@ function MyCouponsPage() {
     let alive = true;
     (async () => {
       setBusy(true);
-      const { data, error: queryError } = await (supabase as any).rpc("get_my_coupons_v3");
+      const { data, error: queryError } = await (supabase as any).rpc("get_my_coupons_v4");
       if (!alive) return;
       if (queryError) setError("تعذّر تحميل كوبوناتك حالياً");
       else setCoupons((data ?? []) as Coupon[]);
@@ -84,8 +89,11 @@ function MyCouponsPage() {
                     <span className="text-xs font-bold text-emerald-600">كوبون متاح</span>
                     <span className="font-mono text-lg font-black">{c.code}</span>
                   </div>
-                  <div className="text-xl font-black mt-2">{c.type === "percentage" ? `خصم ${c.value}%` : `خصم ${Number(c.value).toLocaleString("ar-IQ")} د.ع`}</div>
+                  <div className="text-xl font-black mt-2">{c.usage_steps?.length ? "خصم متدرج" : c.type === "percentage" ? `خصم ${c.value}%` : `خصم ${Number(c.value).toLocaleString("ar-IQ")} د.ع`}</div>
                   <div className="text-xs text-muted-foreground mt-1">يشمل: {[(c.applicable_request_types??[]).includes("taxi")?"التكسي":null,(c.applicable_vehicle_categories??[]).includes("large")?"السيارات الكبيرة":null,(c.applicable_request_types??[]).includes("service")?"الفنيين":null].filter(Boolean).join(" • ")||"حسب شروط الكوبون"}</div>
+                  <div className="text-xs text-muted-foreground mt-1">الاستخدامات: {c.used_count}/{c.max_uses} · المتبقي {c.uses_remaining}</div>
+                  {c.usage_steps?.length > 0 && <div className="text-xs text-muted-foreground mt-1">نسب المراحل: {c.usage_steps.map(x => x.percent + "%").join(" ← ")}</div>}
+                  {c.max_discount_iqd != null && <div className="text-xs text-muted-foreground mt-1">أقصى خصم: {Number(c.max_discount_iqd).toLocaleString("ar-IQ")} د.ع</div>}
                   <div className="text-xs text-muted-foreground mt-1">الحد الأدنى للطلب: {Number(c.min_amount).toLocaleString("ar-IQ")} د.ع</div>
                   {c.expires_at && <div className="text-xs text-muted-foreground mt-1">ينتهي: {new Date(c.expires_at).toLocaleString("ar-IQ")}</div>}
                   <button onClick={() => { void navigator.clipboard?.writeText(c.code).then(() => toast.success("تم نسخ الكود")).catch(() => toast.error("تعذّر نسخ الكود")); }} className="mt-3 w-full rounded-xl bg-primary/10 text-primary font-bold text-sm py-2.5 flex items-center justify-center gap-2"><Copy className="h-4 w-4" /> نسخ الكوبون</button>
