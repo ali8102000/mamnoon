@@ -12,7 +12,8 @@ const categories=[["taxi","التكسي"],["large_vehicle","السيارات ا�
 const money=(n:number)=>Number(n||0).toLocaleString("ar-IQ")+" د.ع";
 export default function AdminCouponsManager(){
  const [templates,setTemplates]=useState<Template[]>([]),[issued,setIssued]=useState<Issued[]>([]);
- const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState("");\n const [subsidy,setSubsidy]=useState<any|null>(null);
+ const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState("");
+ const [subsidy,setSubsidy]=useState<any|null>(null);
  const [editingId,setEditingId]=useState<string|null>(null),[code,setCode]=useState(""),[category,setCategory]=useState("taxi");
  const [maxUses,setMaxUses]=useState("3"),[maxRecipients,setMaxRecipients]=useState("100"),[minAmount,setMinAmount]=useState("0"),[cap,setCap]=useState("");
  const [expiresAt,setExpiresAt]=useState(""),[steps,setSteps]=useState<string[]>(["","",""]);
