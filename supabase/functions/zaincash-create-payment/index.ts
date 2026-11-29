@@ -18,16 +18,14 @@ Deno.serve(async (req: Request) => {
   if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
   if(req.method!=="POST") return json({error:"method_not_allowed"},405);
   try {
-    const enabled = Deno.env.get("ZAINCASH_ENABLED")==="true";
-    if(!enabled) return json({error:"zaincash_not_enabled"},503);
     const supabaseUrl=required("SUPABASE_URL");
     const anonKey=getSupabasePublishableKey();
     const serviceKey=getSupabaseSecretKey();
     const clientId=required("ZAINCASH_CLIENT_ID");
     const clientSecret=required("ZAINCASH_CLIENT_SECRET");
     const apiKey=required("ZAINCASH_API_KEY");
-    const baseUrl=(Deno.env.get("ZAINCASH_BASE_URL") || "https://pg-api-uat.zaincash.iq").replace(/\/$/,"");
-    const publicUrl=required("MAMNOON_PUBLIC_URL");
+    const baseUrl=required("ZAINCASH_BASE_URL").replace(/\/$/,"");
+    const publicUrl=(Deno.env.get("MAMNOON_PUBLIC_URL") || "https://mamnoon-theta.vercel.app").replace(/\/$/,"");
     if(!publicUrl.startsWith("https://")) return json({error:"https_urls_required"},503);
     const callbackBase=supabaseUrl.replace(/\/$/,"")+"/functions/v1/zaincash-callback";
     const authHeader=req.headers.get("Authorization") || "";
