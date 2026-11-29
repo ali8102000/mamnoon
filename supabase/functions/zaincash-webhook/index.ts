@@ -27,7 +27,9 @@ Deno.serve(async(req:Request)=>{
  try{
   const apiKey=Deno.env.get("ZAINCASH_API_KEY"); const clientId=Deno.env.get("ZAINCASH_CLIENT_ID"); const clientSecret=Deno.env.get("ZAINCASH_CLIENT_SECRET");
   const url=Deno.env.get("SUPABASE_URL"); const serviceKey=getSupabaseSecretKey();
-  const base=(Deno.env.get("ZAINCASH_BASE_URL")||"https://pg-api-uat.zaincash.iq").replace(/\/$/,"");
+  const baseRaw=Deno.env.get("ZAINCASH_BASE_URL");
+  if(!baseRaw) return json({error:"payment_configuration_incomplete"},503);
+  const base=baseRaw.replace(/\/$/,"");
   if(!apiKey||!clientId||!clientSecret||!url||!serviceKey) return json({error:"payment_configuration_incomplete"},503);
   const body=await req.json().catch(()=>null); if(typeof body?.webhook_token!=="string") return json({error:"missing_webhook_token"},400);
   const claims=await verifyHs256(body.webhook_token,apiKey);
