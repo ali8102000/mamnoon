@@ -1,3 +1,4 @@
+// Web admin coupon management: personal codes, staged discounts, and usage filters.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, RefreshCw, Tag, Ban, Pencil, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
