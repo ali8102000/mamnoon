@@ -539,6 +539,28 @@ Deno.serve(async (req: Request) => {
       return json({ count: Number(data ?? 0) });
     }
 
+    if (body.action === "list_coupon_templates") {
+      await requirePermission("promotions.read");
+      const { data: templates, error: templatesError } = await admin.from("coupons")
+        .select("*").eq("distribution_template", true)
+        .order("created_at", { ascending: false }).limit(200);
+      if (templatesError) return json({ error: "coupon_templates_load_failed" }, 500);
+      const ids = (templates ?? []).map((row: any) => row.id);
+      const { data: steps, error: stepsError } = ids.length
+        ? await admin.from("coupon_usage_steps").select("coupon_id,usage_number,discount_percent").in("coupon_id", ids)
+        : { data: [], error: null };
+      if (stepsError) return json({ error: "coupon_steps_load_failed" }, 500);
+      const byCoupon = new Map<string, any[]>();
+      for (const step of steps ?? []) {
+        const rows = byCoupon.get(step.coupon_id) ?? [];
+        rows.push({ use: step.usage_number, percent: Number(step.discount_percent) });
+        byCoupon.set(step.coupon_id, rows);
+      }
+      return json({ coupons: (templates ?? []).map((row: any) => ({
+        ...row, usage_steps: (byCoupon.get(row.id) ?? []).sort((a: any, b: any) => a.use - b.use),
+      })) });
+    }
+
     if (body.action === "list_coupon_issued") {
       await requirePermission("promotions.read");
       const templateId = body.coupon_id === undefined || body.coupon_id === null ? null : uuid(body.coupon_id) ? body.coupon_id : undefined;
