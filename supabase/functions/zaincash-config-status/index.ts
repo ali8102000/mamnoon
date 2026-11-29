@@ -21,9 +21,9 @@ Deno.serve(async (req: Request) => {
     const client = createClient(supabaseUrl, anonKey, { global: { fetch: createSupabaseFetch(anonKey), headers: { Authorization: "Bearer " + token } }, auth: { persistSession: false, autoRefreshToken: false } });
     const { data: authData, error } = await client.auth.getUser(token);
     if (error || !authData.user) return new Response(JSON.stringify({ ready: false }), { status: 401, headers: cors });
-    const required = ["ZAINCASH_CLIENT_ID", "ZAINCASH_CLIENT_SECRET", "ZAINCASH_API_KEY", "ZAINCASH_BASE_URL", "MAMNOON_PUBLIC_URL"];
+    const required = ["ZAINCASH_CLIENT_ID", "ZAINCASH_CLIENT_SECRET", "ZAINCASH_API_KEY", "ZAINCASH_BASE_URL"];
     const missing = required.filter((name) => !Deno.env.get(name)?.trim());
-    const ready = Deno.env.get("ZAINCASH_ENABLED") === "true" && missing.length === 0;
+    const ready = missing.length === 0;
     return new Response(JSON.stringify({ ready, missing: ready ? [] : missing }), { headers: cors });
   } catch {
     return new Response(JSON.stringify({ ready: false }), { status: 500, headers: cors });
