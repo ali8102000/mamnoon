@@ -93,6 +93,7 @@ import AdminRegionalPeakPricing from "@/components/admin-regional-peak-pricing";
 import AdminDispatchZones from "@/components/admin-dispatch-zones";
 import AdminProviderMissions from "@/components/admin-provider-missions";
 import AdminGrowthCampaigns from "@/components/admin-growth-campaigns";
+import AdminCouponsManager from "@/components/admin-coupons-manager";
 import { toast } from "@/lib/toast";
 import { ContactOptions } from "@/components/contact-options";
 import AdminImageStudio from "@/components/admin-image-studio";
@@ -456,7 +457,7 @@ function AdminPage() {
           {section === "friends" && <FriendsSection />}
           {section === "reports" && <ReportsSection />}
           {section === "rights" && <AdminRights />}
-          {section === "coupons" && <CouponsSection />}
+          {section === "coupons" && <AdminCouponsManager />}
           {section === "wallet" && <WalletSection />}
           {section === "map" && <MapSection />}
           {section === "notifications" && <NotificationsSection />}
