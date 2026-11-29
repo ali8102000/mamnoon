@@ -32,12 +32,17 @@ type Coupon = {
   usage_steps: { use: number; percent: number }[];
 };
 
+function remainingLabel(ms:number){const total=Math.max(0,Math.floor(ms/1000));const d=Math.floor(total/86400),h=Math.floor((total%86400)/3600),m=Math.floor((total%3600)/60);return d?d+" يوم "+(h?h+" ساعة":""):h?h+" ساعة "+(m?m+" دقيقة":""):m?m+" دقيقة": "أقل من دقيقة";}
+
 function MyCouponsPage() {
   const { session, loading } = useAuth();
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [category, setCategory] = useState("all");
+  const [clock,setClock]=useState(Date.now());
+  useEffect(()=>{const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer);},[]);
+
 
   useEffect(() => {
     if (!session) return;
@@ -95,7 +100,7 @@ function MyCouponsPage() {
                   {c.usage_steps?.length > 0 && <div className="text-xs text-muted-foreground mt-1">نسب المراحل: {c.usage_steps.map(x => x.percent + "%").join(" ← ")}</div>}
                   {c.max_discount_iqd != null && <div className="text-xs text-muted-foreground mt-1">أقصى خصم: {Number(c.max_discount_iqd).toLocaleString("ar-IQ")} د.ع</div>}
                   <div className="text-xs text-muted-foreground mt-1">الحد الأدنى للطلب: {Number(c.min_amount).toLocaleString("ar-IQ")} د.ع</div>
-                  {c.expires_at && <div className="text-xs text-muted-foreground mt-1">ينتهي: {new Date(c.expires_at).toLocaleString("ar-IQ")}</div>}
+                  {c.expires_at && <div className="text-xs font-bold text-primary mt-1">{new Date(c.expires_at).getTime()>clock ? "باقي "+remainingLabel(new Date(c.expires_at).getTime()-clock) : "منتهي الصلاحية"} · ينتهي: {new Date(c.expires_at).toLocaleString("ar-IQ")}</div>}
                   <button onClick={() => { void navigator.clipboard?.writeText(c.code).then(() => toast.success("تم نسخ الكود")).catch(() => toast.error("تعذّر نسخ الكود")); }} className="mt-3 w-full rounded-xl bg-primary/10 text-primary font-bold text-sm py-2.5 flex items-center justify-center gap-2"><Copy className="h-4 w-4" /> نسخ الكوبون</button>
                 </div>
               ))}
