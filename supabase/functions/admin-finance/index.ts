@@ -504,6 +504,7 @@ Deno.serve(async (req: Request) => {
       const categoryKey = ["taxi","large_vehicle","technician"].includes(String(body.category_key)) ? String(body.category_key) : "taxi";
       // Backward compatibility for already-installed clients during the rollout.
       if (!Array.isArray(body.usage_steps)) {
+        if (body.id !== undefined && !uuid(body.id)) return json({ error: "invalid_request" }, 400);
         if (body.id) {
           const { data: existingTemplate, error: existingTemplateError } = await admin.from("coupons")
             .select("multi_use_personal").eq("id", body.id).maybeSingle();
