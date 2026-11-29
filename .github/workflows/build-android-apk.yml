@@ -176,7 +176,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}-${{ github.run_attempt }}
-          target_commitish: main
+          target_commitish: ${{ github.event_name == 'pull_request' && 'main' || github.ref_name }}
           name: Android APK ${{ github.run_number }}
           prerelease: true
           draft: false
