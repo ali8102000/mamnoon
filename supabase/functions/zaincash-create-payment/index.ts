@@ -25,6 +25,7 @@ Deno.serve(async (req: Request) => {
     const clientSecret=required("ZAINCASH_CLIENT_SECRET");
     const apiKey=required("ZAINCASH_API_KEY");
     const baseUrl=required("ZAINCASH_BASE_URL").replace(/\/$/,"");
+    if(!baseUrl.startsWith("https://")) return json({error:"https_urls_required"},503);
     const publicUrl=(Deno.env.get("MAMNOON_PUBLIC_URL") || "https://mamnoon-theta.vercel.app").replace(/\/$/,"");
     if(!publicUrl.startsWith("https://")) return json({error:"https_urls_required"},503);
     const callbackBase=supabaseUrl.replace(/\/$/,"")+"/functions/v1/zaincash-callback";
@@ -38,7 +39,6 @@ Deno.serve(async (req: Request) => {
     const body=await req.json().catch(()=>null);
     if (body?.purpose === "subscription") return json({ error: "subscriptions_retired" }, 410);
     if(!body || !["service_request","wallet_topup"].includes(body.purpose)) return json({error:"invalid_request"},400);
-    if(body.purpose==="wallet_topup" && Deno.env.get("ZAINCASH_WALLET_TOPUP_ENABLED")!=="true") return json({error:"wallet_topups_not_enabled"},503);
     let amount:number, requestId:string|null=null;
     if(body.purpose==="wallet_topup") {
       const requestedAmount=Number(body.amountIQD);
