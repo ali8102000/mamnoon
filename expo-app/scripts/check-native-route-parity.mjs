@@ -151,8 +151,11 @@ if (!nativeAuthContextSource.includes("rolePreferenceKey") ||
 
 const apkWorkflowSource = await readSource("../.github/workflows/build-android-apk.yml");
 const aabWorkflowSource = await readSource("../.github/workflows/build-android-aab.yml");
-if (apkWorkflowSource.includes("  pull_request:")) {
-  missing.push("Full APK builds should run on main only; PRs use the faster mobile CI export checks.");
+const verifiedMainSourceBuild =
+  apkWorkflowSource.includes("Verify checked-out source is current main") &&
+  apkWorkflowSource.includes("github.event_name == 'pull_request' && 'main'");
+if (apkWorkflowSource.includes("  pull_request:") && !verifiedMainSourceBuild) {
+  missing.push("PR-triggered APK builds must check out and verify the current main source.");
 }
 if (!aabWorkflowSource.includes("concurrency:") ||
     !/^\s*group: android-aab-[^\n]+/m.test(aabWorkflowSource) ||
