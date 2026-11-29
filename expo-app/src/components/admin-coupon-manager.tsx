@@ -1,4 +1,4 @@
-// Native customer-admin coupon management: personal codes, staged discounts, and usage filters. Release APK is verified against current main.
+// Native customer-admin coupon management: personal codes, staged discounts, and usage filters. Release APK is verified against the current main source SHA.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { supabase } from "@/lib/supabase";
