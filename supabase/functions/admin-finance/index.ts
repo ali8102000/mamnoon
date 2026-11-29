@@ -504,6 +504,14 @@ Deno.serve(async (req: Request) => {
       const categoryKey = ["taxi","large_vehicle","technician"].includes(String(body.category_key)) ? String(body.category_key) : "taxi";
       // Backward compatibility for already-installed clients during the rollout.
       if (!Array.isArray(body.usage_steps)) {
+        if (body.id) {
+          const { data: existingTemplate, error: existingTemplateError } = await admin.from("coupons")
+            .select("multi_use_personal").eq("id", body.id).maybeSingle();
+          if (existingTemplateError) return json({ error: "coupon_template_lookup_failed" }, 500);
+          if (existingTemplate?.multi_use_personal) {
+            return json({ error: "update_admin_app_to_edit_multi_use_coupon" }, 409);
+          }
+        }
         if ((body.id !== undefined && !uuid(body.id)) ||
             typeof body.code !== "string" || body.code.trim().length < 2 || body.code.length > 50 ||
             !["percentage", "fixed"].includes(body.type) ||
