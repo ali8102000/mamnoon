@@ -28,7 +28,9 @@ Deno.serve(async(req:Request)=>{
   if(!signedToken) throw new Error("missing_token");
   const apiKey=Deno.env.get("ZAINCASH_API_KEY"); const clientId=Deno.env.get("ZAINCASH_CLIENT_ID"); const clientSecret=Deno.env.get("ZAINCASH_CLIENT_SECRET");
   const url=Deno.env.get("SUPABASE_URL"); const serviceKey=getSupabaseSecretKey();
-  const base=(Deno.env.get("ZAINCASH_BASE_URL")||"https://pg-api-uat.zaincash.iq").replace(/\/$/,"");
+  const baseRaw=Deno.env.get("ZAINCASH_BASE_URL");
+  if(!baseRaw) throw new Error("missing_zaincash_base_url");
+  const base=baseRaw.replace(/\/$/,"");
   if(!apiKey||!clientId||!clientSecret||!url||!serviceKey) throw new Error("configuration_incomplete");
   const claims=await verifyHs256(signedToken,apiKey);
   const data=claims.data||{}; const transactionId=data.transactionId; const reference=data.merchantReferenceId;
