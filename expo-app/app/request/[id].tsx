@@ -53,6 +53,8 @@ import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { showContactOptions } from "@/lib/contact-actions";
 
+let requestDetailChannelSequence = 0;
+
 const QUICK_REPLIES_CUSTOMER = ["وصلت!", "كم دقيقة؟", "أين أنت؟", "شكراً جزيلاً", "هل أنت قريب؟"];
 const EXPERT_SEARCH_SLUGS = new Set(["build", "plaster", "carpentry_form", "flooring", "chef", "plumbing", "electric_setup", "electric_street"]);
 function AnimatedSearchLens() {
@@ -694,15 +696,13 @@ export default function RequestDetail() {
 
   useEffect(() => { setAvatarLoadFailed(false); }, [otherProfile?.avatar_url]);
 
-  const requestChannelGeneration = useRef(0);
-
   useEffect(() => {
     loadRequest();
     loadChat();
     // Give every effect instance a distinct topic. During fast refresh or a
     // dependency change, Supabase may still be removing the previous channel;
     // reusing its topic can hand back a joined channel that rejects new .on().
-    const channelGeneration = ++requestChannelGeneration.current;
+    const channelGeneration = ++requestDetailChannelSequence;
     const sub = supabase
       .channel(`request-${id}-detail-${channelGeneration}`)
       .on(
