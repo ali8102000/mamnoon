@@ -12,7 +12,8 @@ const categories=[["taxi","التكسي"],["large_vehicle","السيارات ا�
 const targets=[["customers","كل الزبائن"],["customers_1","طلب واحد خلال 7 أيام"],["customers_2","طلبان خلال 7 أيام"],["customers_3","3 طلبات خلال 7 أيام"],["customers_4","4 طلبات خلال 7 أيام"],["customers_5","5 طلبات أو أكثر"],["single","زبون محدد"]];
 export default function AdminCouponManager({canManage=true,canPublish=true,canDelete=true}:{canManage?:boolean;canPublish?:boolean;canDelete?:boolean}){
  const [templates,setTemplates]=useState<Template[]>([]),[issued,setIssued]=useState<Issued[]>([]);
- const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState("");\n const [subsidy,setSubsidy]=useState<any|null>(null);
+ const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [subsidy,setSubsidy]=useState<any|null>(null);
  const [editingId,setEditingId]=useState<string|null>(null),[code,setCode]=useState(""),[category,setCategory]=useState("taxi");
  const [maxUses,setMaxUses]=useState("3"),[maxRecipients,setMaxRecipients]=useState("100"),[minAmount,setMinAmount]=useState("0"),[cap,setCap]=useState("");
  const [expiresAt,setExpiresAt]=useState(""),[steps,setSteps]=useState<string[]>(["","",""]);
