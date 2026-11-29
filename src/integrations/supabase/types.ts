@@ -776,6 +776,33 @@ export type Database = {
         }
         Relationships: []
       }
+      provider_cancellation_penalty_settings: {
+        Row: {
+          enabled: boolean
+          grace_minutes: number
+          id: boolean
+          penalty_percent: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          enabled?: boolean
+          grace_minutes?: number
+          id?: boolean
+          penalty_percent?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          grace_minutes?: number
+          id?: boolean
+          penalty_percent?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       provider_change_requests: {
         Row: {
           created_at: string
@@ -1182,6 +1209,7 @@ export type Database = {
           price_estimate: number | null
           pricing_mode: string | null
           provider_id: string | null
+          provider_arrived_at: string | null
           searching_started_at: string | null
           service_id: string | null
           started_at: string | null
@@ -1228,6 +1256,7 @@ export type Database = {
           price_estimate?: number | null
           pricing_mode?: string | null
           provider_id?: string | null
+          provider_arrived_at?: string | null
           searching_started_at?: string | null
           service_id?: string | null
           started_at?: string | null
