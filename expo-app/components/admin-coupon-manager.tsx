@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { supabase } from "@/lib/supabase";
 import { palette, radius } from "@/styles/theme";
 
@@ -12,14 +12,14 @@ const categories=[["taxi","التكسي"],["large_vehicle","السيارات ا�
 const targets=[["customers","كل الزبائن"],["customers_1","طلب واحد خلال 7 أيام"],["customers_2","طلبان خلال 7 أيام"],["customers_3","3 طلبات خلال 7 أيام"],["customers_4","4 طلبات خلال 7 أيام"],["customers_5","5 طلبات أو أكثر"],["single","زبون محدد"]];
 export default function AdminCouponManager({canManage=true,canPublish=true,canDelete=true}:{canManage?:boolean;canPublish?:boolean;canDelete?:boolean}){
  const [templates,setTemplates]=useState<Template[]>([]),[issued,setIssued]=useState<Issued[]>([]);
- const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState("");\n const [subsidy,setSubsidy]=useState<any|null>(null);
  const [editingId,setEditingId]=useState<string|null>(null),[code,setCode]=useState(""),[category,setCategory]=useState("taxi");
  const [maxUses,setMaxUses]=useState("3"),[maxRecipients,setMaxRecipients]=useState("100"),[minAmount,setMinAmount]=useState("0"),[cap,setCap]=useState("");
  const [expiresAt,setExpiresAt]=useState(""),[steps,setSteps]=useState<string[]>(["","",""]);
  const [target,setTarget]=useState("customers"),[query,setQuery]=useState(""),[users,setUsers]=useState<UserRow[]>([]),[selected,setSelected]=useState<UserRow|null>(null);
  const [filterText,setFilterText]=useState(""),[filterStatus,setFilterStatus]=useState("all"),[filterCategory,setFilterCategory]=useState("all");
  const invoke=useCallback(async(body:Record<string,unknown>)=>{const{data,error}=await supabase.functions.invoke("admin-finance",{body});if(error)throw new Error(error.message);if(data?.error)throw new Error(data.error);return data;},[]);
- const load=useCallback(async()=>{setLoading(true);setError("");try{const [a,b]=await Promise.all([invoke({action:"list"}),invoke({action:"list_coupon_issued"})]);setTemplates(a.coupons??[]);setIssued(b.codes??[]);}catch(e:any){setError(String(e?.message||"تعذّر تحميل الكوبونات"));}finally{setLoading(false);}},[invoke]);
+ const load=useCallback(async()=>{setLoading(true);setError("");try{const [a,b,r]=await Promise.all([invoke({action:"list_coupon_templates"}),invoke({action:"list_coupon_issued"}),invoke({action:"subsidy_report"})]);setTemplates(a.coupons??[]);setIssued(b.codes??[]);setSubsidy(r.report??null);}catch(e:any){setError(String(e?.message||"تعذّر تحميل الكوبونات"));}finally{setLoading(false);}},[invoke]);
  useEffect(()=>{void load();},[load]);
  const resizeSteps=(n:number)=>setSteps(old=>Array.from({length:Math.max(1,Math.min(1000,n||1))},(_,i)=>old[i]??""));
  const reset=()=>{setEditingId(null);setCode("");setCategory("taxi");setMaxUses("3");setMaxRecipients("100");setMinAmount("0");setCap("");setExpiresAt("");setSteps(["","",""]);};
@@ -29,7 +29,7 @@ export default function AdminCouponManager({canManage=true,canPublish=true,canDe
  const save=async()=>{const uses=Number(maxUses),recipients=Number(maxRecipients),min=Number(minAmount),limit=cap.trim()?Number(cap):null;const parsed=steps.map(x=>Number(x));if(!/^[A-Za-z0-9_-]{2,50}$/.test(code.trim())||!Number.isInteger(uses)||uses<1||uses>1000||!Number.isInteger(recipients)||recipients<1||!Number.isFinite(min)||min<0||(limit!==null&&(!Number.isSafeInteger(limit)||limit<1))||parsed.length!==uses||parsed.some(x=>!Number.isFinite(x)||x<=0||x>100)){Alert.alert("تحقق من البيانات","تأكد من الرمز، عدد مرات الاستخدام، عدد المستفيدين، سقف الخصم ونسبة كل مرة.");return;}if(target==="single"&&!editingId&&!selected){Alert.alert("حدد الزبون","ابحث عن حساب الزبون وحدده قبل الحفظ والتوزيع.");return;}setBusy(true);try{const r=await invoke({action:"save_coupon",id:editingId??undefined,code:code.trim().toUpperCase(),max_uses:uses,max_recipients:recipients,min_amount:min,max_discount_iqd:limit,usage_steps:parsed,category_key:category,active:true,expires_at:expiresAt?new Date(expiresAt).toISOString():null});const id=editingId??r.data;if(!id)throw new Error("تم الحفظ لكن لم يرجع معرّف القالب");if(!editingId){const d=await invoke({action:"distribute_coupon",coupon_id:id,target,single_user_id:target==="single"?selected?.id:undefined});Alert.alert("تم","تم حفظ القالب وإرسال "+Number(d.sent||0).toLocaleString("ar-IQ")+" كوبون شخصي.");}else Alert.alert("تم","تم تحديث القالب. الرموز التي وُزّعت سابقاً تحتفظ بشروطها الأصلية.");reset();await load();}catch(e:any){Alert.alert("تعذّر الحفظ",String(e?.message||"حدث خطأ"));}finally{setBusy(false);}};
  const filtered=useMemo(()=>issued.filter(x=>{const q=filterText.trim().toLowerCase();const textMatch=!q||[x.code,x.full_name,x.phone].some(v=>String(v||"").toLowerCase().includes(q));const categoryMatch=filterCategory==="all"||x.category_key===filterCategory;const now=Date.now();const status=filterStatus==="all"||(filterStatus==="used"&&x.usage_count>0)||(filterStatus==="available"&&x.active&&x.uses_remaining>0&&(!x.expires_at||new Date(x.expires_at).getTime()>now))||(filterStatus==="inactive"&&!x.active)||(filterStatus==="expired"&&!!x.expires_at&&new Date(x.expires_at).getTime()<=now);return textMatch&&categoryMatch&&status;}),[issued,filterText,filterCategory,filterStatus]);
  return <View style={{gap:12}}>
-  <View style={s.card}><Text style={s.title}>نظام الكوبونات الشخصية</Text><Text style={s.muted}>كل زبون يستلم رمزاً خاصاً بحسابه. النسب تُطبق بالتسلسل، والخصم لا يتجاوز سقف الدينار ولا أجرة الطلب.</Text></View>
+  <View style={s.card}><Text style={s.title}>نظام الكوبونات الشخصية</Text><Text style={s.muted}>كل زبون يستلم رمزاً خاصاً بحسابه. النسب تُطبق بالتسلسل، والخصم لا يتجاوز سقف الدينار ولا أجرة الطلب.</Text>{subsidy&&<Text style={s.muted}>خصومات مستحقة على المنصة: {money(subsidy.payable_total||0)} · طلبات مكتملة: {Number(subsidy.payable_count||0)}</Text>}</View>
   {error?<View style={s.error}><Text style={s.errorText}>{error}</Text><TouchableOpacity onPress={()=>void load()}><Text style={s.link}>إعادة المحاولة</Text></TouchableOpacity></View>:null}
   {canManage&&<View style={s.card}>
    <Text style={s.cardTitle}>{editingId?"تعديل قالب كوبون":"إنشاء كوبون شخصي جديد"}</Text>
