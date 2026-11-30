@@ -71,6 +71,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             },
           }
         : {}),
+      ...(process.env.GOOGLE_SERVICES_FILE
+        ? { googleServicesFile: process.env.GOOGLE_SERVICES_FILE }
+        : {}),
     },
     extra: {
       ...config.extra,
