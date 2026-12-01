@@ -1383,6 +1383,7 @@ export default function NewRequest() {
             style={StyleSheet.absoluteFillObject}
             provider={PROVIDER_GOOGLE}
             initialRegion={region}
+            onMapReady={handleMapReady}
             testID="mamnoon-taxi-map"
             mapPadding={{ top: 158, right: 0, bottom: taxiSheetHeight, left: 0 }}
             onPanDrag={() => { userPannedMapRef.current = true; }}
@@ -1952,6 +1953,7 @@ export default function NewRequest() {
                 style={styles.map}
                 provider={PROVIDER_GOOGLE}
                 initialRegion={region}
+            onMapReady={handleMapReady}
                 onPanDrag={() => { userPannedMapRef.current = true; }}
                 onRegionChangeComplete={handleRegionChangeComplete}
                 showsUserLocation
@@ -2021,6 +2023,7 @@ export default function NewRequest() {
               style={StyleSheet.absoluteFillObject}
               provider={PROVIDER_GOOGLE}
               initialRegion={region}
+            onMapReady={handleMapReady}
               onPanDrag={() => { userPannedMapRef.current = true; }}
               onRegionChangeComplete={handleRegionChangeComplete}
               showsUserLocation
