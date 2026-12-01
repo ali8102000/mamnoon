@@ -848,6 +848,17 @@ export default function NewRequest() {
     }
   }
 
+  // Automatically attempt to set the pickup to the device's current GPS
+  // position when the request screen opens. This only selects the pickup point:
+  // it does not confirm it or advance to destination selection. The customer
+  // can still drag the map or choose another point and confirm that location.
+  const autoLocateStartedRef = useRef(false);
+  useEffect(() => {
+    if (autoLocateStartedRef.current) return;
+    autoLocateStartedRef.current = true;
+    void locateMe();
+  }, []);
+
   function handleRegionChangeComplete(nextRegion: typeof region, details?: { isGesture?: boolean }) {
     // Pinch zoom is a map gesture too, but it is not a new location selection.
     if (!details?.isGesture || !userPannedMapRef.current) return;
