@@ -1,3 +1,3 @@
 Mamnoon customer Android release build metadata.
-Build from the latest main branch after automatic pickup GPS selection and current shared Supabase dispatch/commission fixes.
+Build from the latest main branch after automatic pickup GPS selection, admin-authoritative regional dispatch rings, and accepted large-vehicle payable synchronization for accurate commission deductions.
 No runtime code is loaded from this file.
