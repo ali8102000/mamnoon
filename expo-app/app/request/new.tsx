@@ -1001,8 +1001,10 @@ export default function NewRequest() {
         setDestinationGovernorateKey(item.governorateKey ?? activeGovernorateKey ?? null);
         setDestination(label);
       }
-      const destinationZoom = mapMode === "destination" ? 0.0035 : 0.0045;
-      moveMap({ ...coords, latitudeDelta: destinationZoom, longitudeDelta: destinationZoom });
+      // Center the selection pin tightly on the chosen place for both pickup and destination.
+      // The map camera moves to the exact resolved coordinates, not a text-only search result.
+      const selectionZoom = 0.0015;
+      moveMap({ ...coords, latitudeDelta: selectionZoom, longitudeDelta: selectionZoom });
       setPlaceQuery("");
       setPlaceSuggestions([]);
       setServiceMapExpanded(false);
