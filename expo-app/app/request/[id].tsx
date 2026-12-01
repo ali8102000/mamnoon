@@ -1193,28 +1193,40 @@ export default function RequestDetail() {
     roadRoutePoints,
   ]);
 
-  // Keep the active provider centered during navigation; user panning pauses follow mode.
+  // Follow the customer's own pickup position after the request; providers continue
+  // following their live GPS position. Manual map panning pauses this until recentered.
   useEffect(() => {
-    if (!acceptedMapMode || !mapFollowEnabled || !driverLocationFresh || (request?.type === "service" && request.provider_arrived_at) || !providerLiveLocation || !acceptedMapRef.current) return;
+    if (!acceptedMapMode || !mapFollowEnabled || !acceptedMapRef.current) return;
+    if (!isCustomer && (!driverLocationFresh || (request?.type === "service" && request.provider_arrived_at))) return;
+    const followLocation = isCustomer
+      ? (myLocation ?? (request?.pickup_lat != null && request?.pickup_lng != null
+          ? { latitude: Number(request.pickup_lat), longitude: Number(request.pickup_lng) }
+          : null))
+      : providerLiveLocation;
+    if (!followLocation) return;
     acceptedMapRef.current.animateCamera({
       center: {
-        latitude: providerLiveLocation.latitude,
-        longitude: providerLiveLocation.longitude,
+        latitude: followLocation.latitude,
+        longitude: followLocation.longitude,
       },
-      heading: isCustomer ? 0 : Number(providerLiveLocation.heading ?? 0),
+      heading: isCustomer ? 0 : Number(providerLiveLocation?.heading ?? 0),
       pitch: isCustomer ? 0 : 55,
-      zoom: isCustomer ? 15 : 17.5,
+      zoom: isCustomer ? 17 : 17.5,
     }, { duration: 650 });
   }, [
     acceptedMapMode,
     mapFollowEnabled,
     isCustomer,
+    myLocation?.latitude,
+    myLocation?.longitude,
     providerLiveLocation?.latitude,
     providerLiveLocation?.longitude,
     providerLiveLocation?.heading,
     driverLocationFresh,
     request?.type,
     request?.provider_arrived_at,
+    request?.pickup_lat,
+    request?.pickup_lng,
   ]);
 
   useEffect(() => {
