@@ -210,3 +210,4 @@ jobs:
           path: expo-app/android/app/build/outputs/apk/verified/app-release-standalone.apk
           if-no-files-found: error
           retention-days: 14
+# Rebuild trigger: verified main source after offer-range backend enforcement (customer).
