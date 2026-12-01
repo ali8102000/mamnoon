@@ -460,6 +460,7 @@ export default function NewRequest() {
       }
       destinationBackArmedRef.current = false;
       setDestinationConfirmed(false);
+      setPickupConfirmed(false);
       setMapMode("pickup");
       setPlaceQuery("");
       setPlaceSuggestions([]);
