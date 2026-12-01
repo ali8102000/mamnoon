@@ -1170,8 +1170,8 @@ export default function NewRequest() {
     const proposedUnitPrice = customerPrice.trim() ? Number(customerPrice.replace(/[^0-9]/g, "")) : null;
     const servicePriceMultiplier = extraWorkers + 1 + (workerLevel === "khabir" ? 1 : 0);
     const proposedPrice = proposedUnitPrice === null ? null : (isTaxi ? proposedUnitPrice : proposedUnitPrice * servicePriceMultiplier);
-    if (!isTaxi && pricingMode !== "negotiable" && (proposedUnitPrice === null || !Number.isSafeInteger(proposedUnitPrice) || proposedUnitPrice < 250 || proposedUnitPrice % 250 !== 0)) {
-      Alert.alert("الأجر غير صحيح", "اكتب أجراً صحيحاً لا يقل عن 250 ديناراً ويكون من مضاعفات 250.");
+    if (!isTaxi && (pricingMode !== "negotiable" || proposedUnitPrice !== null) && (proposedUnitPrice === null || !Number.isSafeInteger(proposedUnitPrice) || proposedUnitPrice < 250 || proposedUnitPrice % 250 !== 0)) {
+      Alert.alert("الأجر غير صحيح", "اكتب ميزانية صحيحة لا تقل عن 250 ديناراً وتكون من مضاعفات 250، أو اتركها فارغة إذا ما عندك ميزانية محددة.");
       return;
     }
     const hours = workHours.trim() ? Number(workHours) : null;
@@ -1311,7 +1311,9 @@ export default function NewRequest() {
             workers_count: extraWorkers + 1,
             service_urgency_enabled: urgencyEnabled,
             pricing_mode: pricingMode,
-            customer_price: pricingMode === "negotiable" ? null : proposedPrice,
+            // Negotiable requests may still carry an optional customer budget.
+            // Providers use customer_price as the minimum starting point for their offers.
+            customer_price: proposedPrice,
             work_hours: pricingMode === "hourly" ? hours : null,
             work_description: [workDescription.trim(), selectedService === "build" && brickQuantity.trim() ? "كمية الطابوق: " + brickQuantity.trim() : ""].filter(Boolean).join("\n") || null,
             notes: notes || null,
@@ -2281,7 +2283,30 @@ export default function NewRequest() {
               </TouchableOpacity>
             ))}
           </View>
-          {pricingMode !== "negotiable" && (
+          {pricingMode === "negotiable" ? (
+            <View style={{ marginTop: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: palette.gold, backgroundColor: palette.goldSoft }}>
+              <Text style={styles.label}>ميزانيتك المقترحة (اختياري)</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 8 }}>
+                {LARGE_VEHICLE_CUSTOMER_BUDGETS.map((amount) => (
+                  <TouchableOpacity key={amount} onPress={() => setCustomerPrice(customerPrice === String(amount) ? "" : String(amount))} style={{ paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, backgroundColor: customerPrice === String(amount) ? palette.brand : palette.surface, borderWidth: 1, borderColor: customerPrice === String(amount) ? palette.gold : palette.line }}>
+                    <Text style={{ color: customerPrice === String(amount) ? palette.white : palette.ink, fontSize: 12, fontWeight: "900" }}>{(amount / 1000).toLocaleString("ar-IQ")} ألف</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <TextInput
+                style={[styles.input, { borderColor: "#E8B84B", backgroundColor: "#FFFDF5" }]}
+                value={customerPrice}
+                onChangeText={(value) => setCustomerPrice(value.replace(/[^0-9]/g, ""))}
+                placeholder="اكتب ميزانيتك بالدينار أو اتركها فارغة"
+                placeholderTextColor="#94a3b8"
+                keyboardType="numeric"
+              />
+              <Text style={{ color: palette.muted, textAlign: "right", fontSize: 10, marginTop: 5 }}>إذا تحدد ميزانية، يبدأ عرض الفني منها وما يگدر ينزل عنها. وإذا تتركها فارغة، تبقى الأجرة مفتوحة للتفاوض.</Text>
+              {Number(customerPrice) > 0 && (
+                <Text style={{ color: palette.brand, textAlign: "right", fontSize: 18, fontWeight: "900", marginTop: 8 }}>ميزانيتك الإجمالية: {serviceTotalPrice.toLocaleString("ar-IQ")} د.ع</Text>
+              )}
+            </View>
+          ) : (
             <>
               <Text style={styles.label}>{pricingMode === "hourly" ? "الأجر لكل ساعة لكل فني" : "الأجر لكل فني بالدينار"}</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 8 }}>
