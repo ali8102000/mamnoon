@@ -777,7 +777,6 @@ export default function NewRequest() {
 
   async function locateMe() {
     setLocationLoading(true);
-    const selectedMode = mapMode;
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== "granted") {
@@ -809,37 +808,20 @@ export default function NewRequest() {
       };
       const governorateKey = nearestGovernorateKey(coords);
       setDestinationConfirmed(false);
-      moveMap({ ...coords, latitudeDelta: 0.002, longitudeDelta: 0.002 });
 
-      // Save the fresh fix as pickup, then advance taxi users to destination selection.
-      if (selectedMode === "destination") {
-        setDestinationCoords(coords);
-        setDestinationGovernorateKey(governorateKey);
-        setDestination("موقع محدد على الخريطة");
-      } else {
-        setPickupCoords(coords);
-        setPickupGovernorateKey(governorateKey);
-        setPickup("موقع محدد على الخريطة");
-        if (isTaxi && !isLargeVehicle) {
-          setDestinationCoords(null);
-          setDestination("");
-          setDestinationGovernorateKey(governorateKey);
-          setMapMode("destination");
-          setRouteKm(null);
-          setRouteDurationMin(null);
-          setRouteError(null);
-          setServerTaxiFare(null);
-          setServerTaxiFares({});
-        }
-      }
+      // Locate-me is pickup-only: centre and zoom the camera on GPS without
+      // changing the selected destination or automatically advancing the flow.
+      moveMap({ ...coords, latitudeDelta: 0.001, longitudeDelta: 0.001 });
+      setMapMode("pickup");
+      setPickupCoords(coords);
+      setPickupGovernorateKey(governorateKey);
+      setPickup("موقع محدد على الخريطة");
 
       const geocodeRequest = ++reverseGeocodeRequestRef.current;
       void Location.reverseGeocodeAsync(coords).then((parts) => {
         if (geocodeRequest !== reverseGeocodeRequestRef.current) return;
         const address = formatAddress(parts);
-        if (!address) return;
-        if (selectedMode === "destination") setDestination(address);
-        else setPickup(address);
+        if (address) setPickup(address);
       }).catch(() => {});
 
       setPlaceQuery("");
