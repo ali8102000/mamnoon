@@ -319,6 +319,9 @@ export default function NewRequest() {
   const regionChangeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userPannedMapRef = useRef(false);
   const mapRef = useRef<MapView>(null);
+  // GPS can resolve before the native map finishes mounting. Keep the latest
+  // camera target and replay it as soon as MapView reports that it is ready.
+  const regionRef = useRef(IRAQ_REGION);
   const extraTimeTrackWidthRef = useRef(1);
   const extraTimePanResponder = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,
@@ -445,8 +448,15 @@ export default function NewRequest() {
   }, [customerPrice, pricingMode, routeKm, tripType, extraMinutes, vehicleCat, selectedService, isTaxi, isLargeVehicle, isIntercity, urgencyEnabled]);
 
   function moveMap(nextRegion: typeof region) {
+    regionRef.current = nextRegion;
     setRegion(nextRegion);
     mapRef.current?.animateToRegion(nextRegion, 520);
+  }
+
+  function handleMapReady() {
+    // Do not leave the customer on the Iraq-wide initial camera if the GPS
+    // animation happened before the native map was ready.
+    mapRef.current?.animateToRegion(regionRef.current, 650);
   }
 
   function handleTaxiBack() {
