@@ -214,6 +214,8 @@ export default function NewRequest() {
   const [favoriteName, setFavoriteName] = useState("");
   const [showFavoriteNameInput, setShowFavoriteNameInput] = useState(false);
   const [destinationConfirmed, setDestinationConfirmed] = useState(false);
+  // Pickup must be explicitly confirmed after the last location change.
+  const [pickupConfirmed, setPickupConfirmed] = useState(false);
   const [pickupGovernorateKey, setPickupGovernorateKey] = useState<string | null>(null);
   const [destinationGovernorateKey, setDestinationGovernorateKey] = useState<string | null>(null);
   const activeGovernorateKey = mapMode === "pickup" ? pickupGovernorateKey : destinationGovernorateKey ?? pickupGovernorateKey;
@@ -367,6 +369,7 @@ export default function NewRequest() {
       setDestinationCoords(null);
       setDestinationGovernorateKey(null);
       setDestinationConfirmed(false);
+      setPickupConfirmed(false);
       setMapMode("pickup");
       setRouteKm(null);
       setServerTaxiFare(null);
@@ -808,6 +811,7 @@ export default function NewRequest() {
       };
       const governorateKey = nearestGovernorateKey(coords);
       setDestinationConfirmed(false);
+      setPickupConfirmed(false);
 
       // Locate-me is pickup-only: centre and zoom the camera on GPS without
       // changing the selected destination or automatically advancing the flow.
@@ -856,6 +860,7 @@ export default function NewRequest() {
         setDestinationConfirmed(false);
         const geocodeRequest = ++reverseGeocodeRequestRef.current;
         if (mapMode === "pickup") {
+          setPickupConfirmed(false);
           setPickupCoords(coords);
           setPickupGovernorateKey(null);
           setPickup("موقع محدد على الخريطة");
@@ -889,6 +894,7 @@ export default function NewRequest() {
     setFocusSearchAfterProvince(true);
     moveMap({ latitude: governorate.latitude, longitude: governorate.longitude, latitudeDelta: 0.045, longitudeDelta: 0.045 });
     if (mapMode === "pickup") {
+      setPickupConfirmed(false);
       setPickupCoords(null);
       setPickup("");
     } else {
@@ -993,6 +999,7 @@ export default function NewRequest() {
       const coords = { latitude: point.lat, longitude: point.lng };
       setDestinationConfirmed(false);
       if (mapMode === "pickup") {
+        setPickupConfirmed(false);
         setPickupCoords(coords);
         setPickupGovernorateKey(item.governorateKey ?? activeGovernorateKey ?? null);
         setPickup(label);
@@ -1047,6 +1054,7 @@ export default function NewRequest() {
     try {
       const governorateKey = await resolveGovernorate(pickupCoords);
       setPickupGovernorateKey(governorateKey);
+      setPickupConfirmed(true);
       if (isLargeVehicle) {
         destinationBackArmedRef.current = false;
         setDestinationConfirmed(true);
@@ -1065,6 +1073,22 @@ export default function NewRequest() {
       setRouteDurationMin(null);
       setRouteError(null);
     } catch (error) {
+      Alert.alert("الموقع غير صالح", error instanceof Error ? error.message : "اختر موقعاً داخل العراق.");
+    }
+  }
+
+  async function confirmServicePickup() {
+    if (!pickupCoords) {
+      Alert.alert("حدد موقع الانطلاق", "حدد موقعك على الخريطة أو اضغط تحديد موقعي أولاً.");
+      return;
+    }
+    try {
+      const governorateKey = await resolveGovernorate(pickupCoords);
+      setPickupGovernorateKey(governorateKey);
+      setPickupConfirmed(true);
+      Alert.alert("تم تأكيد الموقع", "تم تثبيت موقع الانطلاق. تگدر هسه ترسل طلبك.");
+    } catch (error) {
+      setPickupConfirmed(false);
       Alert.alert("الموقع غير صالح", error instanceof Error ? error.message : "اختر موقعاً داخل العراق.");
     }
   }
@@ -1105,6 +1129,10 @@ export default function NewRequest() {
     }
     if (!pickupCoords) {
       Alert.alert("حدد موقع الانطلاق", "اختر موقعك من الخريطة أو استخدم تحديد موقعي.");
+      return;
+    }
+    if (!pickupConfirmed) {
+      Alert.alert("أكد موقع الانطلاق", "حدد موقعك على الخريطة ثم اضغط «تأكيد موقع الانطلاق» قبل إرسال الطلب.");
       return;
     }
     if (isTaxi && isLargeVehicle && !destinationConfirmed) {
@@ -2392,6 +2420,15 @@ export default function NewRequest() {
           <Text style={styles.priceValue}>{estimatedTaxiFare?.toLocaleString("ar-IQ") ?? "—"} د.ع</Text>
           <Text style={styles.priceNote}>الوقت التقريبي: {Math.max(1, Math.round(routeDurationMin ?? 1))} دقيقة. يُعاد تأكيد المسافة والسعر من الخادم عند إرسال الطلب.</Text>
         </View>
+      )}
+      {!isTaxi && (
+        <TouchableOpacity
+          onPress={() => void confirmServicePickup()}
+          disabled={!pickupCoords || locationLoading || busy}
+          style={{ marginTop: 10, marginBottom: 8, paddingVertical: 15, paddingHorizontal: 16, borderRadius: 15, alignItems: "center", backgroundColor: pickupConfirmed ? "#E8F7EF" : palette.brand, borderWidth: 1, borderColor: pickupConfirmed ? "#1C9B61" : palette.brand, opacity: !pickupCoords || locationLoading ? 0.55 : 1 }}
+        >
+          <Text style={{ color: pickupConfirmed ? "#16784A" : palette.white, fontSize: 14, fontWeight: "900" }}>{pickupConfirmed ? "✓ تم تأكيد موقع الانطلاق" : "تأكيد موقع الانطلاق"}</Text>
+        </TouchableOpacity>
       )}
       <View style={{ height: 24 }} />
       <View style={{ borderWidth: 2, borderColor: "#F4C95D", borderRadius: 18, padding: 3, backgroundColor: "#FFF9E9", elevation: 4 }}><Button title="إرسال الطلب" onPress={() => void submit()} loading={busy} /></View>
