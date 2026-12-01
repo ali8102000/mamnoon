@@ -1,0 +1,3 @@
+Mamnoon customer Android release build metadata.
+Build from the latest main branch after automatic pickup GPS selection and current shared Supabase dispatch/commission fixes.
+No runtime code is loaded from this file.
