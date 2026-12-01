@@ -811,7 +811,7 @@ export default function NewRequest() {
 
       // Locate-me is pickup-only: centre and zoom the camera on GPS without
       // changing the selected destination or automatically advancing the flow.
-      moveMap({ ...coords, latitudeDelta: 0.001, longitudeDelta: 0.001 });
+      moveMap({ ...coords, latitudeDelta: 0.0008, longitudeDelta: 0.0008 });
       setMapMode("pickup");
       setPickupCoords(coords);
       setPickupGovernorateKey(governorateKey);
