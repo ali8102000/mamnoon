@@ -131,7 +131,7 @@ jobs:
           app = Path("android/app/build.gradle").read_text()
           generated = root + "\n" + app
           for setting in ("compileSdkVersion", "targetSdkVersion"):
-              if not re.search(rf"\\b{setting}\\s*(?:=\\s*)?36\\b", generated):
+              if not re.search(rf"\b{setting}\s*(?:=\s*)?36\b", generated):
                   raise SystemExit(f"Generated Android project does not set {setting} to 36")
           print("Generated Gradle files contain compileSdkVersion 36 and targetSdkVersion 36.")
           PY
@@ -167,8 +167,8 @@ jobs:
           "$BUILD_TOOLS/apksigner" sign --ks "$RUNNER_TEMP/mamnoon-sdk54-test.keystore" --ks-key-alias mamnoon-test --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$RUNNER_TEMP/mamnoon-api36-signed.apk" "$RUNNER_TEMP/mamnoon-api36-aligned.apk"
           "$BUILD_TOOLS/apksigner" verify --verbose "$RUNNER_TEMP/mamnoon-api36-signed.apk"
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/mamnoon-api36-signed.apk" | tee "$RUNNER_TEMP/mamnoon-api36-badging.txt"
-          grep -q "targetSdkVersion:\'36\'" "$RUNNER_TEMP/mamnoon-api36-badging.txt"
-          grep -q "name=\'com.mamnoon.app\'" "$RUNNER_TEMP/mamnoon-api36-badging.txt"
+          grep -q "targetSdkVersion:'36'" "$RUNNER_TEMP/mamnoon-api36-badging.txt"
+          grep -q "name='com.mamnoon.app'" "$RUNNER_TEMP/mamnoon-api36-badging.txt"
           mkdir -p app/build/outputs/apk/verified
           cp "$RUNNER_TEMP/mamnoon-api36-signed.apk" app/build/outputs/apk/verified/mamnoon-customer-api36-test.apk
 
