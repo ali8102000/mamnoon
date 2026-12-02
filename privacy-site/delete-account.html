@@ -1,92 +1,63 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="index,follow">
-  <title>طلب حذف الحساب والبيانات - ممنون</title>
-  <style>
-    html,body{margin:0;padding:0;background:#f4f7f5;color:#17221d;font-family:Arial,Tahoma,sans-serif}
-    body{padding:16px;line-height:1.7}
-    main{display:block;width:100%;max-width:640px;margin:24px auto}
-    section{display:block;background:#fff;border:1px solid #dce5df;border-radius:14px;padding:22px}
-    h1{font-size:25px;line-height:1.5;margin:10px 0;color:#176b45}
-    p{font-size:16px}
-    label{display:block;font-weight:bold;margin:14px 0 5px}
-    input,textarea{display:block;width:100%;max-width:100%;box-sizing:border-box;padding:12px;border:1px solid #b9c9bf;border-radius:8px;background:#fff;color:#17221d;font-size:16px}
-    button{display:block;width:100%;margin-top:18px;padding:14px;border:0;border-radius:8px;background:#176b45;color:#fff;font-size:17px;font-weight:bold}
-    #result{margin-top:14px;font-weight:bold}
-    .note{margin-top:18px;padding:12px;background:#f0f5f1;border-radius:8px;font-size:14px}
-    a{color:#176b45}
-    .trap{position:absolute;right:-10000px}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حذف الحساب - ممنون</title>
+<style>
+body{margin:0;padding:20px;font-family:Arial,Tahoma,sans-serif;background:#fff;color:#111;line-height:1.8}
+main{max-width:600px;margin:20px auto}
+h1{color:#176b45;font-size:25px}
+label{display:block;margin-top:14px;font-weight:bold}
+input,textarea{box-sizing:border-box;width:100%;padding:12px;font-size:16px;margin-top:5px;border:1px solid #888;border-radius:6px}
+button{width:100%;padding:14px;margin-top:18px;background:#176b45;color:white;border:0;border-radius:6px;font-size:17px}
+#status{font-weight:bold;margin-top:15px}
+</style>
 </head>
 <body>
-  <main>
-    <section>
-      <p><strong>ممنون | MAMNOON</strong></p>
-      <h1>طلب حذف الحساب والبيانات</h1>
-      <p>من هذه الصفحة يمكنك طلب حذف حسابك في تطبيق ممنون والبيانات الشخصية المرتبطة به. أدخل البريد الإلكتروني أو رقم الهاتف المرتبط بحسابك حتى تتمكن الإدارة من التحقق من ملكيتك للحساب.</p>
-      <form id="delete-form">
-        <label for="account_name">الاسم المسجل بالحساب (اختياري)</label>
-        <input id="account_name" name="account_name" maxlength="120" autocomplete="name">
-        <label for="email">البريد الإلكتروني المرتبط بالحساب (إذا كان موجوداً)</label>
-        <input id="email" name="email" type="email" maxlength="254" autocomplete="email">
-        <label for="phone">رقم الهاتف المرتبط بالحساب (إذا كان موجوداً)</label>
-        <input id="phone" name="phone" type="tel" maxlength="32" autocomplete="tel">
-        <label for="note">ملاحظة للإدارة (اختياري)</label>
-        <textarea id="note" name="note" rows="3" maxlength="1000"></textarea>
-        <div class="trap"><label for="website">اترك هذا الحقل فارغاً</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
-        <button id="submit" type="submit">إرسال طلب حذف الحساب</button>
-        <div id="result" role="status" aria-live="polite"></div>
-      </form>
-      <div class="note"><strong>ماذا يحدث بعد الإرسال؟</strong><br>يصل طلبك إلى إدارة ممنون للمراجعة والتحقق من ملكية الحساب قبل تنفيذ الحذف. لا يُحذف الحساب تلقائياً بمجرد إرسال النموذج. قد نحتفظ ببعض سجلات المعاملات إذا كان القانون يوجب ذلك. لا ترسل كلمة المرور أو رمز التحقق.</div>
-      <p><a href="./index.html">العودة إلى سياسة الخصوصية</a></p>
-    </section>
-  </main>
-  <script>
-    (function () {
-      var form = document.getElementById("delete-form");
-      var button = document.getElementById("submit");
-      var result = document.getElementById("result");
-      if (!form || !button || !result) return;
-      form.addEventListener("submit", async function (event) {
-        event.preventDefault();
-        result.textContent = "";
-        var data = Object.fromEntries(new FormData(form).entries());
-        if (!String(data.email || "").trim() && !String(data.phone || "").trim()) {
-          result.textContent = "أدخل البريد الإلكتروني أو رقم الهاتف المرتبط بالحساب.";
-          return;
-        }
-        button.disabled = true;
-        button.textContent = "جارٍ إرسال الطلب...";
-        try {
-          var response = await fetch("https://enteiolvirenbhkyskgb.supabase.co/functions/v1/account-deletion-request", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "apikey": "sb_publishable_Ic0tjkfaJ9BXUevAq8AYFA_pkJagRop"
-            },
-            body: JSON.stringify(Object.assign({}, data, { source: "web" }))
-          });
-          var body = await response.json().catch(function () { return {}; });
-          if (!response.ok) {
-            var message = body.error === "invalid_email" ? "تحقق من البريد الإلكتروني." :
-              body.error === "invalid_phone" ? "تحقق من رقم الهاتف." :
-              body.error === "rate_limited" ? "تم تجاوز عدد المحاولات. حاول لاحقاً." :
-              "تعذر إرسال الطلب حالياً. حاول لاحقاً.";
-            throw new Error(message);
-          }
-          result.textContent = "وصل طلبك إلى إدارة ممنون وسيتم مراجعته.";
-          form.reset();
-        } catch (error) {
-          result.textContent = error && error.message ? error.message : "حدث خطأ. حاول لاحقاً.";
-        } finally {
-          button.disabled = false;
-          button.textContent = "إرسال طلب حذف الحساب";
-        }
-      });
-    }());
-  </script>
+<main>
+<p><strong>ممنون | MAMNOON</strong></p>
+<h1>طلب حذف الحساب والبيانات</h1>
+<p>يمكنك من هنا تقديم طلب لحذف حسابك والبيانات الشخصية المرتبطة به من تطبيق ممنون. أدخل البريد الإلكتروني أو رقم الهاتف المسجل في حسابك للتحقق من ملكيتك له.</p>
+<form id="requestForm">
+<label for="email">البريد الإلكتروني</label>
+<input id="email" name="email" type="email" autocomplete="email">
+<label for="phone">رقم الهاتف</label>
+<input id="phone" name="phone" type="tel" autocomplete="tel">
+<label for="name">الاسم (اختياري)</label>
+<input id="name" name="account_name" type="text" autocomplete="name">
+<label for="note">ملاحظة (اختياري)</label>
+<textarea id="note" name="note" rows="3"></textarea>
+<button id="send" type="submit">إرسال طلب الحذف</button>
+</form>
+<p id="status" role="status" aria-live="polite"></p>
+<p>بعد استلام الطلب، تتحقق إدارة ممنون من ملكية الحساب ثم تراجع الطلب قبل تنفيذ الحذف. لا يُحذف الحساب بمجرد إرسال الطلب. قد تُحتفظ بالسجلات التي يلزم الاحتفاظ بها قانونياً. لا تكتب كلمة المرور أو رمز التحقق هنا.</p>
+<p><a href="./index.html">سياسة الخصوصية</a></p>
+</main>
+<script>
+document.getElementById('requestForm').addEventListener('submit', function(e){
+ e.preventDefault();
+ var email=document.getElementById('email').value.trim();
+ var phone=document.getElementById('phone').value.trim();
+ var status=document.getElementById('status');
+ var send=document.getElementById('send');
+ if(!email && !phone){status.textContent='أدخل البريد الإلكتروني أو رقم الهاتف.';return;}
+ send.disabled=true; status.textContent='جارٍ إرسال الطلب...';
+ fetch('https://enteiolvirenbhkyskgb.supabase.co/functions/v1/account-deletion-request',{
+  method:'POST',
+  headers:{'Content-Type':'application/json','apikey':'sb_publishable_Ic0tjkfaJ9BXUevAq8AYFA_pkJagRop'},
+  body:JSON.stringify({
+   email:email,
+   phone:phone,
+   account_name:document.getElementById('name').value.trim(),
+   note:document.getElementById('note').value.trim(),
+   source:'web'
+  })
+ }).then(function(r){return r.json().then(function(b){if(!r.ok)throw new Error(b.error||'تعذر إرسال الطلب');return b;});})
+ .then(function(){status.textContent='تم استلام طلبك، وستراجعه إدارة ممنون.';document.getElementById('requestForm').reset();})
+ .catch(function(){status.textContent='تعذر إرسال الطلب حالياً. حاول لاحقاً أو تواصل مع إدارة ممنون.';})
+ .finally(function(){send.disabled=false;});
+});
+</script>
 </body>
 </html>
