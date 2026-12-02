@@ -7,6 +7,7 @@ on:
       - ".github/workflows/build-customer-sdk54-apk.yml"
       - "expo-app/**"
       - "config/public-backend.json"
+      - "src/test/setup.ts"
 
 permissions:
   contents: read
