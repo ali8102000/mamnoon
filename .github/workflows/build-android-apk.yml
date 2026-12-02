@@ -118,12 +118,18 @@ jobs:
           python3 - <<'PY'
           import re
           from pathlib import Path
-          p = Path("android/app/build.gradle").read_text()
-          if not re.search(r"targetSdkVersion\s*(?:=\s*)?36\b", p):
-              raise SystemExit("Generated Android project is not targetSdkVersion 36")
-          if not re.search(r"compileSdkVersion\s*(?:=\s*)?36\b", p):
-              raise SystemExit("Generated Android project is not compileSdkVersion 36")
-          print("Generated Gradle configuration confirms compileSdk 36 / targetSdk 36.")
+          app_gradle = Path("android/app/build.gradle").read_text()
+          root_gradle = Path("android/build.gradle").read_text()
+          properties = app_gradle + "\\n" + root_gradle
+          def configured(name):
+              return bool(re.search(
+                  rf"\\b{name}\\s*=\\s*['\\"]?36['\\"]?\\b", properties
+              ))
+          if not configured("targetSdkVersion"):
+              raise SystemExit("Generated Android project does not declare targetSdkVersion 36 in Gradle configuration")
+          if not configured("compileSdkVersion"):
+              raise SystemExit("Generated Android project does not declare compileSdkVersion 36 in Gradle configuration")
+          print("Generated Gradle root/app configuration declares compileSdk 36 / targetSdk 36.")
           PY
 
       - name: Build standalone release APK
