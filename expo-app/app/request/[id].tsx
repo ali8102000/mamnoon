@@ -55,6 +55,8 @@ import { callMamnoonPhone } from "@/lib/contact-actions";
 
 let requestDetailChannelSequence = 0;
 
+let liveLocationChannelSequence = 0;
+
 const QUICK_REPLIES_CUSTOMER = ["وصلت!", "كم دقيقة؟", "أين أنت؟", "شكراً جزيلاً", "هل أنت قريب؟"];
 const EXPERT_SEARCH_SLUGS = new Set(["build", "plaster", "carpentry_form", "flooring", "chef", "plumbing", "electric_setup", "electric_street"]);
 function AnimatedSearchLens() {
@@ -919,7 +921,7 @@ export default function RequestDetail() {
       });
 
     const channel = supabase
-      .channel(`locations-${id}`)
+      .channel(`locations-${id}-${++liveLocationChannelSequence}`)
       .on(
         "postgres_changes",
         {
