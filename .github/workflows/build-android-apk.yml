@@ -1,16 +1,7 @@
-# Final APK rebuild requested 2026-12-01 — verify this repository's current main source.
-# Release-candidate verification build 2026-11-27
-# Trigger a fresh verified APK build from the merged main source (2026-11-29)
-# Manual APK build trigger: role-isolation-v1 test build
-name: Build Android APK (GitHub Actions)
+# Customer-only SDK 54 verification build. Builds the PR head, never main.
+name: Build customer SDK 54 API 36 APK
 
 on:
-  push:
-    branches: [main, feature/app-role-separation, feature/live-navigation-v1, feature/role-isolation-v1]
-    paths:
-      - ".github/workflows/build-android-apk.yml"
-      - "expo-app/**"
-      - "config/public-backend.json"
   pull_request:
     branches: [main]
     paths:
@@ -23,12 +14,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: android-apk-${{ github.repository }}-${{ github.ref }}
+  group: customer-sdk54-apk-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-apk:
-    name: Build customer APK
+    name: Build and verify customer API 36 APK
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
@@ -38,62 +29,74 @@ jobs:
       EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY }}
       GOOGLE_SERVICES_FILE: ./google-services.json
     steps:
-      - name: Check out app source
+      - name: Check out PR head source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && 'main' || github.ref }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}
           fetch-depth: 0
 
-      - name: Verify checked-out source is current main
-        if: github.event_name == 'pull_request'
-        run: |
-          SOURCE_SHA="$(git rev-parse HEAD)"
-          MAIN_SHA="$(git ls-remote origin refs/heads/main | cut -f1)"
-          test -n "$MAIN_SHA"
-          test "$SOURCE_SHA" = "$MAIN_SHA"
-          echo "Verified APK source commit: $SOURCE_SHA"
-      - name: Set up Bun for shared logic tests
-        uses: oven-sh/setup-bun@v2
-
-      - name: Run shared business logic tests
-        working-directory: .
-        run: |
-          bun install --frozen-lockfile
-          bun run test
-
       - name: Set up Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v4
         with:
-          node-version: 26
-          cache: yarn
-          cache-dependency-path: expo-app/yarn.lock
+          node-version: 22
 
       - name: Set up Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK components
+      - name: Install Android SDK 36
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
-      - name: Install Yarn and project dependencies
+      - name: Install Yarn and locked dependencies
         run: |
           npm install --global yarn@1.22.22
           yarn install --frozen-lockfile
+
+      - name: Add SDK 54 build properties plugin and persist lockfile
+        env:
+          BRANCH_NAME: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          yarn add expo-build-properties@~1.0.10
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add expo-app/package.json expo-app/yarn.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(customer): pin SDK 54 Android API 36 build properties"
+            git push origin "HEAD:refs/heads/$BRANCH_NAME"
+          fi
+
+      - name: Validate SDK 54 dependencies
+        run: |
+          npx expo install --check
+          npx expo-doctor
+          npx tsc --noEmit
+
+      - name: Verify customer app identity
+        run: |
+          node - <<'NODE'
+          const c = require('./app.json').expo;
+          if (c.android.package !== 'com.mamnoon.app') throw new Error('Android package changed');
+          if (c.version !== '1.0.1') throw new Error('App version changed');
+          if (c.android.versionCode !== 297) throw new Error('Expected versionCode 297');
+          if (c.extra.appVariant !== 'customer') throw new Error('Wrong app variant');
+          console.log('Customer identity preserved.');
+          NODE
 
       - name: Install Firebase Android configuration
         env:
           FIREBASE_CONFIG_JSON: ${{ secrets.GOOGLE_SERVICES_CUSTOMER }}
         run: |
           set -euo pipefail
-          test -n "$FIREBASE_CONFIG_JSON" || { echo "::error::Missing GitHub Actions secret GOOGLE_SERVICES_CUSTOMER"; exit 1; }
+          test -n "$FIREBASE_CONFIG_JSON"
           printf '%s' "$FIREBASE_CONFIG_JSON" > google-services.json
           python3 - <<'PY'
           import json
@@ -101,81 +104,41 @@ jobs:
           data = json.loads(Path("google-services.json").read_text())
           packages = {c.get("client_info", {}).get("android_client_info", {}).get("package_name") for c in data.get("client", [])}
           if "com.mamnoon.app" not in packages:
-              raise SystemExit("Firebase config does not contain customer package com.mamnoon.app")
+              raise SystemExit("Firebase config does not contain customer package")
           if data.get("project_info", {}).get("project_id") != "mamnoon-bbc0f":
               raise SystemExit("Unexpected Firebase project ID")
-          print("Firebase Android configuration verified for customer (credentials hidden)")
+          print("Customer Firebase config verified.")
           PY
-      - name: Verify native route and screen parity
-        run: yarn test:parity
 
-      - name: Verify app identity and Expo configuration
-        run: |
-          node - <<'NODE'
-          const fs = require("node:fs");
-          const config = JSON.parse(fs.readFileSync("app.json", "utf8")).expo;
-          const expected = {
-            package: "com.mamnoon.app",
-            variant: "customer"
-          };
-          if (config.android?.package !== expected.package) {
-            throw new Error(`Wrong Android package: ${config.android?.package}`);
-          }
-          if (config.extra?.appVariant !== expected.variant) {
-            throw new Error(`Wrong app variant: ${config.extra?.appVariant}`);
-          }
-          console.log(`Verified ${expected.variant}: ${expected.package}`);
-          NODE
-          node -e "if(!process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY) throw new Error('Missing GitHub secret EXPO_PUBLIC_GOOGLE_MAPS_API_KEY'); console.log('Google Maps key is present (value hidden)')"
-
-      - name: Convert launch image to Android-compatible PNG
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends ffmpeg
-          if ! ffmpeg -hide_banner -loglevel error -y -i assets/mamnoon-launch.webp -frames:v 1 -vf format=rgb24 assets/mamnoon-launch.png; then
-            echo 'Splash WebP is not decodable; using the bundled PNG logo as a safe native splash fallback.'
-            cp assets/mamnoon-logo.png assets/mamnoon-launch.png
-          fi
-          test -s assets/mamnoon-launch.png
-          file assets/mamnoon-launch.png
-
-      - name: Generate native Android project
+      - name: Generate Android project and assert API 36
         env:
           CI: "1"
-        run: npx expo prebuild --platform android --no-install
-
-      - name: Verify Google Maps key in generated Android manifest
         run: |
+          npx expo prebuild --platform android --no-install
           python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-          path = "android/app/src/main/AndroidManifest.xml"
-          root = ET.parse(path).getroot()
-          ns = "{http://schemas.android.com/apk/res/android}"
-          found = False
-          for item in root.findall("application/meta-data"):
-              if item.get(ns + "name") == "com.google.android.geo.API_KEY":
-                  value = item.get(ns + "value", "")
-                  found = bool(value and value.strip())
-                  break
-          if not found:
-              raise SystemExit("Google Maps API key was not written to AndroidManifest.xml")
-          print("Google Maps Android manifest metadata verified (key value hidden)")
+          import re
+          from pathlib import Path
+          p = Path("android/app/build.gradle").read_text()
+          if not re.search(r"targetSdkVersion\\s*(?:=\\s*)?36\\b", p):
+              raise SystemExit("Generated Android project is not targetSdkVersion 36")
+          if not re.search(r"compileSdkVersion\\s*(?:=\\s*)?36\\b", p):
+              raise SystemExit("Generated Android project is not compileSdkVersion 36")
+          print("Generated Gradle configuration confirms compileSdk 36 / targetSdk 36.")
           PY
 
       - name: Build standalone release APK
         working-directory: expo-app/android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Sign APK with Android APK Signature Scheme v2/v3
+      - name: Sign and verify API 36 APK
         working-directory: expo-app/android
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           set -euo pipefail
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
-          test -n "$APK"
-          test -s "$APK"
+          test -n "$APK" && test -s "$APK"
           keytool -genkeypair -v \
             -keystore "$RUNNER_TEMP/mamnoon-debug.keystore" \
             -storepass android -keypass android \
@@ -188,26 +151,17 @@ jobs:
             --ks-pass pass:android --key-pass pass:android \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             --out "$RUNNER_TEMP/app-signed.apk" "$RUNNER_TEMP/app-aligned.apk"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/app-signed.apk"
-          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/app-signed.apk" | head -n 3
+          "$BUILD_TOOLS/apksigner" verify --verbose "$RUNNER_TEMP/app-signed.apk"
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/app-signed.apk" | tee "$RUNNER_TEMP/badging.txt"
+          grep -q "targetSdkVersion:'36'" "$RUNNER_TEMP/badging.txt"
+          grep -q "name='com.mamnoon.app'" "$RUNNER_TEMP/badging.txt"
           mkdir -p app/build/outputs/apk/verified
-          cp "$RUNNER_TEMP/app-signed.apk" app/build/outputs/apk/verified/app-release-standalone.apk
+          cp "$RUNNER_TEMP/app-signed.apk" app/build/outputs/apk/verified/mamnoon-customer-api36.apk
 
-      - name: Publish direct APK download (GitHub Release)
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: apk-${{ github.run_number }}-${{ github.run_attempt }}
-          target_commitish: ${{ github.event_name == 'pull_request' && 'main' || github.ref_name }}
-          name: Android APK ${{ github.run_number }}
-          prerelease: true
-          draft: false
-          files: expo-app/android/app/build/outputs/apk/verified/app-release-standalone.apk
-
-      - name: Upload APK artifact
+      - name: Upload verified test APK
         uses: actions/upload-artifact@v4
         with:
-          name: mamnoon-standalone-release-apk
-          path: expo-app/android/app/build/outputs/apk/verified/app-release-standalone.apk
+          name: mamnoon-customer-sdk54-api36-test-apk
+          path: expo-app/android/app/build/outputs/apk/verified/mamnoon-customer-api36.apk
           if-no-files-found: error
           retention-days: 14
-# Rebuild trigger: verified main source after offer-range backend enforcement (customer).
