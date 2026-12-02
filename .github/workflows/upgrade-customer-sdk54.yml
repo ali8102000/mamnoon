@@ -1,0 +1,95 @@
+name: Prepare customer SDK 54 upgrade
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/upgrade-customer-sdk54.yml"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: customer-sdk54-upgrade
+  cancel-in-progress: false
+
+jobs:
+  upgrade:
+    name: Upgrade customer app and open review PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Configure Yarn
+        run: npm install --global yarn@1.22.22
+
+      - name: Create isolated upgrade branch
+        id: branch
+        run: |
+          BRANCH="chore/customer-sdk54-api36"
+          git checkout -B "$BRANCH"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+
+      - name: Install current dependencies
+        working-directory: expo-app
+        run: yarn install --frozen-lockfile
+
+      - name: Upgrade Expo SDK and align SDK dependencies
+        working-directory: expo-app
+        run: |
+          npx expo install expo@^54.0.0
+          npx expo install --fix
+          yarn install
+
+      - name: Validate Expo dependency alignment
+        working-directory: expo-app
+        run: |
+          npx expo install --check
+          npx expo-doctor
+          npx tsc --noEmit
+
+      - name: Validate app identity and Android config
+        working-directory: expo-app
+        run: |
+          node - <<'NODE'
+          const c = require('./app.json').expo;
+          if (c.android.package !== 'com.mamnoon.app') throw new Error('Android package changed');
+          if (c.version !== '1.0.1') throw new Error('App version changed');
+          if (c.android.versionCode !== 297) throw new Error('Expected versionCode 297');
+          if (c.extra.appVariant !== 'customer') throw new Error('Wrong app variant');
+          console.log('Customer identity preserved.');
+          NODE
+          npx expo prebuild --platform android --no-install
+          grep -R 'targetSdkVersion' android/app/build.gradle android/build.gradle || true
+
+      - name: Commit and push upgrade branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add expo-app/package.json expo-app/yarn.lock
+          git diff --cached --quiet && { echo "No dependency changes produced"; exit 1; }
+          git commit -m "chore(customer): upgrade Expo SDK 54 for Android API 36"
+          git push --force-with-lease origin "${{ steps.branch.outputs.branch }}"
+
+      - name: Open review pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr create \
+            --repo "${{ github.repository }}" \
+            --base main \
+            --head "${{ steps.branch.outputs.branch }}" \
+            --title "Upgrade Mamnoon customer app to Expo SDK 54 / Android API 36" \
+            --body "Automated SDK 54 migration for the customer app only. Preserves package ID, app version and versionCode. Includes dependency alignment and validation results. Review before merging; no other app variants are changed."
