@@ -68,7 +68,7 @@ jobs:
           yarn add expo-build-properties@~1.0.10
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add expo-app/package.json expo-app/yarn.lock
+          git add package.json yarn.lock
           if ! git diff --cached --quiet; then
             git commit -m "chore(customer): pin SDK 54 Android API 36 build properties"
             git push origin "HEAD:refs/heads/$BRANCH_NAME"
