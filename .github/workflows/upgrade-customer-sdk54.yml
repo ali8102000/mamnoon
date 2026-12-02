@@ -52,6 +52,7 @@ jobs:
         run: |
           npx expo install expo@^54.0.0
           npx expo install --fix
+          npx expo install react-native-worklets
           yarn install
 
       - name: Validate Expo dependency alignment
