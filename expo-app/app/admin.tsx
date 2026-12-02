@@ -23,6 +23,7 @@ const GROUPS: NavGroup[] = [
   ]},
   { title: "المستخدمون وخدمة العملاء", description: "الحسابات والتواصل والبلاغات", icon: "👥", items: [
     { title: "المستخدمون", description: "بحث وإدارة حسابات العملاء", route: "/admin/users", icon: "👤" },
+    { title: "طلبات حذف الحسابات", description: "مراجعة طلبات الحذف والتحقق من ملكية الحساب", route: "/admin/deletion-requests", icon: "🗑️" },
     { title: "المراقبة والبلاغات", description: "مراجعة البلاغات ومتابعة الحالات", route: "/admin/monitoring", icon: "🛡️" },
     { title: "المراسلات", description: "مركز محادثات الزبائن والفنيين والسائقين والشركاء والبوت والدعم المباشر", route: "/admin/chats", icon: "💬" },
     { title: "الأصدقاء", description: "إدارة طلبات وعلاقات الأصدقاء", route: "/admin/friends", icon: "🤝" },
