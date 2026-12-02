@@ -383,6 +383,10 @@ export default function AccountSettingsScreen() {
       <View style={{ height: 12 }} />
       <Button title="تأكيد الرقم الجديد" onPress={verifyPhone} loading={busy} />
     </>}
+    <TouchableOpacity activeOpacity={0.85} onPress={() => router.push("/delete-account")} style={[styles.supportCard,{borderColor:palette.danger,marginTop:12}]}>
+      <View style={{ flex: 1 }}><Text style={styles.supportTitle}>طلب حذف الحساب</Text><Text style={styles.supportHint}>تقديم طلب رسمي ومتابعة مراجعته من الإدارة</Text></View>
+      <Text style={[styles.supportAction,{backgroundColor:palette.danger}]}>طلب الحذف</Text>
+    </TouchableOpacity>
     <TouchableOpacity activeOpacity={0.85} onPress={() => router.push("/support-chat")} style={styles.supportCard}>
       <View style={{ flex: 1 }}><Text style={styles.supportTitle}>مراسلة دعم ممنون</Text><Text style={styles.supportHint}>راسل الإدارة وتابع الردود من نفس الحساب</Text></View>
       <Text style={styles.supportAction}>مراسلة الدعم</Text>
