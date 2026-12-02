@@ -85,13 +85,18 @@ jobs:
           git commit -m "chore(customer): upgrade Expo SDK 54 for Android API 36"
           git push --force-with-lease origin "${{ steps.branch.outputs.branch }}"
 
-      - name: Open review pull request
+      - name: Open or report review pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          BRANCH_NAME: ${{ steps.branch.outputs.branch }}
         run: |
-          gh pr create \
-            --repo "${{ github.repository }}" \
-            --base main \
-            --head "${{ steps.branch.outputs.branch }}" \
-            --title "Upgrade Mamnoon customer app to Expo SDK 54 / Android API 36" \
-            --body "Automated SDK 54 migration for the customer app only. Preserves package ID, app version and versionCode. Includes dependency alignment and validation results. Review before merging; no other app variants are changed."
+          set -euo pipefail
+          PR_NUMBER="$(gh pr list --repo "${{ github.repository }}" --base main --head "$BRANCH_NAME" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$PR_NUMBER" ]; then
+            echo "Review PR already exists: https://github.com/${{ github.repository }}/pull/$PR_NUMBER"
+            exit 0
+          fi
+          if gh pr create --repo "${{ github.repository }}" --base main --head "$BRANCH_NAME" --title "Upgrade Mamnoon customer app to Expo SDK 54 / Android API 36" --body "Automated SDK 54 migration for the customer app only. Preserves package ID, app version and versionCode. Dependency alignment passed Expo install checks, Expo Doctor and TypeScript. Review the API 36 APK before merge."; then
+            exit 0
+          fi
+          echo "::notice::GitHub Actions cannot create pull requests under the current repository policy. Open the review manually: https://github.com/${{ github.repository }}/compare/main...$BRANCH_NAME?expand=1"
