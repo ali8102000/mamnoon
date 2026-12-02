@@ -34,14 +34,6 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
-      - name: Set up Bun for shared logic tests
-        uses: oven-sh/setup-bun@v2
-
-      - name: Run shared business logic tests
-        working-directory: .
-        run: |
-          bun install --frozen-lockfile
-          bun run test
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
@@ -171,6 +163,16 @@ jobs:
           grep -q "name='com.mamnoon.app'" "$RUNNER_TEMP/mamnoon-api36-badging.txt"
           mkdir -p app/build/outputs/apk/verified
           cp "$RUNNER_TEMP/mamnoon-api36-signed.apk" app/build/outputs/apk/verified/mamnoon-customer-api36-test.apk
+
+      # Run root tests after Expo Doctor/build so root React dependencies do not appear as duplicate app dependencies.
+      - name: Set up Bun for shared logic tests
+        uses: oven-sh/setup-bun@v2
+
+      - name: Run shared business logic tests
+        working-directory: .
+        run: |
+          bun install --frozen-lockfile
+          bun run test
 
       - name: Upload verified test APK
         uses: actions/upload-artifact@v4
