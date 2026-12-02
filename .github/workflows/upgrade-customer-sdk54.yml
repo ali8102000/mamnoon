@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/upgrade-customer-sdk54.yml"
+      - "expo-app/app.config.ts"
 
 permissions:
   contents: write
