@@ -35,7 +35,7 @@ form.addEventListener("submit",async e=>{
  if(!String(data.email||"").trim()&&!String(data.phone||"").trim()){result.textContent="أدخل البريد الإلكتروني أو رقم الهاتف المرتبط بالحساب.";return;}
  button.disabled=true;button.textContent="جارٍ إرسال الطلب...";
  try{
-  const response=await fetch("https://enteiolvirenbhkyskgb.supabase.co/functions/v1/account-deletion-request",{method:"POST",headers:{"Content-Type":"application/json","apikey":"__SUPABASE_PUBLISHABLE_KEY__"},body:JSON.stringify({...data,source:"web"})});
+  const response=await fetch("https://enteiolvirenbhkyskgb.supabase.co/functions/v1/account-deletion-request",{method:"POST",headers:{"Content-Type":"application/json","apikey":"sb_publishable_Ic0tjkfaJ9BXUevAq8AYFA_pkJagRop"},body:JSON.stringify({...data,source:"web"})});
   const body=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(body.error==="invalid_email"?"تحقق من البريد الإلكتروني.":body.error==="invalid_phone"?"تحقق من رقم الهاتف.":"تعذر إرسال الطلب حالياً. حاول لاحقاً.");
   result.textContent="وصل طلبك إلى إدارة ممنون. سيُراجع بعد التحقق من ملكية الحساب.";
