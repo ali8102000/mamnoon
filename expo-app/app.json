@@ -40,7 +40,7 @@
         "INTERNET",
         "android.permission.POST_NOTIFICATIONS"
       ],
-      "versionCode": 292
+      "versionCode": 297
     },
     "web": {
       "bundler": "metro",
