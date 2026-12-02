@@ -5,7 +5,6 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/upgrade-customer-sdk54.yml"
       - "expo-app/app.config.ts"
 
 permissions:
@@ -36,11 +35,16 @@ jobs:
       - name: Configure Yarn
         run: npm install --global yarn@1.22.22
 
-      - name: Create isolated upgrade branch
+      - name: Create isolated upgrade branch without overwriting an existing review
         id: branch
         run: |
+          set -euo pipefail
           BRANCH="chore/customer-sdk54-api36"
-          git checkout -B "$BRANCH"
+          if git ls-remote --exit-code origin "refs/heads/$BRANCH" >/dev/null 2>&1; then
+            echo "::error::The SDK54 review branch already exists. Refusing to overwrite it; update the existing PR branch manually after review."
+            exit 1
+          fi
+          git checkout -b "$BRANCH"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
 
       - name: Install current dependencies
