@@ -18,8 +18,8 @@
 ## تشغيل الويب محلياً
 
 ```bash
-git clone https://github.com/ali8102000/mamnoonChatGPT.git
-cd mamnoonChatGPT
+git clone https://github.com/ali8102000/mamnoon.git
+cd mamnoon
 cp .env.example .env
 bun install
 bun run dev
