@@ -1,0 +1,33 @@
+name: Publish Mamnoon Privacy Policy
+on:
+  push:
+    branches: [main]
+    paths:
+      - "privacy-site/**"
+      - ".github/workflows/deploy-privacy-policy.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: "github-pages"
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload privacy policy
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: privacy-site
+      - name: Deploy privacy policy
+        id: deployment
+        uses: actions/deploy-pages@v4
