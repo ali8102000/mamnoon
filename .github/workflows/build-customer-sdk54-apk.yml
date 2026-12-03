@@ -1,0 +1,175 @@
+name: Build customer SDK 54 API 36 APK
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-customer-sdk54-apk.yml"
+      - "expo-app/**"
+      - "config/public-backend.json"
+      - "src/test/setup.ts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: customer-sdk54-apk-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build and verify customer API 36 APK
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: expo-app
+    env:
+      EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY }}
+      GOOGLE_SERVICES_FILE: ./google-services.json
+    steps:
+      - name: Check out PR head source
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: yarn
+          cache-dependency-path: expo-app/yarn.lock
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK 36
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Install Yarn and locked dependencies
+        run: |
+          npm install --global yarn@1.22.22
+          yarn install --frozen-lockfile
+
+      - name: Validate SDK 54 dependencies and TypeScript
+        run: |
+          npx expo install --check
+          npx expo-doctor
+          npx tsc --noEmit
+
+      - name: Verify native route and screen parity
+        run: yarn test:parity
+
+      - name: Verify customer app identity
+        run: |
+          node - <<'NODE'
+          const c = require("./app.json").expo;
+          if (c.android.package !== "com.mamnoon.app") throw new Error("Android package changed");
+          if (c.version !== "1.0.1") throw new Error("App version changed");
+          if (c.android.versionCode !== 297) throw new Error("Expected versionCode 297");
+          if (c.extra.appVariant !== "customer") throw new Error("Wrong app variant");
+          console.log("Customer identity preserved.");
+          NODE
+          node -e "if(!process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY) throw new Error('Missing Google Maps key'); console.log('Google Maps key is present (value hidden)')"
+
+      - name: Install Firebase Android configuration
+        env:
+          FIREBASE_CONFIG_JSON: ${{ secrets.GOOGLE_SERVICES_CUSTOMER }}
+        run: |
+          set -euo pipefail
+          test -n "$FIREBASE_CONFIG_JSON" || { echo "::error::Missing GOOGLE_SERVICES_CUSTOMER"; exit 1; }
+          printf '%s' "$FIREBASE_CONFIG_JSON" > google-services.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("google-services.json").read_text())
+          packages = {c.get("client_info", {}).get("android_client_info", {}).get("package_name") for c in data.get("client", [])}
+          if "com.mamnoon.app" not in packages:
+              raise SystemExit("Firebase config does not contain customer package")
+          if data.get("project_info", {}).get("project_id") != "mamnoon-bbc0f":
+              raise SystemExit("Unexpected Firebase project ID")
+          print("Customer Firebase configuration verified (values hidden).")
+          PY
+
+      - name: Convert launch image to Android-compatible PNG
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+          if ! ffmpeg -hide_banner -loglevel error -y -i assets/mamnoon-launch.webp -frames:v 1 -vf format=rgb24 assets/mamnoon-launch.png; then
+            cp assets/mamnoon-logo.png assets/mamnoon-launch.png
+          fi
+          test -s assets/mamnoon-launch.png
+
+      - name: Generate Android project and inspect SDK settings
+        env:
+          CI: "1"
+        run: |
+          npx expo prebuild --platform android --no-install
+          grep -R -n -E "compileSdkVersion|targetSdkVersion|compileSdk|targetSdk" android/build.gradle android/app/build.gradle android/gradle.properties || true
+          # The final APK metadata check below is authoritative for targetSdkVersion 36.
+
+      - name: Verify Google Maps key in generated Android manifest
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          path = "android/app/src/main/AndroidManifest.xml"
+          root = ET.parse(path).getroot()
+          ns = "{http://schemas.android.com/apk/res/android}"
+          values = [item.get(ns + "value", "").strip() for item in root.findall("application/meta-data") if item.get(ns + "name") == "com.google.android.geo.API_KEY"]
+          if not any(values):
+              raise SystemExit("Google Maps API key is missing from AndroidManifest.xml")
+          print("Google Maps manifest metadata verified (key hidden).")
+          PY
+
+      - name: Build standalone release APK
+        working-directory: expo-app/android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Sign and verify API 36 APK
+        working-directory: expo-app/android
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          test -n "$APK" && test -s "$APK"
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/mamnoon-sdk54-test.keystore" -storepass android -keypass android -alias mamnoon-test -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mamnoon Test,O=Mamnoon,C=IQ"
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" "$RUNNER_TEMP/mamnoon-api36-aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign --ks "$RUNNER_TEMP/mamnoon-sdk54-test.keystore" --ks-key-alias mamnoon-test --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$RUNNER_TEMP/mamnoon-api36-signed.apk" "$RUNNER_TEMP/mamnoon-api36-aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$RUNNER_TEMP/mamnoon-api36-signed.apk"
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/mamnoon-api36-signed.apk" | tee "$RUNNER_TEMP/mamnoon-api36-badging.txt"
+          grep -q "targetSdkVersion:'36'" "$RUNNER_TEMP/mamnoon-api36-badging.txt"
+          grep -q "name='com.mamnoon.app'" "$RUNNER_TEMP/mamnoon-api36-badging.txt"
+          mkdir -p app/build/outputs/apk/verified
+          cp "$RUNNER_TEMP/mamnoon-api36-signed.apk" app/build/outputs/apk/verified/mamnoon-customer-api36-test.apk
+
+      # Run root tests after Expo Doctor/build so root React dependencies do not appear as duplicate app dependencies.
+      - name: Set up Bun for shared logic tests
+        uses: oven-sh/setup-bun@v2
+
+      - name: Run shared business logic tests
+        working-directory: .
+        run: |
+          bun install --frozen-lockfile
+          bun run test
+
+      - name: Upload verified test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mamnoon-customer-sdk54-api36-test-apk
+          path: expo-app/android/app/build/outputs/apk/verified/mamnoon-customer-api36-test.apk
+          if-no-files-found: error
+          retention-days: 14
