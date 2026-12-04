@@ -1,0 +1,68 @@
+name: Generate Customer Google Play Upload Key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate-upload-key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate required password secret
+        shell: bash
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.NEW_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the repository Actions secret NEW_UPLOAD_KEY_PASSWORD before running this workflow."
+            exit 1
+          fi
+          if [ "${#KEYSTORE_PASSWORD}" -lt 16 ]; then
+            echo "::error::NEW_UPLOAD_KEY_PASSWORD must be at least 16 characters."
+            exit 1
+          fi
+
+      - name: Generate a new JKS and PEM certificate
+        shell: bash
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.NEW_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          keytool -genkeypair -v \
+            -keystore output/mamnoon-customer-new-upload.jks \
+            -storetype JKS \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -keypass "$KEYSTORE_PASSWORD" \
+            -alias mamnoon-customer-upload \
+            -keyalg RSA -keysize 2048 -sigalg SHA256withRSA \
+            -validity 10000 \
+            -dname "CN=Mamnoon Customer Upload, OU=Android, O=Mamnoon, L=Najaf, ST=Najaf, C=IQ" \
+            -noprompt
+          keytool -exportcert -rfc \
+            -keystore output/mamnoon-customer-new-upload.jks \
+            -storetype JKS \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -alias mamnoon-customer-upload \
+            -file output/mamnoon-customer-new-upload.pem
+          keytool -list -v \
+            -keystore output/mamnoon-customer-new-upload.jks \
+            -storetype JKS \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -alias mamnoon-customer-upload > output/key-details.txt
+          echo "Generated JKS and matching PEM certificate."
+          grep -E "SHA256:|SHA1:|Alias name:|Entry type:" output/key-details.txt || true
+
+      - name: Upload key files (short retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mamnoon-customer-new-upload-key
+          path: |
+            output/mamnoon-customer-new-upload.jks
+            output/mamnoon-customer-new-upload.pem
+            output/key-details.txt
+          if-no-files-found: error
+          retention-days: 3
