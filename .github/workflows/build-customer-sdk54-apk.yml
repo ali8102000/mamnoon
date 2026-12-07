@@ -78,7 +78,7 @@ jobs:
           const c = require("./app.json").expo;
           if (c.android.package !== "com.mamnoon.app") throw new Error("Android package changed");
           if (c.version !== "1.0.1") throw new Error("App version changed");
-          if (c.android.versionCode !== 297) throw new Error("Expected versionCode 297");
+          if (c.android.versionCode !== 298) throw new Error("Expected versionCode 298");
           if (c.extra.appVariant !== "customer") throw new Error("Wrong app variant");
           console.log("Customer identity preserved.");
           NODE
