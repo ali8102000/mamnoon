@@ -29,7 +29,7 @@ jobs:
       APP_ENV: production
       EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY }}
       GOOGLE_SERVICES_FILE: ./google-services.json
-      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/customer-upload-key/mamnoon-customer-new-upload.jks
+      ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/expo-app/customer-upload-key/mamnoon-customer-new-upload.jks
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.NEW_UPLOAD_KEY_PASSWORD }}
       ANDROID_KEY_ALIAS: mamnoon-customer-upload
       ANDROID_KEY_PASSWORD: ${{ secrets.NEW_UPLOAD_KEY_PASSWORD }}
@@ -44,7 +44,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: mamnoon-customer-new-upload-key
-          path: ${{ runner.temp }}/customer-upload-key
+          path: ${{ github.workspace }}/expo-app/customer-upload-key
           run-id: 47395294612
           github-token: ${{ github.token }}
 
