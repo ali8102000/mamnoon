@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -28,15 +29,41 @@ jobs:
       APP_ENV: production
       EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY }}
       GOOGLE_SERVICES_FILE: ./google-services.json
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/customer-upload-key/mamnoon-customer-new-upload.jks
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.NEW_UPLOAD_KEY_PASSWORD }}
+      ANDROID_KEY_ALIAS: mamnoon-customer-upload
+      ANDROID_KEY_PASSWORD: ${{ secrets.NEW_UPLOAD_KEY_PASSWORD }}
+      EXPECTED_UPLOAD_CERT_SHA256: "07:45:52:2D:BD:95:B7:1B:C3:9A:75:63:A8:08:B5:F8:AA:3C:38:72:86:87:D9:8B:D4:1C:F8:DD:53:84:46:56"
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
+
+      - name: Download Google Play-approved customer upload key
+        uses: actions/download-artifact@v4
+        with:
+          name: mamnoon-customer-new-upload-key
+          path: ${{ runner.temp }}/customer-upload-key
+          run-id: 47395294612
+          github-token: ${{ github.token }}
+
+      - name: Verify approved upload key and required settings
+        run: |
+          set -euo pipefail
+          test -s "$ANDROID_KEYSTORE_PATH"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$EXPO_PUBLIC_GOOGLE_MAPS_API_KEY"
+          keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storetype JKS -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > "$RUNNER_TEMP/customer-upload-key-check.txt"
+          grep -F "SHA256: $EXPECTED_UPLOAD_CERT_SHA256" "$RUNNER_TEMP/customer-upload-key-check.txt"
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const c = JSON.parse(fs.readFileSync("app.json", "utf8")).expo;
+          if (c.android?.package !== "com.mamnoon.app") throw new Error("Unexpected Android package: " + c.android?.package);
+          if (c.extra?.appVariant !== "customer") throw new Error("Unexpected app variant: " + c.extra?.appVariant);
+          console.log("Verified customer / com.mamnoon.app");
+          NODE
+        shell: bash
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
@@ -50,19 +77,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-
-      - name: Verify app identity and required signing secrets
-        run: |
-          node - <<'NODE'
-          const fs = require("node:fs");
-          const c = JSON.parse(fs.readFileSync("app.json", "utf8")).expo;
-          if (c.android?.package !== "com.mamnoon.app") throw new Error("Unexpected Android package: " + c.android?.package);
-          if (c.extra?.appVariant !== "customer") throw new Error("Unexpected app variant: " + c.extra?.appVariant);
-          console.log("Verified customer / com.mamnoon.app");
-          NODE
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD EXPO_PUBLIC_GOOGLE_MAPS_API_KEY; do
-            if [ -z "${!name:-}" ]; then echo "::error::Missing GitHub Actions secret: $name"; exit 1; fi
-          done
 
       - name: Install dependencies
         run: |
@@ -87,6 +101,7 @@ jobs:
               raise SystemExit("Unexpected Firebase project ID")
           print("Firebase Android configuration verified for customer (credentials hidden)")
           PY
+
       - name: Convert launch image to Android-compatible PNG
         run: |
           sudo apt-get update
@@ -104,15 +119,10 @@ jobs:
         run: npx expo prebuild --platform android --no-install
 
       - name: Configure Play upload signing
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/mamnoon-upload-key.jks
         run: |
           set -euo pipefail
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-          test -s "$ANDROID_KEYSTORE_PATH"
           python3 - <<'PY'
           from pathlib import Path
-          import os
           p = Path("android/app/build.gradle")
           s = p.read_text()
           marker = "signingConfigs {"
@@ -140,18 +150,18 @@ jobs:
 
       - name: Build signed Android App Bundle
         working-directory: expo-app/android
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/mamnoon-upload-key.jks
         run: ./gradlew bundleRelease --no-daemon
 
-      - name: Verify AAB signature and package
+      - name: Verify AAB signature and approved certificate
         working-directory: expo-app
         run: |
           set -euo pipefail
           AAB="android/app/build/outputs/bundle/release/app-release.aab"
           test -s "$AAB"
           jarsigner -verify "$AAB" >/dev/null
-          echo "AAB exists and its JAR signature is valid."
+          keytool -printcert -jarfile "$AAB" > "$RUNNER_TEMP/customer-aab-certificate.txt"
+          grep -F "SHA256: $EXPECTED_UPLOAD_CERT_SHA256" "$RUNNER_TEMP/customer-aab-certificate.txt"
+          echo "AAB signature and Google Play-approved upload certificate verified."
           ls -lh "$AAB"
 
       - name: Upload Play Store AAB
