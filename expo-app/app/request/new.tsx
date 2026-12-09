@@ -22,6 +22,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { SvgXml } from "react-native-svg";
 import * as Location from "expo-location";
 import * as ImagePicker from "expo-image-picker";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { Image as ExpoImage } from "expo-image";
@@ -197,6 +198,8 @@ export default function NewRequest() {
   const companyBranding = useCompanyBranding();
   const { type, vehicle } = useLocalSearchParams<{ type: string; vehicle?: string }>();
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
+  const safeBottomPadding = Math.max(insets.bottom, 16) + 112;
   const window = useWindowDimensions();
   const [taxiSheetHeight, setTaxiSheetHeight] = useState(320);
   const [selectedService, setSelectedService] = useState(type || "taxi");
@@ -1822,7 +1825,7 @@ export default function NewRequest() {
 
   if (type === "service" && !serviceDetailsStep) {
     return (
-      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: safeBottomPadding }}>
         <TouchableOpacity onPress={() => router.back()} style={{ marginBottom: 12 }}>
           <Text style={{ color: palette.brand, fontSize: 13, fontWeight: "900", textAlign: "right" }}>رجوع</Text>
         </TouchableOpacity>
@@ -1845,7 +1848,7 @@ export default function NewRequest() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={{ paddingBottom: 40 }}
+      contentContainerStyle={{ paddingBottom: safeBottomPadding }}
       keyboardShouldPersistTaps="handled"
     >
       <ActiveRequestConfirmModal request={activeRequestPreview} visible={activeRequestPromptVisible} choice={activeRequestChoice} busy={busy} onChoice={setActiveRequestChoice} onConfirm={() => void confirmActiveRequestChoice()} onClose={() => setActiveRequestPromptVisible(false)} />
