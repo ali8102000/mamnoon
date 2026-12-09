@@ -49,7 +49,8 @@ import service_gardener from "../../assets/services/gardener.jpg";
 import service_internet_install from "../../assets/services/internet_install.jpg";
 import service_phone_repair from "../../assets/services/phone_repair.jpg";
 import service_security_cameras from "../../assets/services/security_cameras.jpg";
-import { palette, radius } from "@/styles/theme";
+import { radius } from "@/styles/theme";
+import { customerScreenPalette as palette } from "@/styles/customer-screen-theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
 
