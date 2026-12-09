@@ -13,6 +13,7 @@ import { Button, RealInput } from "@/components/ui";
 import { radius, space } from "@/styles/theme";
 import { customerScreenPalette as palette } from "@/styles/customer-screen-theme";
 import { useThemePreference, type ThemeMode } from "@/lib/theme-preference";
+import { useLanguagePreference, type AppLanguage } from "@/lib/language-preference";
 import { loadNotificationPreferences, setNotificationPreferences } from "@/lib/notification-sound";
 import Svg, { Path } from "react-native-svg";
 import { safeNavigate } from "@/lib/safe-navigation";
@@ -22,6 +23,7 @@ export default function AccountSettingsScreen() {
   const { user, profile, roles, refresh } = useAuth();
   const routeParams = useLocalSearchParams<{partner?: string}>();
   const { mode, setMode } = useThemePreference();
+  const { language, setLanguage } = useLanguagePreference();
   const actualEmail = (() => { const candidate = String(user?.email ?? "").trim().toLowerCase(); return candidate && !/^phone\d+@mamnoon\.app$/.test(candidate) ? candidate : ""; })();
   const [email, setEmail] = useState(actualEmail);
   const [phone, setPhone] = useState(profile?.phone ?? "");
@@ -280,6 +282,25 @@ export default function AccountSettingsScreen() {
     <Text style={styles.sectionTitle}>مظهر التطبيق</Text>
     <Text style={styles.note}>اختار الوضع اللي يناسبك، وينحفظ على جهازك.</Text>
     <View style={styles.roleGrid}>{([{key:"system",label:"حسب الجهاز"},{key:"light",label:"نهاري"},{key:"dark",label:"ليلي"}] as const).map((item)=><TouchableOpacity key={item.key} onPress={()=>{void setMode(item.key as ThemeMode);}} style={[styles.roleCard,{minHeight:58,backgroundColor:mode===item.key?palette.brandSoft:palette.surface,borderColor:mode===item.key?palette.brand:palette.line}]}><Text style={[styles.roleTitle,{color:palette.ink}]}>{item.label}{mode===item.key?" ✓":""}</Text></TouchableOpacity>)}</View>
+    <Text style={styles.sectionTitle}>لغة التطبيق</Text>
+    <Text style={styles.note}>اختار اللغة المفضلة. يتم حفظ اختيارك على هذا الجهاز.</Text>
+    <View style={styles.languageGrid}>
+      {([
+        { key: "ar", label: "العربية" },
+        { key: "ku", label: "کوردی" },
+        { key: "en", label: "English" },
+      ] as const).map((item) => (
+        <TouchableOpacity
+          key={item.key}
+          accessibilityRole="button"
+          accessibilityState={{ selected: language === item.key }}
+          onPress={() => void setLanguage(item.key as AppLanguage).catch(() => Alert.alert("تعذر حفظ اللغة", "حاول مرة ثانية."))}
+          style={[styles.languageOption, language === item.key && styles.languageOptionSelected]}
+        >
+          <Text style={[styles.languageOptionText, language === item.key && styles.languageOptionTextSelected]}>{item.label}{language === item.key ? " ✓" : ""}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
     <Text style={styles.sectionTitle}>إعدادات الإشعارات</Text>
     <Text style={styles.note}>تحكم بصوت واهتزاز تنبيهات ممنون. تنحفظ الإعدادات على جهازك وتتزامن مع أجهزة الحساب المسجلة.</Text>
     <View style={styles.notificationPrefsCard}>
@@ -439,6 +460,11 @@ const styles = StyleSheet.create({
   roleEmoji: { fontSize: 20, fontWeight: "900" },
   roleTitle: { fontSize: 14, fontWeight: "900" },
   roleHint: { fontSize: 10, fontWeight: "800", marginTop: 5, opacity: 0.9 },
+  languageGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 18 },
+  languageOption: { flexGrow: 1, minWidth: "30%", paddingHorizontal: 12, paddingVertical: 13, borderRadius: radius.md, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surface, alignItems: "center" },
+  languageOptionSelected: { borderColor: palette.brand, backgroundColor: palette.brandSoft },
+  languageOptionText: { color: palette.ink, fontSize: 12, fontWeight: "800" },
+  languageOptionTextSelected: { color: palette.brand, fontWeight: "900" },
   notificationPrefsCard: { backgroundColor: palette.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 14, marginBottom: 18 },
   notificationPrefsRow: { minHeight: 66, flexDirection: "row", alignItems: "center", gap: 12 },
   notificationPrefsTitle: { color: palette.ink, fontSize: 13, fontWeight: "900", textAlign: "right" },
