@@ -98,27 +98,31 @@ export function NotificationsBell() {
   const visible = items.filter((item) => now - new Date(item.created_at).getTime() <= 24 * 60 * 60 * 1000);
   const unread = visible.filter((item) => !item.read_at).length;
 
-  async function markAllRead() {
-    if (!user?.id || unread === 0) return;
-    const stamp = new Date().toISOString();
-    const { error } = await (supabase as any).from("notifications").update({ read_at: stamp }).eq("user_id", user.id).is("read_at", null);
-    if (!error) setItems((current) => current.map((item) => ({ ...item, read_at: item.read_at ?? stamp })));
-  }
-
   async function showNotifications() {
     setOpen(true);
-    await markAllRead();
   }
 
   function isOfficial(item: NotificationRow) {
     return /company|admin|provider_approved|provider_rejected|provider_suspended|announcement|security_alert|account_verified|verification_approved|subscription_expiring|subscription_expired|subscription_granted|subscription_admin_updated|subscription_extended/i.test(item.type);
   }
 
-  function openItem(item: NotificationRow) {
+  async function openItem(item: NotificationRow) {
     setOpen(false);
+    if (user?.id && !item.read_at) {
+      const stamp = new Date().toISOString();
+      const { error } = await (supabase as any)
+        .from("notifications")
+        .update({ read_at: stamp })
+        .eq("id", item.id)
+        .eq("user_id", user.id)
+        .is("read_at", null);
+      if (!error) {
+        setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, read_at: stamp } : entry));
+      }
+    }
     if (item.link?.startsWith("/request/")) router.push({ pathname: "/request/[id]", params: { id: item.link.split("/").pop() || "" } });
     else if (item.link === "/profile") router.push("/profile");
-    else if (item.link === "/home" || !item.link) router.push("/home");
+    else if (item.link === "/home") router.push("/home");
   }
 
   async function dismissFeatured() {
@@ -184,7 +188,7 @@ export function NotificationsBell() {
               {visible.length === 0 ? <Text style={styles.empty}>ما عندك إشعارات جديدة حالياً</Text> : visible.map((item) => {
                 const official = isOfficial(item);
                 return (
-                  <TouchableOpacity key={item.id} activeOpacity={item.link ? 0.75 : 1} onPress={() => item.link && openItem(item)} style={[styles.item, official ? styles.officialItem : null]}>
+                  <TouchableOpacity key={item.id} activeOpacity={item.link ? 0.75 : 1} onPress={() => void openItem(item)} style={[styles.item, official ? styles.officialItem : null]}>
                     <View style={[styles.iconWrap, official ? styles.officialIcon : null]}><Text style={[styles.iconText, official ? styles.officialIconText : null]}>{official ? "✦" : "•"}</Text></View>
                     <View style={styles.itemContent}>
                       <View style={styles.itemTitleRow}>
