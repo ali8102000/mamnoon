@@ -35,7 +35,6 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
-
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -78,7 +77,7 @@ jobs:
           const c = require("./app.json").expo;
           if (c.android.package !== "com.mamnoon.app") throw new Error("Android package changed");
           if (c.version !== "1.0.1") throw new Error("App version changed");
-          if (c.android.versionCode !== 297) throw new Error("Expected versionCode 297");
+          if (c.android.versionCode !== 298) throw new Error("Expected versionCode 298");
           if (c.extra.appVariant !== "customer") throw new Error("Wrong app variant");
           console.log("Customer identity preserved.");
           NODE
@@ -156,7 +155,6 @@ jobs:
           mkdir -p app/build/outputs/apk/verified
           cp "$RUNNER_TEMP/mamnoon-api36-signed.apk" app/build/outputs/apk/verified/mamnoon-customer-api36-test.apk
 
-      # Run root tests after Expo Doctor/build so root React dependencies do not appear as duplicate app dependencies.
       - name: Set up Bun for shared logic tests
         uses: oven-sh/setup-bun@v2
 
