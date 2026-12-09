@@ -10,7 +10,7 @@ export const IRAQ_GOVERNORATES: MobileGovernorate[] = [
   { key: "basra", name: "البصرة", latitude: 30.5085, longitude: 47.7804 },
   { key: "nineveh", name: "نينوى", latitude: 36.34, longitude: 43.13 },
   { key: "erbil", name: "أربيل", latitude: 36.1911, longitude: 44.0092 },
-  { key: "sulaymaniyah", name: "السليمانية", latitude: 35.5613, longitude: 45.4306 },
+  { key: "sulaymaniyah", name: "السليمانية (تشمل حلبجة)", latitude: 35.5613, longitude: 45.4306 },
   { key: "duhok", name: "دهوك", latitude: 36.8669, longitude: 42.9503 },
   { key: "kirkuk", name: "كركوك", latitude: 35.4681, longitude: 44.3922 },
   { key: "najaf", name: "النجف", latitude: 32.0259, longitude: 44.3462 },
