@@ -31,7 +31,8 @@ import { IRAQ_GOVERNORATES, getMobileGovernorate, nearestGovernorateKey } from "
 import { Button } from "@/components/ui";
 import { getServiceImage } from "@/lib/service-visuals";
 import { ServiceArtwork, hasServiceArtwork } from "@/components/service-artwork";
-import { palette, radius } from "@/styles/theme";
+import { radius } from "@/styles/theme";
+import { customerScreenPalette as palette } from "@/styles/customer-screen-theme";
 import { TAXI_VEHICLE_SVGS } from "@/lib/taxi-vehicle-art";
 
 // Do not mount the native Google map when the build has no Maps key.
