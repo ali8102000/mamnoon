@@ -17,6 +17,7 @@ import * as Notifications from "expo-notifications";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemePreferenceProvider } from "@/lib/theme-preference";
+import { LanguagePreferenceProvider } from "@/lib/language-preference";
 import { supabase } from "@/lib/supabase";
 import { IncomingRequestModal } from "@/components/incoming-request-modal";
 import { RegionalServiceBanner } from "@/components/regional-service-banner";
@@ -246,6 +247,7 @@ export default function RootLayout() {
     <AppErrorBoundary>
     <SafeAreaProvider>
     <ThemePreferenceProvider>
+      <LanguagePreferenceProvider>
       <AuthProvider>
         <PushNotificationSetup />
         <BackgroundLocationRecovery />
@@ -286,6 +288,7 @@ export default function RootLayout() {
           <RegionalServiceBanner />
         </View>
       </AuthProvider>
+      </LanguagePreferenceProvider>
     </ThemePreferenceProvider>
     </SafeAreaProvider>
     </AppErrorBoundary>
