@@ -65,6 +65,7 @@ export default function HomeScreen() {
 
 function HomeScreenContent() {
   const { user, profile, roles } = useAuth();
+  const insets = useSafeAreaInsets();
   // The customer app is a partner marketplace; provider role switching is disabled.
   const selectedRole: string = "customer";
   const { resolved: resolvedTheme, setMode } = useThemePreference();
@@ -522,7 +523,7 @@ function HomeScreenContent() {
       <ActiveCustomerRequestBanner />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: selectedRole === "customer" ? 100 : 150 }}
+        contentContainerStyle={{ paddingBottom: selectedRole === "customer" ? 112 + Math.max(insets.bottom, 16) : 150 + Math.max(insets.bottom, 16) }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {selectedRole === "customer" ? (
