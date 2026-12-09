@@ -13,7 +13,8 @@ import {
 } from "react-native";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
-import { palette, radius } from "@/styles/theme";
+import { radius } from "@/styles/theme";
+import { customerScreenPalette as palette } from "@/styles/customer-screen-theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadNotificationSoundPreference, setNotificationSoundPreference } from "@/lib/notification-sound";
 import { callMamnoonPhone } from "@/lib/contact-actions";
