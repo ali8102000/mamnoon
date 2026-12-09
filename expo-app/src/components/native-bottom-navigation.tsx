@@ -4,6 +4,7 @@ import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { palette } from "@/styles/theme";
 import { safeNavigate } from "@/lib/safe-navigation";
 import { useAuth } from "@/lib/auth-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type Tab = { path: string; label: string; icon: "home" | "clipboard" | "message" | "user" };
 
@@ -23,6 +24,7 @@ function NavigationIcon({ name, color }: { name: Tab["icon"]; color: string }) {
 }
 
 export function NativeBottomNavigation() {
+  const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const { activeRole, roles } = useAuth();
   const selectedRole = activeRole && roles.includes(activeRole) ? activeRole : roles.includes("customer") ? "customer" : roles[0] || "customer";
@@ -31,7 +33,7 @@ export function NativeBottomNavigation() {
   if (!visible || providerMapActive) return null;
 
   return (
-    <View pointerEvents="box-none" style={styles.positioner}>
+    <View pointerEvents="box-none" style={[styles.positioner, { bottom: Math.max(insets.bottom, 12) + 8 }]}>
       <View style={styles.bar}>
         {tabs.map((tab) => {
           const active = pathname === tab.path || pathname.startsWith(tab.path + "/");
