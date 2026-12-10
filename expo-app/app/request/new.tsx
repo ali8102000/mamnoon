@@ -32,6 +32,7 @@ import { Button } from "@/components/ui";
 import { getServiceImage } from "@/lib/service-visuals";
 import { ServiceArtwork, hasServiceArtwork } from "@/components/service-artwork";
 import { palette, radius } from "@/styles/theme";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TAXI_VEHICLE_SVGS } from "@/lib/taxi-vehicle-art";
 
 // Do not mount the native Google map when the build has no Maps key.
@@ -1515,7 +1516,7 @@ export default function NewRequest() {
           )}
         </View>
 
-        <View style={styles.taxiBottomSheet} onLayout={(event) => setTaxiSheetHeight(event.nativeEvent.layout.height)}>
+        <View style={[styles.taxiBottomSheet, { paddingBottom: Math.max(insets.bottom, 24) + 16 }]} onLayout={(event) => setTaxiSheetHeight(event.nativeEvent.layout.height)}>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.taxiSheetContent}>
             {!destinationConfirmed ? (
               <>
@@ -1844,7 +1845,7 @@ export default function NewRequest() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={{ paddingBottom: 40 }}
+      contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 96 }}
       keyboardShouldPersistTaps="handled"
     >
       <ActiveRequestConfirmModal request={activeRequestPreview} visible={activeRequestPromptVisible} choice={activeRequestChoice} busy={busy} onChoice={setActiveRequestChoice} onConfirm={() => void confirmActiveRequestChoice()} onClose={() => setActiveRequestPromptVisible(false)} />
