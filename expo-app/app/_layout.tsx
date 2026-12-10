@@ -26,7 +26,7 @@ import { loadNotificationPreferences, setNotificationPreferences } from "@/lib/n
 import { AppErrorBoundary } from "@/components/app-error-boundary";
 import { APP_VARIANT } from "@/lib/app-variant";
 
-I18nManager.forceRTL(true);
+// Follow the device locale for layout direction; keep RTL support enabled for Arabic and Sorani Kurdish.
 I18nManager.allowRTL(true);
 LogBox.ignoreLogs(["Setting a timer", "AsyncStorage"]);
 
