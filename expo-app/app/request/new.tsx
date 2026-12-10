@@ -194,6 +194,7 @@ function ActiveRequestConfirmModal({
 }
 
 export default function NewRequest() {
+  const insets = useSafeAreaInsets();
   const companyBranding = useCompanyBranding();
   const { type, vehicle } = useLocalSearchParams<{ type: string; vehicle?: string }>();
   const { user } = useAuth();
