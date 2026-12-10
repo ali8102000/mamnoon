@@ -64,6 +64,7 @@ export default function HomeScreen() {
 }
 
 function HomeScreenContent() {
+  const insets = useSafeAreaInsets();
   const { user, profile, roles } = useAuth();
   // The customer app is a partner marketplace; provider role switching is disabled.
   const selectedRole: string = "customer";
