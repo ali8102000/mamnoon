@@ -2,7 +2,7 @@ name: Build Android Play AAB
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/iraq-premium-ux-customer]
     paths:
       - ".github/workflows/build-android-aab.yml"
       - "expo-app/**"
