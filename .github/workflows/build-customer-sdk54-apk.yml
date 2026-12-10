@@ -1,8 +1,10 @@
 name: Build customer SDK 54 API 36 APK
 
 on:
+  push:
+    branches: [fix/customer-android-safe-area]
   pull_request:
-    branches: [main]
+    branches: [main, design/premium-customer-screens]
     paths:
       - ".github/workflows/build-customer-sdk54-apk.yml"
       - "expo-app/**"
@@ -19,7 +21,7 @@ concurrency:
 jobs:
   build-apk:
     name: Build and verify customer API 36 APK
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
@@ -32,7 +34,7 @@ jobs:
       - name: Check out PR head source
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       - name: Set up Node.js
