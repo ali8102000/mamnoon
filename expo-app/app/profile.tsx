@@ -436,7 +436,7 @@ export default function ProfileScreen() {
             <Text style={styles.compactWalletBalance}>{accountWallet ? accountWallet.balance_iqd.toLocaleString("en") : accountWalletOffline ? "—" : profileUi.loading} د.ع</Text>
             {accountWallet && accountWallet.balance_iqd <= -5000 && (
               <Text style={{ color: "#B91C1C", backgroundColor: "#FEF2F2", borderRadius: 10, padding: 8, fontSize: 10, fontWeight: "800", textAlign: "right", marginBottom: 8 }}>
-                وصلت إلى حد المديونية (-5,000 د.ع). استقبال الطلبات متوقف حتى تشحن محفظتك.
+                {profileUi.debtLimit}
               </Text>
             )}
             <TouchableOpacity style={styles.compactDetailsButton} onPress={chooseWalletTopup} disabled={walletTopupLoading}>
