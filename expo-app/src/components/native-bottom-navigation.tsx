@@ -7,20 +7,22 @@ import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-preference";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-type Tab = { path: string; label: string; icon: "home" | "clipboard" | "message" | "user" };
+type Tab = { path: string; label: string; icon: "home" | "user" | "bell" | "grid" | "map" };
 
 const tabs: Tab[] = [
-  { path: "/home", label: "الرئيسية", icon: "home" },
-  { path: "/history", label: "الطلبات", icon: "clipboard" },
-  { path: "/messages", label: "الرسائل", icon: "message" },
   { path: "/profile", label: "حسابي", icon: "user" },
+  { path: "/notifications", label: "الإشعارات", icon: "bell" },
+  { path: "/home", label: "الرئيسية", icon: "home" },
+  { path: "/discover/restaurant", label: "الأقسام", icon: "grid" },
+  { path: "/request/taxi", label: "الخريطة", icon: "map" },
 ];
 
 function NavigationIcon({ name, color }: { name: Tab["icon"]; color: string }) {
   const common = { stroke: color, strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" as const };
+  if (name === "bell") return <Svg width={26} height={26} viewBox="0 0 24 24"><Path {...common} d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></Svg>;
+  if (name === "grid") return <Svg width={26} height={26} viewBox="0 0 24 24"><Rect {...common} x="3" y="3" width="7" height="7" rx="1.2" /><Rect {...common} x="14" y="3" width="7" height="7" rx="1.2" /><Rect {...common} x="3" y="14" width="7" height="7" rx="1.2" /><Rect {...common} x="14" y="14" width="7" height="7" rx="1.2" /></Svg>;
+  if (name === "map") return <Svg width={26} height={26} viewBox="0 0 24 24"><Path {...common} d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><Circle {...common} cx="12" cy="10" r="2.5" /></Svg>;
   if (name === "home") return <Svg width={26} height={26} viewBox="0 0 24 24"><Path {...common} d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-6h6v6" /></Svg>;
-  if (name === "clipboard") return <Svg width={26} height={26} viewBox="0 0 24 24"><Rect {...common} x="5" y="4" width="14" height="18" rx="2" /><Path {...common} d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h4" /></Svg>;
-  if (name === "message") return <Svg width={26} height={26} viewBox="0 0 24 24"><Path {...common} d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" /></Svg>;
   return <Svg width={26} height={26} viewBox="0 0 24 24"><Circle {...common} cx="12" cy="8" r="4" /><Path {...common} d="M4 21a8 8 0 0 1 16 0" /></Svg>;
 }
 
@@ -30,10 +32,10 @@ export function NativeBottomNavigation() {
   const { activeRole, roles } = useAuth();
   const { language } = useLanguage();
   const labels = language === "en"
-    ? { "/home": "Home", "/history": "Orders", "/messages": "Messages", "/profile": "Account" }
+    ? { "/profile": "Account", "/notifications": "Notifications", "/home": "Home", "/discover/restaurant": "Categories", "/request/taxi": "Map" }
     : language === "ku"
-      ? { "/home": "سەرەکی", "/history": "داواکارییەکان", "/messages": "پەیامەکان", "/profile": "هەژمارەکەم" }
-      : { "/home": "الرئيسية", "/history": "الطلبات", "/messages": "الرسائل", "/profile": "حسابي" };
+      ? { "/profile": "هەژمارەکەم", "/notifications": "ئاگادارکردنەوەکان", "/home": "سەرەکی", "/discover/restaurant": "بەشەکان", "/request/taxi": "نەخشە" }
+      : { "/profile": "حسابي", "/notifications": "الإشعارات", "/home": "الرئيسية", "/discover/restaurant": "الأقسام", "/request/taxi": "الخريطة" };
   const selectedRole = activeRole && roles.includes(activeRole) ? activeRole : roles.includes("customer") ? "customer" : roles[0] || "customer";
   const visible = pathname === "/subscriptions" || tabs.some((tab) => pathname === tab.path || pathname.startsWith(tab.path + "/"));
   const providerMapActive = pathname === "/home" && (selectedRole === "driver" || selectedRole === "large_driver" || selectedRole === "worker");
