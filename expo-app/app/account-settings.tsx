@@ -16,6 +16,7 @@ import { loadNotificationPreferences, setNotificationPreferences } from "@/lib/n
 import Svg, { Path } from "react-native-svg";
 import { safeNavigate } from "@/lib/safe-navigation";
 import { APP_VARIANT } from "@/lib/app-variant";
+import { LanguageSettingsSection } from "@/components/language-settings-section";
 
 export default function AccountSettingsScreen() {
   const { user, profile, roles, refresh } = useAuth();
@@ -279,6 +280,7 @@ export default function AccountSettingsScreen() {
     <Text style={styles.sectionTitle}>مظهر التطبيق</Text>
     <Text style={styles.note}>اختار الوضع اللي يناسبك، وينحفظ على جهازك.</Text>
     <View style={styles.roleGrid}>{([{key:"system",label:"حسب الجهاز"},{key:"light",label:"نهاري"},{key:"dark",label:"ليلي"}] as const).map((item)=><TouchableOpacity key={item.key} onPress={()=>{void setMode(item.key as ThemeMode);}} style={[styles.roleCard,{minHeight:58,backgroundColor:mode===item.key?palette.brandSoft:palette.surface,borderColor:mode===item.key?palette.brand:palette.line}]}><Text style={[styles.roleTitle,{color:palette.ink}]}>{item.label}{mode===item.key?" ✓":""}</Text></TouchableOpacity>)}</View>
+    <LanguageSettingsSection />
     <Text style={styles.sectionTitle}>إعدادات الإشعارات</Text>
     <Text style={styles.note}>تحكم بصوت واهتزاز تنبيهات ممنون. تنحفظ الإعدادات على جهازك وتتزامن مع أجهزة الحساب المسجلة.</Text>
     <View style={styles.notificationPrefsCard}>
