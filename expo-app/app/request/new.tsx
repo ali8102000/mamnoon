@@ -196,11 +196,11 @@ function ActiveRequestConfirmModal({
 export default function NewRequest() {
   const insets = useSafeAreaInsets();
   const companyBranding = useCompanyBranding();
-  const { type, vehicle, workerLevel: requestedWorkerLevel } = useLocalSearchParams<{ type: string; vehicle?: string; workerLevel?: "fani" | "khabir" }>();
+  const { type, vehicle, workerLevel: requestedWorkerLevel, serviceSlug: requestedServiceSlug } = useLocalSearchParams<{ type: string; vehicle?: string; workerLevel?: "fani" | "khabir"; serviceSlug?: string }>();
   const { user } = useAuth();
   const window = useWindowDimensions();
   const [taxiSheetHeight, setTaxiSheetHeight] = useState(320);
-  const [selectedService, setSelectedService] = useState(type || "taxi");
+  const [selectedService, setSelectedService] = useState(requestedServiceSlug || type || "taxi");
   const [serviceDetailsStep, setServiceDetailsStep] = useState(false);
   const [serviceCatalog, setServiceCatalog] = useState<CatalogService[]>([]);
   const [servicesLoading, setServicesLoading] = useState(true);
@@ -353,7 +353,7 @@ export default function NewRequest() {
   }, [selectedService, mapMode, pickupCoords, pickupGovernorateKey, destinationConfirmed]);
 
   useEffect(() => {
-    const requestedType = type || "taxi";
+    const requestedType = requestedServiceSlug || type || "taxi";
     setSelectedService((current) => current === requestedType ? current : requestedType);
     // The same Expo Router screen can be reused when moving between service
     // and taxi requests. Clear technician-only form state on route changes.
@@ -384,7 +384,7 @@ export default function NewRequest() {
       setCouponPreview(null);
       setCouponError("");
     }
-  }, [type]);
+  }, [type, requestedServiceSlug]);
 
   useEffect(() => {
     let active = true;
