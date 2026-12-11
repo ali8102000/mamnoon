@@ -2,7 +2,7 @@ name: Expo TypeScript check
 
 on:
   push:
-    branches: [main, feature/app-role-separation, feature/role-isolation-v1, feature/live-navigation-v1, feature/personal-multi-use-coupons-v1]
+    branches: [main, feature/app-role-separation, feature/role-isolation-v1, feature/live-navigation-v1, feature/personal-multi-use-coupons-v1, feature/selective-language-foundation-20261212]
     paths:
       - "expo-app/**"
       - ".github/workflows/expo-typecheck.yml"
