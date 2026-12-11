@@ -83,7 +83,8 @@ const styles = StyleSheet.create({
     elevation: 7,
   },
   tab: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6, minHeight: 78, paddingVertical: 15 },
-  homeActiveIcon: { width: 54, height: 54, marginTop: -18, borderRadius: 27, backgroundColor: "#075A9A", alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: "#FFFFFF", elevation: 8, shadowColor: "#075A9A", shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } },\n  pressed: { opacity: 0.72 },
+  homeActiveIcon: { width: 54, height: 54, marginTop: -18, borderRadius: 27, backgroundColor: "#075A9A", alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: "#FFFFFF", elevation: 8, shadowColor: "#075A9A", shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } },
+  pressed: { opacity: 0.72 },
   label: { fontSize: 13, lineHeight: 18, fontFamily: "Tajawal_700Bold", fontWeight: "700" },
   activeLabel: { fontFamily: "Tajawal_800ExtraBold", fontWeight: "800" },
 });
