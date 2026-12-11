@@ -277,11 +277,11 @@ export default function NewRequest() {
   const [nearbyDrivers, setNearbyDrivers] = useState<Array<{ pin_id: string; lat: number; lng: number; heading: number | null }>>([]);
   const [nearbyWorkers, setNearbyWorkers] = useState<Array<{ pin_id: string; lat: number; lng: number; heading: number | null }>>([]);
   const [locationLoading, setLocationLoading] = useState(true);
-  const [vehicleCat, setVehicleCat] = useState<VehicleCategory>(vehicle === "large" ? "large" : "economy");
+  const [vehicleCat, setVehicleCat] = useState<VehicleCategory>(["large", "kia_cargo", "kia_passenger", "bus"].includes(vehicle ?? "") ? "large" : "economy");
   const [uiVisuals, setUiVisuals] = useState<Record<string, any>>({});
   const [urgencyEnabled, setUrgencyEnabled] = useState(false);
   const [urgencyAllowed, setUrgencyAllowed] = useState(false);
-  const [vehicleType, setVehicleType] = useState<"kia_cargo" | "kia_passenger" | "bus" | null>(null);
+  const [vehicleType, setVehicleType] = useState<"kia_cargo" | "kia_passenger" | "bus" | null>(vehicle === "kia_cargo" || vehicle === "kia_passenger" || vehicle === "bus" ? vehicle : null);
   const [workerLevel, setWorkerLevel] = useState<"fani" | "khabir">("fani");
   const [extraWorkers, setExtraWorkers] = useState(0);
   const [notes, setNotes] = useState("");
