@@ -589,13 +589,13 @@ function ReferenceCustomerHome() {
     { title: "طلب باص", emoji: "🚌", subtitle: "للمجموعات والرحلات", action: () => router.push({ pathname: "/request/new", params: { type: "taxi", vehicle: "bus" } }) },
   ];
   const services = [
-    { title: "بناء جدران وسقوف", image: require("../assets/services/build.jpg") },
-    { title: "نجارة بيوت وقوالب", image: require("../assets/services/wood_carpentry.jpg") },
-    { title: "تطبيق أرضيات", image: require("../assets/services/flooring.jpg") },
-    { title: "طباخ (شيف)", image: require("../assets/services/chef.jpg") },
-    { title: "تأسيس ماء", image: require("../assets/services/plumbing.jpg") },
-    { title: "تأسيس كهرباء", image: require("../assets/services/electric_setup.jpg") },
-    { title: "ربط كهرباء وتصليح أسلاك الشارع", image: require("../assets/services/electric_street.jpg") },
+    { title: "بناء جدران وسقوف", slug: "build", image: require("../assets/services/build.jpg") },
+    { title: "نجارة بيوت وقوالب", slug: "carpentry_form", image: require("../assets/services/wood_carpentry.jpg") },
+    { title: "تطبيق أرضيات", slug: "flooring", image: require("../assets/services/flooring.jpg") },
+    { title: "طباخ (شيف)", slug: "chef", image: require("../assets/services/chef.jpg") },
+    { title: "تأسيس ماء", slug: "plumbing", image: require("../assets/services/plumbing.jpg") },
+    { title: "تأسيس كهرباء", slug: "electric_setup", image: require("../assets/services/electric_setup.jpg") },
+    { title: "ربط كهرباء وتصليح أسلاك الشارع", slug: "electric_street", image: require("../assets/services/electric_street.jpg") },
   ];
   return (
     <View style={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: 28, gap: 12 }}>
@@ -628,7 +628,7 @@ function ReferenceCustomerHome() {
         <Text style={{ color: "#073B7A", fontFamily: "Tajawal_900Black", fontSize: 18, fontWeight: "900", textAlign: "right", paddingHorizontal: 3 }}>خدمات الأسطة</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "space-between" }}>
           {services.map((service) => (
-            <TouchableOpacity key={service.title} onPress={() => router.push({ pathname: "/request/new", params: { type: "service" } })} activeOpacity={0.88} style={{ width: "48.8%", borderRadius: 15, overflow: "hidden", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#C9DFF2", elevation: 2 }}>
+            <TouchableOpacity key={service.title} onPress={() => router.push({ pathname: "/request/new", params: { type: "service", serviceSlug: service.slug, workerLevel: "khabir" } })} activeOpacity={0.88} style={{ width: "48.8%", borderRadius: 15, overflow: "hidden", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#C9DFF2", elevation: 2 }}>
               <Image source={service.image} style={{ width: "100%", height: 112 }} resizeMode="cover" />
               <View style={{ minHeight: 42, paddingHorizontal: 6, paddingVertical: 6, backgroundColor: "#075A9A", alignItems: "center", justifyContent: "center" }}>
                 <Text style={{ color: "#FFFFFF", fontFamily: "Tajawal_800ExtraBold", fontSize: 12, fontWeight: "800", textAlign: "center" }}>{service.title}</Text>
