@@ -10,13 +10,14 @@ import { Tajawal_500Medium } from "@expo-google-fonts/tajawal/500Medium";
 import { Tajawal_700Bold } from "@expo-google-fonts/tajawal/700Bold";
 import { Tajawal_800ExtraBold } from "@expo-google-fonts/tajawal/800ExtraBold";
 import { Tajawal_900Black } from "@expo-google-fonts/tajawal/900Black";
-import { Alert, AppState, I18nManager, LogBox, Platform } from "react-native";
+import { Alert, AppState, LogBox, Platform } from "react-native";
 import { useEffect, useRef } from "react";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemePreferenceProvider } from "@/lib/theme-preference";
+import { LanguageProvider } from "@/lib/language-preference";
 import { supabase } from "@/lib/supabase";
 import { IncomingRequestModal } from "@/components/incoming-request-modal";
 import { RegionalServiceBanner } from "@/components/regional-service-banner";
@@ -26,8 +27,6 @@ import { loadNotificationPreferences, setNotificationPreferences } from "@/lib/n
 import { AppErrorBoundary } from "@/components/app-error-boundary";
 import { APP_VARIANT } from "@/lib/app-variant";
 
-I18nManager.forceRTL(true);
-I18nManager.allowRTL(true);
 LogBox.ignoreLogs(["Setting a timer", "AsyncStorage"]);
 
 Notifications.setNotificationHandler({
@@ -245,6 +244,7 @@ export default function RootLayout() {
   return (
     <AppErrorBoundary>
     <SafeAreaProvider>
+    <LanguageProvider>
     <ThemePreferenceProvider>
       <AuthProvider>
         <PushNotificationSetup />
@@ -287,6 +287,7 @@ export default function RootLayout() {
         </View>
       </AuthProvider>
     </ThemePreferenceProvider>
+    </LanguageProvider>
     </SafeAreaProvider>
     </AppErrorBoundary>
   );
