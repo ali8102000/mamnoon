@@ -196,7 +196,7 @@ function ActiveRequestConfirmModal({
 export default function NewRequest() {
   const insets = useSafeAreaInsets();
   const companyBranding = useCompanyBranding();
-  const { type, vehicle } = useLocalSearchParams<{ type: string; vehicle?: string }>();
+  const { type, vehicle, workerLevel: requestedWorkerLevel } = useLocalSearchParams<{ type: string; vehicle?: string; workerLevel?: "fani" | "khabir" }>();
   const { user } = useAuth();
   const window = useWindowDimensions();
   const [taxiSheetHeight, setTaxiSheetHeight] = useState(320);
@@ -282,7 +282,7 @@ export default function NewRequest() {
   const [urgencyEnabled, setUrgencyEnabled] = useState(false);
   const [urgencyAllowed, setUrgencyAllowed] = useState(false);
   const [vehicleType, setVehicleType] = useState<"kia_cargo" | "kia_passenger" | "bus" | null>(vehicle === "kia_cargo" || vehicle === "kia_passenger" || vehicle === "bus" ? vehicle : null);
-  const [workerLevel, setWorkerLevel] = useState<"fani" | "khabir">("fani");
+  const [workerLevel, setWorkerLevel] = useState<"fani" | "khabir">(requestedWorkerLevel === "khabir" ? "khabir" : "fani");
   const [extraWorkers, setExtraWorkers] = useState(0);
   const [notes, setNotes] = useState("");
   const [workDescription, setWorkDescription] = useState("");
