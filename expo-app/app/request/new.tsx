@@ -31,7 +31,7 @@ import { IRAQ_GOVERNORATES, getMobileGovernorate, nearestGovernorateKey } from "
 import { Button } from "@/components/ui";
 import { getServiceImage } from "@/lib/service-visuals";
 import { ServiceArtwork, hasServiceArtwork } from "@/components/service-artwork";
-import { palette, radius } from "@/styles/theme";
+import { premiumScreenPalette as palette, radius } from "@/styles/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TAXI_VEHICLE_SVGS } from "@/lib/taxi-vehicle-art";
 
