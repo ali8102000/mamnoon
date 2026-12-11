@@ -355,6 +355,7 @@ export default function NewRequest() {
   useEffect(() => {
     const requestedType = requestedServiceSlug || type || "taxi";
     setSelectedService((current) => current === requestedType ? current : requestedType);
+    if (requestedWorkerLevel) setWorkerLevel(requestedWorkerLevel);
     // The same Expo Router screen can be reused when moving between service
     // and taxi requests. Clear technician-only form state on route changes.
     setUrgencyEnabled(false);
@@ -384,7 +385,7 @@ export default function NewRequest() {
       setCouponPreview(null);
       setCouponError("");
     }
-  }, [type, requestedServiceSlug]);
+  }, [type, requestedServiceSlug, requestedWorkerLevel]);
 
   useEffect(() => {
     let active = true;
