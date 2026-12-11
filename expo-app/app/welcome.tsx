@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
 import { router, Stack } from "expo-router";
 import { useAuth } from "@/lib/auth-context";
-import { premiumPalette } from "@/styles/theme";
+import { premiumScreenPalette as premiumPalette } from "@/styles/theme";
 import { Image as ExpoImage } from "expo-image";
 import Svg, { Path } from "react-native-svg";
 import { useCompanyBranding } from "@/lib/company-branding";
