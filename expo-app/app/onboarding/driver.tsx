@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth-context";
 import { APP_VARIANT } from "@/lib/app-variant";
 import { safeNavigate } from "@/lib/safe-navigation";
 import { Button } from "@/components/ui";
-import { palette, radius } from "@/styles/theme";
+import { premiumScreenPalette as palette, radius } from "@/styles/theme";
 import { LargeVehicleIllustration } from "@/components/large-vehicle-illustration";
 
 type VehicleModel = { id: string; make: string; model: string; category: string; min_year: number };
