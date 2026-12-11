@@ -70,6 +70,7 @@ const styles = StyleSheet.create({
   positioner: { position: "absolute", left: 12, right: 12, bottom: 12, zIndex: 50, elevation: 50 },
   bar: {
     flexDirection: "row",
+    direction: "ltr",
     alignItems: "center",
     backgroundColor: palette.surface,
     borderWidth: 1,
