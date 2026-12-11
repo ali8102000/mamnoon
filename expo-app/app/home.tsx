@@ -503,7 +503,7 @@ function HomeScreenContent() {
         {selectedRole === "customer" ? (
           <>
             <HomeCampaignPopups userId={user?.id ?? null} />
-            <CustomerHome userId={user?.id ?? null} homeVisualUrl={homeVisualUrl} homeVisualAnimated={homeVisualAnimated} homeVisualEnabled={homeVisualEnabled} homeVisualWidthPx={homeVisualWidthPx} homeVisualHeightPx={homeVisualHeightPx} homeVisualPosition={homeVisualPosition} homeVisualLinkUrl={homeVisualLinkUrl} />
+            <ReferenceCustomerHome />
           </>
         ) : (
           <LegacyProviderHome
@@ -578,6 +578,79 @@ function HomeGlyph({ name, color, size = 22 }: { name: HomeGlyphName; color: str
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path {...common} d="M17 17 7 7M7 7v10h10" />
     </Svg>
+  );
+}
+
+function ReferenceCustomerHome() {
+  const vehicles = [
+    { title: "طلب سيارة", emoji: "🚘", subtitle: "مشوارك اليومي", action: () => router.push("/request/taxi") },
+    { title: "طلب كيا حمل", emoji: "🛻", subtitle: "لنقل الأغراض", action: () => router.push({ pathname: "/request/new", params: { type: "taxi", vehicle: "kia_cargo" } }) },
+    { title: "طلب كيا ركاب", emoji: "🚐", subtitle: "للمشاوير الجماعية", action: () => router.push({ pathname: "/request/new", params: { type: "taxi", vehicle: "kia_passenger" } }) },
+    { title: "طلب باص", emoji: "🚌", subtitle: "للمجموعات والرحلات", action: () => router.push({ pathname: "/request/new", params: { type: "taxi", vehicle: "bus" } }) },
+  ];
+  const services = [
+    { title: "بناء جدران وسقوف", image: require("../assets/services/build.jpg") },
+    { title: "نجارة بيوت وقوالب", image: require("../assets/services/wood_carpentry.jpg") },
+    { title: "تطبيق أرضيات", image: require("../assets/services/flooring.jpg") },
+    { title: "طباخ (شيف)", image: require("../assets/services/chef.jpg") },
+    { title: "تأسيس ماء", image: require("../assets/services/plumbing.jpg") },
+    { title: "تأسيس كهرباء", image: require("../assets/services/electric_setup.jpg") },
+    { title: "ربط كهرباء وتصليح أسلاك الشارع", image: require("../assets/services/electric_street.jpg") },
+  ];
+  return (
+    <View style={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: 28, gap: 12 }}>
+      <View style={{ minHeight: 106, borderRadius: 18, overflow: "hidden", padding: 14, backgroundColor: "#D8EDFF", borderWidth: 1, borderColor: "#B7D9F5", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <View style={{ flex: 1, alignItems: "flex-end" }}>
+          <Text style={{ color: "#073B7A", fontSize: 29, fontWeight: "900", fontFamily: "Tajawal_900Black" }}>ممنون</Text>
+          <Text style={{ color: "#0A3F7C", fontSize: 16, fontWeight: "900", textAlign: "right", marginTop: 1 }}>كل ما تحتاجه .. في تطبيق واحد</Text>
+          <Text style={{ color: "#245A88", fontSize: 12, fontWeight: "800", textAlign: "right", marginTop: 4 }}>خدمات أسرع .. لحياة أسهل</Text>
+        </View>
+        <View style={{ width: 72, height: 72, borderRadius: 18, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#B7D9F5" }}>
+          <Image source={require("../assets/mamnoon-logo.png")} style={{ width: 64, height: 64 }} resizeMode="contain" />
+        </View>
+      </View>
+
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "space-between" }}>
+        {vehicles.map((vehicle) => (
+          <TouchableOpacity key={vehicle.title} onPress={vehicle.action} activeOpacity={0.88} style={{ width: "48.8%", minHeight: 136, borderRadius: 16, overflow: "hidden", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#C9DFF2", elevation: 3 }}>
+            <View style={{ flex: 1, minHeight: 88, backgroundColor: "#E8F5FF", alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ fontSize: 52 }}>{vehicle.emoji}</Text>
+            </View>
+            <View style={{ minHeight: 44, paddingHorizontal: 7, paddingVertical: 7, backgroundColor: "#075A9A", alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ color: "#FFFFFF", fontFamily: "Tajawal_900Black", fontSize: 14, fontWeight: "900", textAlign: "center" }}>{vehicle.title}</Text>
+              <Text style={{ color: "#E5F3FF", fontFamily: "Tajawal_700Bold", fontSize: 10, fontWeight: "700", textAlign: "center" }}>{vehicle.subtitle}</Text>
+            </View>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <Text style={{ color: "#073B7A", fontFamily: "Tajawal_900Black", fontSize: 18, fontWeight: "900", textAlign: "right", paddingHorizontal: 3 }}>خدمات الأسطة</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "space-between" }}>
+          {services.map((service) => (
+            <TouchableOpacity key={service.title} onPress={() => router.push({ pathname: "/request/new", params: { type: "service" } })} activeOpacity={0.88} style={{ width: "48.8%", borderRadius: 15, overflow: "hidden", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#C9DFF2", elevation: 2 }}>
+              <Image source={service.image} style={{ width: "100%", height: 112 }} resizeMode="cover" />
+              <View style={{ minHeight: 42, paddingHorizontal: 6, paddingVertical: 6, backgroundColor: "#075A9A", alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ color: "#FFFFFF", fontFamily: "Tajawal_800ExtraBold", fontSize: 12, fontWeight: "800", textAlign: "center" }}>{service.title}</Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
+      <TouchableOpacity onPress={() => router.push({ pathname: "/request/new", params: { type: "service" } })} activeOpacity={0.9} style={{ minHeight: 164, borderRadius: 18, padding: 14, backgroundColor: "#0B65B7", flexDirection: "row", alignItems: "center", overflow: "hidden" }}>
+        <View style={{ flex: 1, alignItems: "flex-end", gap: 5 }}>
+          <Text style={{ color: "#FFD34F", fontSize: 30, fontWeight: "900", fontFamily: "Tajawal_900Black" }}>خبير ⭐</Text>
+          <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800", textAlign: "right" }}>لأعمال دقيقة وجودة عالية</Text>
+          <View style={{ marginTop: 8, borderRadius: 20, backgroundColor: "#FFD34F", paddingHorizontal: 16, paddingVertical: 9 }}>
+            <Text style={{ color: "#073B7A", fontSize: 13, fontWeight: "900" }}>مميزات الخبير  ›</Text>
+          </View>
+        </View>
+        <View style={{ width: 94, height: 116, borderRadius: 16, backgroundColor: "#D8EDFF", alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ fontSize: 60 }}>👨🏻‍💼</Text>
+        </View>
+      </TouchableOpacity>
+    </View>
   );
 }
 
