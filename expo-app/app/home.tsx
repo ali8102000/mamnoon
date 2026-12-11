@@ -741,18 +741,11 @@ function CustomerHome({ userId, homeVisualUrl, homeVisualAnimated, homeVisualEna
           pointerEvents="none"
           style={{ position: "absolute", width: 150, height: 150, borderRadius: 75, backgroundColor: "rgba(255,255,255,0.12)", top: -55, left: -35 }}
         />
-        <View
-          style={{
-            alignSelf: "flex-start",
-            borderRadius: 999,
-            paddingHorizontal: 8,
-            paddingVertical: 2,
-            backgroundColor: "rgba(255,255,255,0.20)",
-            marginBottom: 4,
-          }}
-        >
-          <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>✨ {topBanner?.badge_text || ""}</Text>
-        </View>
+        {topBanner?.badge_text ? (
+          <View style={{ alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: "rgba(255,255,255,0.55)", marginBottom: 4 }}>
+            <Text style={{ color: "#073B7A", fontSize: 10, fontWeight: "800" }}>✨ {topBanner.badge_text}</Text>
+          </View>
+        ) : null}
         <Text style={{ fontSize: Math.max(12,Math.min(30,Number(topBanner?.display_config?.title_size_px)||20)), lineHeight: 25, fontWeight: "900", textAlign: topBanner?.display_config?.text_alignment || "right", color: topBanner?.display_config?.title_color || "#073B7A" }}>
           {topBanner?.banner_title || "ممنون"}
         </Text>
