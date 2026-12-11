@@ -638,7 +638,7 @@ function ReferenceCustomerHome() {
         </View>
       </View>
 
-      <TouchableOpacity onPress={() => router.push({ pathname: "/request/new", params: { type: "service" } })} activeOpacity={0.9} style={{ minHeight: 164, borderRadius: 18, padding: 14, backgroundColor: "#0B65B7", flexDirection: "row", alignItems: "center", overflow: "hidden" }}>
+      <TouchableOpacity onPress={() => router.push({ pathname: "/request/new", params: { type: "service", workerLevel: "khabir" } })} activeOpacity={0.9} style={{ minHeight: 164, borderRadius: 18, padding: 14, backgroundColor: "#0B65B7", flexDirection: "row", alignItems: "center", overflow: "hidden" }}>
         <View style={{ flex: 1, alignItems: "flex-end", gap: 5 }}>
           <Text style={{ color: "#FFD34F", fontSize: 30, fontWeight: "900", fontFamily: "Tajawal_900Black" }}>خبير ⭐</Text>
           <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800", textAlign: "right" }}>لأعمال دقيقة وجودة عالية</Text>
