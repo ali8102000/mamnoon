@@ -494,6 +494,27 @@ function HomeScreenContent() {
           </LinearGradient>
         </TouchableOpacity>
       )}
+      <View style={styles.header}>
+        <View style={{ flex: 1 }}>
+          <View style={styles.headerGreetingRow}>
+            <Text style={styles.headerEyebrow}>{greeting}</Text>
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleBadgeText}>{roleTitle}</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {companyLogoUrl ? <Image source={{ uri: companyLogoUrl }} style={{ width: 34, height: 34, borderRadius: 9, backgroundColor: "#FFFFFF" }} resizeMode="contain" /> : null}
+            <Text style={styles.greeting}>{profile?.full_name?.split(" ")[0] || "صديقنا"} 👋</Text>
+          </View>
+          <Text style={{ color: palette.muted, fontSize: 13, textAlign: "right", marginTop: 6, lineHeight: 22, flexWrap: "wrap", includeFontPadding: false }}>{welcomeMessage}</Text>
+        </View>
+        <View style={styles.headerActions}>
+          <TouchableOpacity onPress={() => void setMode(resolvedTheme === "dark" ? "light" : "dark")} accessibilityRole="button" accessibilityLabel="تبديل الوضع" style={styles.themeToggle}>
+            <HomeGlyph name={resolvedTheme === "dark" ? "sun" : "moon"} color={palette.ink} size={20} />
+          </TouchableOpacity>
+          <NotificationsBell />
+        </View>
+      </View>
       <ActiveCustomerRequestBanner />
       <ScrollView
         style={{ flex: 1 }}
@@ -503,7 +524,7 @@ function HomeScreenContent() {
         {selectedRole === "customer" ? (
           <>
             <HomeCampaignPopups userId={user?.id ?? null} />
-            <ReferenceCustomerHome />
+            <CustomerHome userId={user?.id ?? null} homeVisualUrl={homeVisualUrl} homeVisualAnimated={homeVisualAnimated} homeVisualEnabled={homeVisualEnabled} homeVisualWidthPx={homeVisualWidthPx} homeVisualHeightPx={homeVisualHeightPx} homeVisualPosition={homeVisualPosition} homeVisualLinkUrl={homeVisualLinkUrl} />
           </>
         ) : (
           <LegacyProviderHome
