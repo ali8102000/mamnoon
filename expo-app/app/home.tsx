@@ -693,8 +693,8 @@ function CustomerHome({ userId, homeVisualUrl, homeVisualAnimated, homeVisualEna
   const tiles = [
     {
       key: "taxi",
-      title: "طلب تكسي",
-      subtitle: "خلال دقائق",
+      title: "طلب سيارة",
+      subtitle: "مشوارك يبدأ من هنا",
       emoji: "🚕",
       colors: ["#E9AB2B", "#F97316"] as const,
       width: wideCardWidth,
@@ -780,10 +780,10 @@ function CustomerHome({ userId, homeVisualUrl, homeVisualAnimated, homeVisualEna
           <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>✨ {topBanner?.badge_text || "مجاناً بلا عمولة"}</Text>
         </View>
         <Text style={{ fontSize: Math.max(12,Math.min(30,Number(topBanner?.display_config?.title_size_px)||20)), lineHeight: 25, fontWeight: "900", textAlign: topBanner?.display_config?.text_alignment || "right", color: topBanner?.display_config?.title_color || "#FFFFFF" }}>
-          {topBanner?.banner_title || "اطلب الآن، ادفع للمزوّد مباشرة"}
+          {topBanner?.banner_title || "ممنون"}
         </Text>
         <Text style={{ fontSize: Math.max(8,Math.min(20,Number(topBanner?.display_config?.subtitle_size_px)||11)), lineHeight: 14, marginTop: 2, textAlign: topBanner?.display_config?.text_alignment || "right", color: topBanner?.display_config?.description_color || "rgba(255,255,255,0.92)" }}>
-          {topBanner?.banner_description || topBanner?.badge_text || "ممنون منصّة مجانية وسريعة — بدون أي نسبة على طلبك"}
+          {topBanner?.banner_description || topBanner?.badge_text || "كل ما تحتاجه .. في تطبيق واحد\nخدمات أسرع .. لحياة أسهل"}
         </Text>
         {topBanner?.display_config?.cta_visible !== false ? <View pointerEvents="none" style={{ alignSelf: "flex-end", marginTop: 4, marginBottom: 2, borderRadius: 20, backgroundColor: topBanner?.display_config?.cta_background_color || "#FFFFFF", paddingHorizontal: 13, paddingVertical: 6 }}><Text style={{ color: topBanner?.display_config?.cta_text_color || palette.brand, fontSize: 11, fontWeight: "900" }}>{topBanner?.display_config?.cta_text || "اطلب الآن"} ←</Text></View> : null}
       </LinearGradient>
@@ -877,13 +877,13 @@ function CustomerHome({ userId, homeVisualUrl, homeVisualAnimated, homeVisualEna
                   imageRadius={Number(visual.image_border_radius_px ?? 18)}
                 />
               ) : (
-                visual.icon_name ? <Text style={{ fontSize: 30 }}>{visual.icon_name}</Text> : <Image source={visual.image_url ? { uri: visual.image_url } : { uri: tile.key === "taxi" ? "https://raw.githubusercontent.com/ali8102000/mamnoonChatGPT/main/src/assets/car-luxury.png" : "https://raw.githubusercontent.com/ali8102000/mamnoonChatGPT/main/src/assets/service-kia-driver.png" }} style={{ width: iconWidth, height: iconHeight, borderRadius: Math.max(0, Math.min(60, Number(visual.image_border_radius_px) || 0)), aspectRatio: visual.image_shape === "landscape" ? 4/3 : visual.image_shape === "portrait" ? 3/4 : 1 }} resizeMode={visual.image_fit === "cover" ? "cover" : "contain"} />
+                visual.icon_name ? <Text style={{ fontSize: 30 }}>{visual.icon_name}</Text> : <Image source={visual.image_url ? { uri: visual.image_url } : { uri: tile.key === "taxi" ? "" : "" }} style={{ width: iconWidth, height: iconHeight, borderRadius: Math.max(0, Math.min(60, Number(visual.image_border_radius_px) || 0)), aspectRatio: visual.image_shape === "landscape" ? 4/3 : visual.image_shape === "portrait" ? 3/4 : 1 }} resizeMode={visual.image_fit === "cover" ? "cover" : "contain"} />
               )}
               </View>
             </LinearGradient>
             <View style={{ alignItems: alignment === "center" ? "center" : alignment === "left" ? "flex-start" : "flex-end", flexDirection: visual.content_direction === "row" ? "row" : "column", justifyContent: "space-between", flex: visual.content_direction === "row" ? 1 : undefined }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 5, justifyContent: alignment === "center" ? "center" : alignment === "left" ? "flex-start" : "flex-end" }}>
-                <Text style={{ color: visual.title_color || palette.ink, fontSize: titleSize, fontWeight: "900", textAlign: alignment }}>{(tile.key === "taxi" && visual.title === "طلب سيارة") ? "طلب تكسي" : (visual.title || tile.title)}</Text>
+                <Text style={{ color: visual.title_color || palette.ink, fontSize: titleSize, fontWeight: "900", textAlign: alignment }}>{(tile.key === "taxi" && visual.title === "طلب تكسي") ? "طلب سيارة" : (visual.title || tile.title)}</Text>
                 <HomeGlyph name="arrow" color={palette.muted} size={14} />
               </View>
               <Text style={{ color: visual.subtitle_color || palette.muted, fontSize: subtitleSize, fontWeight: "700", marginTop: 3, textAlign: alignment }}>{visual.subtitle || tile.subtitle}</Text>
