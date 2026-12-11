@@ -1823,7 +1823,7 @@ export default function NewRequest() {
 
   if (type === "service" && !serviceDetailsStep) {
     return (
-      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 + insets.bottom + 16 }}>
         <TouchableOpacity onPress={() => router.back()} style={{ marginBottom: 12 }}>
           <Text style={{ color: palette.brand, fontSize: 13, fontWeight: "900", textAlign: "right" }}>رجوع</Text>
         </TouchableOpacity>
