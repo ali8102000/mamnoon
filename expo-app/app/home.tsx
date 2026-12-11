@@ -583,9 +583,9 @@ function HomeGlyph({ name, color, size = 22 }: { name: HomeGlyphName; color: str
 
 function ReferenceCustomerHome() {
   const vehicles = [
-    { title: "طلب سيارة", emoji: "🚘", subtitle: "مشوارك اليومي", action: () => router.push("/request/taxi") },
-    { title: "طلب كيا حمل", emoji: "🛻", subtitle: "لنقل الأغراض", action: () => router.push({ pathname: "/request/new", params: { type: "taxi", vehicle: "kia_cargo" } }) },
-    { title: "طلب كيا ركاب", emoji: "🚐", subtitle: "للمشاوير الجماعية", action: () => router.push({ pathname: "/request/new", params: { type: "taxi", vehicle: "kia_passenger" } }) },
+    { title: "طلب سيارة", emoji: "🚘", image: require("../assets/services/car_repair.jpg"), subtitle: "مشوارك اليومي", action: () => router.push("/request/taxi") },
+    { title: "طلب كيا حمل", emoji: "🛻", image: require("../assets/services/goods_transport.jpg"), subtitle: "لنقل الأغراض", action: () => router.push({ pathname: "/request/new", params: { type: "taxi", vehicle: "kia_cargo" } }) },
+    { title: "طلب كيا ركاب", emoji: "🚐", image: require("../assets/services/furniture_moving.jpg"), subtitle: "للمشاوير الجماعية", action: () => router.push({ pathname: "/request/new", params: { type: "taxi", vehicle: "kia_passenger" } }) },
     { title: "طلب باص", emoji: "🚌", subtitle: "للمجموعات والرحلات", action: () => router.push({ pathname: "/request/new", params: { type: "taxi", vehicle: "bus" } }) },
   ];
   const services = [
@@ -614,7 +614,7 @@ function ReferenceCustomerHome() {
         {vehicles.map((vehicle) => (
           <TouchableOpacity key={vehicle.title} onPress={vehicle.action} activeOpacity={0.88} style={{ width: "48.8%", minHeight: 136, borderRadius: 16, overflow: "hidden", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#C9DFF2", elevation: 3 }}>
             <View style={{ flex: 1, minHeight: 88, backgroundColor: "#E8F5FF", alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ fontSize: 52 }}>{vehicle.emoji}</Text>
+              {vehicle.image ? <Image source={vehicle.image} style={{ width: "100%", height: "100%" }} resizeMode="cover" /> : <Text style={{ fontSize: 52 }}>{vehicle.emoji}</Text>}
             </View>
             <View style={{ minHeight: 44, paddingHorizontal: 7, paddingVertical: 7, backgroundColor: "#075A9A", alignItems: "center", justifyContent: "center" }}>
               <Text style={{ color: "#FFFFFF", fontFamily: "Tajawal_900Black", fontSize: 14, fontWeight: "900", textAlign: "center" }}>{vehicle.title}</Text>
@@ -647,7 +647,7 @@ function ReferenceCustomerHome() {
           </View>
         </View>
         <View style={{ width: 94, height: 116, borderRadius: 16, backgroundColor: "#D8EDFF", alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ fontSize: 60 }}>👨🏻‍💼</Text>
+          <Image source={require("../assets/services/general.jpg")} style={{ width: "100%", height: "100%", borderRadius: 16 }} resizeMode="cover" />
         </View>
       </TouchableOpacity>
     </View>
