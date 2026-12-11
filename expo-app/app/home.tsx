@@ -648,9 +648,14 @@ function ReferenceCustomerHome() {
       <View style={{ gap: 8 }}>
         <Text style={{ color: "#073B7A", fontFamily: "Tajawal_900Black", fontSize: 18, fontWeight: "900", textAlign: "right", paddingHorizontal: 3 }}>خدمات الأسطة</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "space-between" }}>
-          {services.map((service) => (
+          {services.map((service, index) => (
             <TouchableOpacity key={service.title} onPress={() => router.push({ pathname: "/request/new", params: { type: "service", serviceSlug: service.slug, workerLevel: "khabir" } })} activeOpacity={0.88} style={{ width: "48.8%", borderRadius: 15, overflow: "hidden", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#C9DFF2", elevation: 2 }}>
-              <Image source={service.image} style={{ width: "100%", height: 112 }} resizeMode="cover" />
+              <View style={{ width: "100%", height: 112, backgroundColor: "#E8F5FF" }}>
+                <Image source={service.image} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                {index < 3 ? <View style={{ position: "absolute", top: 7, left: 7, borderRadius: 18, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: "#FFD34F", borderWidth: 1, borderColor: "#F4B900" }}>
+                  <Text style={{ color: "#073B7A", fontFamily: "Tajawal_900Black", fontSize: 11, fontWeight: "900" }}>خبير ⭐</Text>
+                </View> : null}
+              </View>
               <View style={{ minHeight: 42, paddingHorizontal: 6, paddingVertical: 6, backgroundColor: "#075A9A", alignItems: "center", justifyContent: "center" }}>
                 <Text style={{ color: "#FFFFFF", fontFamily: "Tajawal_800ExtraBold", fontSize: 12, fontWeight: "800", textAlign: "center" }}>{service.title}</Text>
               </View>
