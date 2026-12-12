@@ -50,6 +50,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     plugins: [
       ...(config.plugins ?? []),
+      "@maplibre/maplibre-react-native",
       "expo-font",
       "expo-secure-store",
       [
