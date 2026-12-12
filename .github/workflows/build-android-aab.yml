@@ -178,7 +178,14 @@ jobs:
 
       - name: Build signed Android App Bundle
         working-directory: expo-app/android
-        run: ./gradlew bundleRelease --no-daemon
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew bundleRelease --no-daemon; then exit 0; fi
+            echo "Gradle attempt ${attempt} failed (often a Maven Central 429); retrying in 45s"
+            sleep 45
+          done
+          exit 1
+        shell: bash
 
       - name: Verify AAB signature and approved certificate
         working-directory: expo-app
