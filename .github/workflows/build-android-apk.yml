@@ -86,6 +86,7 @@ jobs:
       - name: Install Yarn and project dependencies
         run: |
           npm install --global yarn@1.22.22
+          yarn install
           yarn install --frozen-lockfile
 
       - name: Install Firebase Android configuration
