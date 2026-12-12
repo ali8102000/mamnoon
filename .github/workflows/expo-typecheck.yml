@@ -30,6 +30,8 @@ jobs:
           cache: yarn
           cache-dependency-path: expo-app/yarn.lock
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: |
+          yarn install
+          yarn install --frozen-lockfile
       - name: TypeScript validation
         run: yarn tsc --noEmit
