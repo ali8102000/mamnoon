@@ -8,8 +8,8 @@
 - تطبيق الويب: TanStack Start في جذر المستودع.
 - تطبيق Android: Expo Router داخل `expo-app/`.
 - معرّف حزمة Android: `com.mamnoon.app`.
-- اسم العرض: `ممنون`.
-- Expo slug الحالي `kfw` محفوظ كما هو لتجنب كسر هوية مشروع EAS الحالية؛ لا تغيّره دون ترحيل رسمي.
+- اسم العرض: **ممنون**.
+- Expo slug الحالي: `kfw`.
 - مشروع Supabase الإنتاجي: `enteiolvirenbhkyskgb`.
 - ملف `supabase/config.toml` مضبوط على مشروع الإنتاج نفسه.
 - مشروع EAS: `a6c763c4-3a5c-4725-b370-81967e3c0aab`.
