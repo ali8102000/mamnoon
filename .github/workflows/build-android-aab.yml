@@ -61,6 +61,8 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           chmod 600 "$ANDROID_KEYSTORE_PATH"
           test -s "$ANDROID_KEYSTORE_PATH"
+          echo "JKS size: $(stat -c '%s' "$ANDROID_KEYSTORE_PATH") bytes"
+          echo "JKS SHA256: $(sha256sum "$ANDROID_KEYSTORE_PATH" | cut -d' ' -f1)"
 
       - name: Verify approved upload key and required settings
         run: |
