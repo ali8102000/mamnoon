@@ -60,11 +60,11 @@ type IncomingRequest = {
 };
 
 export default function HomeScreen() {
-  const insets = useSafeAreaInsets();
   return APP_VARIANT === "customer" ? <HomeScreenContent /> : <Redirect href="/account-settings" />;
 }
 
 function HomeScreenContent() {
+  const insets = useSafeAreaInsets();
   const { user, profile, roles } = useAuth();
   // The customer app is a partner marketplace; provider role switching is disabled.
   const selectedRole: string = "customer";
