@@ -51,7 +51,7 @@ jobs:
           set -euo pipefail
           test -n "$CUSTOMER_UPLOAD_KEYSTORE_B64"
           mkdir -p "$(dirname "$ANDROID_KEYSTORE_PATH")"
-          printf '%s' "$CUSTOMER_UPLOAD_KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          printf '%s' "$CUSTOMER_UPLOAD_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           chmod 600 "$ANDROID_KEYSTORE_PATH"
           test -s "$ANDROID_KEYSTORE_PATH"
 
