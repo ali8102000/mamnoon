@@ -42,7 +42,7 @@ type MapViewProps = {
   rotateEnabled?: boolean;
   onMapReady?: () => void;
   onPanDrag?: () => void;
-  onRegionChangeComplete?: (region: MamnoonRegion) => void;
+  onRegionChangeComplete?: (region: MamnoonRegion, details?: { isGesture?: boolean }) => void;
   testID?: string;
   [key: string]: any;
 };
@@ -145,7 +145,7 @@ const MapView = forwardRef<MapViewHandle, MapViewProps>(function MamnoonMapView(
             longitude: state.center[0],
             latitudeDelta: longitudeDelta,
             longitudeDelta,
-          });
+          }, { isGesture: Boolean(state.userInteraction) });
         }
       }}
       onDidFinishLoadingMap={() => {
