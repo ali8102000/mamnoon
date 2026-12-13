@@ -68,8 +68,13 @@ jobs:
           test -s "$ANDROID_KEYSTORE_PATH"
           test -n "$ANDROID_KEYSTORE_PASSWORD"
           test -n "$EXPO_PUBLIC_GOOGLE_MAPS_API_KEY"
-          if ! keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storetype JKS -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > "$RUNNER_TEMP/customer-upload-key-check.txt" 2>/dev/null; then
-            echo 'JKS could not be opened with the supplied password or alias.' >&2
+          if ! keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storetype JKS -storepass "$ANDROID_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/customer-upload-key-check.txt" 2>/dev/null; then
+            echo 'JKS could not be opened with the supplied keystore password.' >&2
+            exit 1
+          fi
+          if ! grep -F "Alias name: $ANDROID_KEY_ALIAS" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null; then
+            echo 'JKS opened, but the configured alias was not found.' >&2
+            grep -F 'Alias name:' "$RUNNER_TEMP/customer-upload-key-check.txt" || true
             exit 1
           fi
           if ! grep -F "SHA256: $EXPECTED_UPLOAD_CERT_SHA256" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null; then
