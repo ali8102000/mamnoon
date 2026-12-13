@@ -140,6 +140,13 @@ jobs:
           test -s assets/mamnoon-launch.png
           file assets/mamnoon-launch.png
 
+      - name: Prepare configured Expo splash PNG
+        run: |
+          test -s assets/brand/mamnoon-splash.jpg
+          ffmpeg -hide_banner -loglevel error -y -i assets/brand/mamnoon-splash.jpg -frames:v 1 -vf format=rgb24 assets/brand/mamnoon-splash.png
+          test -s assets/brand/mamnoon-splash.png
+          file assets/brand/mamnoon-splash.png
+
       - name: Generate native Android project
         env:
           CI: "1"
