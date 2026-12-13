@@ -63,6 +63,13 @@ jobs:
           npm install --global yarn@1.22.22
           yarn install --frozen-lockfile
 
+      - name: Prepare Expo splash PNG before config validation
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+          ffmpeg -hide_banner -loglevel error -y -i assets/brand/mamnoon-splash.jpg -frames:v 1 -vf format=rgb24 assets/brand/mamnoon-splash.png
+          test -s assets/brand/mamnoon-splash.png
+
       - name: Validate SDK 54 dependencies and TypeScript
         run: |
           npx expo install --check
@@ -78,7 +85,7 @@ jobs:
           const c = require("./app.json").expo;
           if (c.android.package !== "com.mamnoon.app") throw new Error("Android package changed");
           if (c.version !== "1.0.1") throw new Error("App version changed");
-          if (c.android.versionCode !== 297) throw new Error("Expected versionCode 297");
+          if (c.android.versionCode !== 298) throw new Error("Expected versionCode 297");
           if (c.extra.appVariant !== "customer") throw new Error("Wrong app variant");
           console.log("Customer identity preserved.");
           NODE
