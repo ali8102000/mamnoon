@@ -63,6 +63,20 @@ jobs:
           npm install --global yarn@1.22.22
           yarn install --frozen-lockfile
 
+      - name: Normalize splash artwork to Expo-supported PNG
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+          ffmpeg -hide_banner -loglevel error -y -i assets/brand/mamnoon-splash.jpg -frames:v 1 assets/brand/mamnoon-splash.png
+          test -s assets/brand/mamnoon-splash.png
+          node - <<'NODE'
+          const fs = require('fs');
+          const path = 'app.json';
+          const config = JSON.parse(fs.readFileSync(path, 'utf8'));
+          config.expo.splash.image = './assets/brand/mamnoon-splash.png';
+          fs.writeFileSync(path, JSON.stringify(config, null, 2) + '\\n');
+          NODE
+
       - name: Validate SDK 54 dependencies and TypeScript
         run: |
           npx expo install --check
