@@ -64,6 +64,7 @@ export default function HomeScreen() {
 }
 
 function HomeScreenContent() {
+  const insets = useSafeAreaInsets();
   const { user, profile, roles } = useAuth();
   // The customer app is a partner marketplace; provider role switching is disabled.
   const selectedRole: string = "customer";
@@ -474,7 +475,7 @@ function HomeScreenContent() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       {roles.includes("super_admin") && (
         <TouchableOpacity onPress={() => router.push("/admin")} activeOpacity={0.88} accessibilityRole="button" accessibilityLabel="لوحة الإدارة">
           <LinearGradient
