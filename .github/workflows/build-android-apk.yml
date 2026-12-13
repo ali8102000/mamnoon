@@ -208,7 +208,14 @@ jobs:
           test -s "$APK"
           test -n "$CUSTOMER_UPLOAD_KEYSTORE_B64"
           mkdir -p "$(dirname "$ANDROID_KEYSTORE_PATH")"
-          printf '%s' "$CUSTOMER_UPLOAD_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          KEYSTORE_B64="$(printf '%s' "$CUSTOMER_UPLOAD_KEYSTORE_B64" | tr -d '[:space:]')"
+          case $((${#KEYSTORE_B64} % 4)) in
+            0) ;;
+            2) KEYSTORE_B64="${KEYSTORE_B64}==" ;;
+            3) KEYSTORE_B64="${KEYSTORE_B64}=" ;;
+            *) echo 'Invalid CUSTOMER_UPLOAD_KEYSTORE_B64 length' >&2; exit 1 ;;
+          esac
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           chmod 600 "$ANDROID_KEYSTORE_PATH"
           test -s "$ANDROID_KEYSTORE_PATH"
           keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storetype JKS \
