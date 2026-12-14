@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Stack } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
@@ -46,7 +46,7 @@ export default function AdminPeakPricingScreen(){
   if(error)Alert.alert("تعذر الحفظ",error.message);else{Alert.alert("تم الحفظ","انحفظ إعداد المنطقة والفئة.");reset();await load();}
  };
  const decide=async(id:string,approve:boolean)=>{setDeciding(id);const {error}=await (supabase as any).rpc("admin_decide_regional_peak_recommendation",{p_recommendation_id:id,p_approve:approve});setDeciding(null);if(error)Alert.alert("تعذر القرار",error.message);else{Alert.alert("تم",approve?"تمت الموافقة لمدة 30 دقيقة.":"تم رفض التوصية.");await load();}};
- if(authLoading||loading||allowed===null)return <View style={s.center}><ActivityIndicator color={palette.brand}/><Text style={s.muted}>جارٍ تحميل إعدادات الذروة…</Text></View>;
+ if(authLoading||loading||allowed===null)return <View style={s.center}><View style={{width:"80%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2].map(i=><View key={i} style={{width:"100%",height:94,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
  if(!allowed)return <View style={s.center}><Text style={s.title}>غير مصرّح</Text><Text style={s.muted}>تحتاج صلاحية إدارة الذروة.</Text></View>;
  return <View style={s.page}><Stack.Screen options={{title:"الذروة حسب المناطق"}}/><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
   <Text style={s.title}>التسعير حسب المدينة والحي</Text><Text style={s.muted}>حدد مركز المنطقة بإحداثيات GPS ونصف قطر. إعداد كل فئة مستقل، والافتراضي متوقف.</Text>
