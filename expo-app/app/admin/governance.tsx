@@ -28,9 +28,13 @@ export default function AdminGovernanceScreen() {
   const [canReadAudit, setCanReadAudit] = useState(false);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState("");
+  const [hasMoreAudit, setHasMoreAudit] = useState(false);
+  const [loadingMoreAudit, setLoadingMoreAudit] = useState(false);
   const [staffActivity, setStaffActivity] = useState<StaffActivityRow[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState("");
+  const [hasMoreActivity, setHasMoreActivity] = useState(false);
+  const [loadingMoreActivity, setLoadingMoreActivity] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -89,11 +93,12 @@ export default function AdminGovernanceScreen() {
     void (supabase as any).from("staff_activity_log")
       .select("id,activity,created_at,staff_user_id,actor_user_id,message_id")
       .order("created_at", { ascending: false })
-      .limit(100)
+      .range(0, 19)
       .then(({ data, error: queryError }: { data: StaffActivityRow[] | null; error: any }) => {
         if (!active) return;
         if (queryError) throw queryError;
         setStaffActivity(data ?? []);
+        setHasMoreActivity((data ?? []).length === 20);
       })
       .catch((e: any) => {
         if (active) setActivityError(String(e?.message || "تعذر تحميل نشاط الموظفين"));
@@ -107,14 +112,48 @@ export default function AdminGovernanceScreen() {
     let active = true;
     setAuditLoading(true);
     setAuditError("");
-    void invoke({ action: "audit_logs", limit: 100 })
-      .then((result) => { if (active) setLogs(result.logs ?? []); })
+    void invoke({ action: "audit_logs", limit: 20, offset: 0 })
+      .then((result) => { if (active) { setLogs(result.logs ?? []); setHasMoreAudit(result.hasMore === true); } })
       .catch((e: any) => {
         if (active) setAuditError(String(e?.message || "تعذر تحميل سجل العمليات"));
       })
       .finally(() => { if (active) setAuditLoading(false); });
     return () => { active = false; };
   }, [tab, canReadAudit, invoke]);
+
+  const loadMoreAudit = async () => {
+    if (!hasMoreAudit || loadingMoreAudit) return;
+    setLoadingMoreAudit(true);
+    try {
+      const result = await invoke({ action: "audit_logs", limit: 20, offset: logs.length });
+      setLogs(current => [...current, ...(result.logs ?? [])]);
+      setHasMoreAudit(result.hasMore === true);
+    } catch (e: any) { setAuditError(String(e?.message || "تعذر تحميل المزيد")); }
+    finally { setLoadingMoreAudit(false); }
+  };
+
+  const loadMoreActivity = async () => {
+    if (!hasMoreActivity || loadingMoreActivity) return;
+    setLoadingMoreActivity(true);
+    try {
+      const { data, error: queryError } = await (supabase as any).from("staff_activity_log")
+        .select("id,activity,created_at,staff_user_id,actor_user_id,message_id")
+        .order("created_at", { ascending: false })
+        .range(staffActivity.length, staffActivity.length + 19);
+      if (queryError) throw queryError;
+      const page = (data ?? []) as StaffActivityRow[];
+      const ids = [...new Set(page.flatMap(row => [row.staff_user_id, row.actor_user_id]))];
+      const { data: profiles } = ids.length
+        ? await (supabase as any).from("profiles").select("id,full_name,email").in("id", ids)
+        : { data: [] };
+      const byId = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
+      setStaffActivity(current => [...current, ...page.map(row => ({
+        ...row, staff: byId.get(row.staff_user_id), actor: byId.get(row.actor_user_id),
+      }))]);
+      setHasMoreActivity(page.length === 20);
+    } catch (e: any) { setActivityError(String(e?.message || "تعذر تحميل المزيد")); }
+    finally { setLoadingMoreActivity(false); }
+  };
 
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
   const search = async () => {
