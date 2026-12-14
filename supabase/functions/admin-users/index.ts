@@ -677,7 +677,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: "query_too_short" }, 400);
       }
       const page = Number.isInteger(body.page) ? Math.max(1, Math.min(100000, body.page)) : 1;
-      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(100, body.limit)) : 50;
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
       let query = admin.from("profiles")
         .select("id,phone,full_name,email,created_at,avatar_url", { count: "exact" })
         .order("created_at", { ascending: false });
