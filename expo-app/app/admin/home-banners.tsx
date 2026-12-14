@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { Stack } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { compressPickedImage } from "@/lib/image-compression";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { palette, radius, space } from "@/styles/theme";
@@ -175,16 +176,15 @@ export default function AdminHomeBannersScreen() {
     const numericOrder = Number.isFinite(Number(order)) ? Number(order) : 0;
     setBusy(true);
     setMessage("");
-    const extension = (asset.fileName?.split(".").pop() || "jpg")
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "") || "jpg";
-    const path = `home-banners/${category}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    let path = "";
     let uploaded = false;
     try {
-      const response = await fetch(asset.uri);
+      const optimized = await compressPickedImage(asset, { maxDimension: 1800, quality: 0.82 });
+      path = `home-banners/${category}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${optimized.extension}`;
+      const response = await fetch(optimized.uri);
       if (!response.ok) throw new Error("image_read_failed");
       const bytes = await response.arrayBuffer();
-      const contentType = asset.mimeType || (extension === "jpg" ? "image/jpeg" : `image/${extension}`);
+      const contentType = optimized.mimeType;
       const { error: uploadError } = await supabase.storage
         .from("app-visuals")
         .upload(path, bytes, { upsert: false, contentType });
@@ -294,11 +294,12 @@ export default function AdminHomeBannersScreen() {
     }
     setBusy(true);
     try {
-      const response = await fetch(asset.uri);
+      const optimized = await compressPickedImage(asset, { maxDimension: 1800, quality: 0.82 });
+      const response = await fetch(optimized.uri);
+      if (!response.ok) throw new Error("image_read_failed");
       const bytes = await response.arrayBuffer();
-      const extension = (asset.fileName?.split(".").pop() || "jpg").replace(/[^a-z0-9]/gi, "");
-      const path = `home-banners/${banner.target_category}/${Date.now()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from("app-visuals").upload(path, bytes, { upsert: false, contentType: asset.mimeType });
+      const path = `home-banners/${banner.target_category}/${Date.now()}.${optimized.extension}`;
+      const { error: uploadError } = await supabase.storage.from("app-visuals").upload(path, bytes, { upsert: false, contentType: optimized.mimeType });
       if (uploadError) throw uploadError;
       const url = supabase.storage.from("app-visuals").getPublicUrl(path).data.publicUrl;
       const { error } = await (supabase as any).from("home_carousel_banners").update({ image_url: url, storage_path: path, updated_at: new Date().toISOString() }).eq("id", banner.id);
