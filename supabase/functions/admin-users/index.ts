@@ -586,22 +586,14 @@ Deno.serve(async (req: Request) => {
     if (body.action === "provider_change_requests") {
       const { scopeType, scopeGovernorate } = await getStaffScope();
       await requireScopedReadPermission("providers.read", "has_provider_ops_access", scopeType, scopeGovernorate);
-
-      let scopedUserIds: string[] | null = null;
-      if (scopeType === "governorate" && scopeGovernorate) {
-        const { data: scopedProfiles, error: scopedProfilesError } = await admin.from("profiles")
-          .select("id").eq("governorate_key", scopeGovernorate);
-        if (scopedProfilesError) return json({ error: "provider_change_requests_load_failed" }, 500);
-        scopedUserIds = (scopedProfiles ?? []).map((profile: any) => profile.id).filter(isUuid);
-        if (!scopedUserIds.length) return json({ requests: [] });
-      }
-
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
       let query = admin.from("provider_change_requests")
-        .select("*, profiles!provider_change_requests_user_id_fkey(full_name,phone)")
+        .select("id,user_id,provider_type,requested_data,reason,status,rejection_reason,reviewed_by,reviewed_at,created_at,updated_at,profiles!provider_change_requests_user_id_fkey!inner(full_name,phone,governorate_key)", { count: "exact" })
         .eq("status", "pending")
         .order("created_at", { ascending: true });
-      if (scopedUserIds) query = query.in("user_id", scopedUserIds);
-      const { data, error } = await query;
+      if (scopeType === "governorate" && scopeGovernorate) query = query.eq("profiles.governorate_key", scopeGovernorate);
+      const { data, count, error } = await query.range(offset, offset + limit - 1);
       if (error) return json({ error: "provider_change_requests_load_failed" }, 500);
       const serviceIds = [...new Set((data ?? []).flatMap((row: any) =>
         row.provider_type === "worker" && Array.isArray(row.requested_data?.service_ids)
@@ -618,7 +610,7 @@ Deno.serve(async (req: Request) => {
           serviceNames.get(id) ?? "اختصاص غير معروف"
         ),
       }));
-      return json({ requests });
+      return json({ requests, total: count ?? 0, hasMore: requests.length === limit, offset, limit });
     }
 
     if (body.action === "dashboard_stats") {
