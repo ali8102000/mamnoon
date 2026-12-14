@@ -809,9 +809,9 @@ Deno.serve(async (req: Request) => {
       if (!userIds.length) return json({ providers: [], total: count ?? 0, hasMore: false, offset, limit });
       const { data: verifications, error: verificationError } = await admin.from("provider_verifications")
         .select("user_id,provider_type,legal_name,status,rejection_reason,face_photo_path,id_card_photo_path,id_card_back_photo_path,vehicle_document_path,metadata")
-        .eq("provider_type", type).in("user_id", userIds);
+        .in("user_id", userIds);
       if (verificationError) return json({ error: "provider_verifications_load_failed" }, 500);
-      const verificationByUser = new Map((verifications ?? []).map((row: any) => [row.user_id, row]));
+      const verificationByUser = new Map((verifications ?? []).filter((row: any) => row.provider_type === type).map((row: any) => [row.user_id, row]));
       const storagePaths = [...new Set((verifications ?? []).flatMap((row: any) => [
         row.face_photo_path, row.id_card_photo_path, row.id_card_back_photo_path, row.vehicle_document_path,
         typeof row.metadata?.vehicleVideoPath === "string" ? row.metadata.vehicleVideoPath : null,
