@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from "react";
-import {ActivityIndicator,Alert,Image,RefreshControl,ScrollView,StyleSheet,Text,TextInput,TouchableOpacity,View,Switch} from "react-native";
+import { Alert, Image, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Switch } from "react-native";
 import {Stack} from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { compressPickedImage } from "@/lib/image-compression";
@@ -50,7 +50,7 @@ export default function AdminBusinessCategoriesScreen(){
   const {error}=await (supabase as any).from("partner_catalog_categories").update({title:item.title.trim(),image_url:item.image_url.trim(),is_active:item.is_active,sort_order:Number(item.sort_order)||0,tile_width_px:Math.max(48,Math.min(160,Number(item.tile_width_px)||72)),tile_height_px:Math.max(48,Math.min(160,Number(item.tile_height_px)||72)),auto_scroll_seconds:Math.max(1,Math.min(30,Number(item.auto_scroll_seconds)||5)),updated_at:new Date().toISOString()}).eq("category_key",item.category_key);
   setBusy(null);if(error)Alert.alert("تعذر الحفظ",error.message);else Alert.alert("تم الحفظ","تحدثت إعدادات الفئة.");
  };
- if(loading)return <View style={s.center}><ActivityIndicator color={palette.brand}/></View>;
+ if(loading)return <View style={s.center}><View style={{width:"80%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2].map(i=><View key={i} style={{width:"100%",height:86,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
  if(authorized!==true)return <View style={s.center}><Text style={s.denied}>هذا القسم متاح للمدير الأعلى فقط.</Text></View>;
  return <><Stack.Screen options={{title:"محرر فئات المتاجر"}}/><ScrollView style={s.page} contentContainerStyle={s.container} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>{setRefreshing(true);void load();}}/>}>
   <View style={s.hero}><Text style={s.heroTitle}>إدارة فئات وصور الأقسام</Text><Text style={s.heroHint}>أضف فئات بأسماء وصور تختارها للمطاعم والمحلات والبقالة والفنادق.</Text></View>
