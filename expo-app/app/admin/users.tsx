@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator, Alert, Image, Linking, Modal, RefreshControl, ScrollView, StyleSheet,
+  Alert, Image, Linking, Modal, RefreshControl, ScrollView, StyleSheet,
   Text, TextInput, TouchableOpacity, View,
 } from "react-native";
 import { Stack } from "expo-router";
