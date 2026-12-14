@@ -1,5 +1,5 @@
 import { useCallback,useEffect,useState } from "react";
-import { ActivityIndicator,Alert,Image,Linking,RefreshControl,ScrollView,StyleSheet,Text,TextInput,TouchableOpacity,View } from "react-native";
+import { Alert,Image,Linking,RefreshControl,ScrollView,StyleSheet,Text,TextInput,TouchableOpacity,View } from "react-native";
 import { Stack } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
