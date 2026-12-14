@@ -40,7 +40,7 @@ export default function AdminCategoryPeakPricing() {
         p_scope_governorate: null,
       }),
       (supabase as any).from("services").select("id,slug,name_ar").order("sort_order"),
-      (supabase as any).from("category_peak_pricing_settings").select("*").order("category_label_ar"),
+      (supabase as any).from("category_peak_pricing_settings").select("category_key,service_id,category_label_ar,min_surcharge_percent,max_surcharge_percent,mode,enabled,updated_by,updated_at,auto_calculated_percent,active_providers,observed_providers,pending_requests,demand_per_provider,last_reason,last_calculated_at").order("category_label_ar"),
     ]);
     setAllowed(!permission.error && permission.data === true);
     if (categories.error) toast.error("تعذّر تحميل فئات الخدمات: " + categories.error.message);
