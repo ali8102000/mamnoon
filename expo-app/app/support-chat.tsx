@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Alert, Image } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert, Image } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { useLocalSearchParams } from "expo-router";
@@ -236,7 +236,25 @@ export default function SupportChatScreen() {
     }
   }
 
-  if (loading) return <View style={styles.center}><ActivityIndicator /></View>;
+  if (loading) return (
+    <View style={styles.container}>
+      <View style={{ height: 22, width: "58%", borderRadius: 8, backgroundColor: palette.surfaceSoft, marginBottom: 14 }} />
+      <View style={styles.inbox}>
+        {[0, 1, 2].map(item => (
+          <View key={item} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10 }}>
+            <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: palette.surfaceSoft }} />
+            <View style={{ flex: 1, gap: 7 }}>
+              <View style={{ height: 12, width: "55%", borderRadius: 6, backgroundColor: palette.surfaceSoft }} />
+              <View style={{ height: 9, width: "82%", borderRadius: 6, backgroundColor: palette.surfaceSoft }} />
+            </View>
+          </View>
+        ))}
+      </View>
+      <View style={{ flex: 1, gap: 12, paddingTop: 12 }}>
+        {[0, 1, 2].map(item => <View key={item} style={{ alignSelf: item % 2 ? "flex-end" : "flex-start", width: "72%", height: 54, borderRadius: 16, backgroundColor: palette.surfaceSoft }} />)}
+      </View>
+    </View>
+  );
   return <View style={styles.container}>
     <Text style={styles.title}>{customerServiceOnly ? "مركز خدمة العملاء" : "محادثة إدارة ممنون"}</Text>
     {!!selected?.subject && <Text style={{ color: palette.muted, fontSize: 11, textAlign: "right", marginBottom: 8 }}>{selected.subject}</Text>}
