@@ -173,3 +173,79 @@ CREATE INDEX IF NOT EXISTS idx_friends_user_created
 
 CREATE INDEX IF NOT EXISTS idx_friend_requests_receiver_status_created
   ON public.friend_requests (receiver_id, status, created_at DESC);
+
+-- Paginated coupon issue history; aggregate usage steps once instead of per coupon row.
+CREATE OR REPLACE FUNCTION public.admin_list_coupon_issued_codes_v3(
+  p_template_id uuid DEFAULT NULL,
+  p_limit integer DEFAULT 20,
+  p_offset integer DEFAULT 0
+)
+RETURNS TABLE (
+  coupon_id uuid,
+  source_coupon_id uuid,
+  code text,
+  category_key text,
+  user_id uuid,
+  full_name text,
+  phone text,
+  assigned_at timestamptz,
+  used boolean,
+  active boolean,
+  expires_at timestamptz,
+  discount_type text,
+  discount_value numeric,
+  usage_count integer,
+  max_uses integer,
+  uses_remaining integer,
+  max_discount_iqd bigint,
+  usage_steps jsonb,
+  total_count bigint
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT (
+    public.has_admin_access(auth.uid()) OR
+    public.admin_has_permission('promotions.read', 'global', NULL)
+  ) THEN
+    RAISE EXCEPTION 'missing_promotions_read_permission';
+  END IF;
+
+  RETURN QUERY
+  WITH filtered AS (
+    SELECT c.id, c.source_coupon_id, c.code, c.category_key, a.user_id,
+           p.full_name, p.phone, a.assigned_at, c.used_count, c.max_uses,
+           c.active, c.expires_at, c.type, c.value, c.max_discount_iqd
+    FROM public.coupons c
+    JOIN public.coupon_assignments a ON a.coupon_id = c.id
+    LEFT JOIN public.profiles p ON p.id = a.user_id
+    WHERE c.issued_to_user_id IS NOT NULL
+      AND a.user_id = c.issued_to_user_id
+      AND (p_template_id IS NULL OR c.source_coupon_id = p_template_id)
+  ),
+  steps AS (
+    SELECT s.coupon_id,
+           jsonb_agg(jsonb_build_object('use', s.usage_number, 'percent', s.discount_percent)
+                     ORDER BY s.usage_number) AS usage_steps
+    FROM public.coupon_usage_steps s
+    WHERE s.coupon_id IN (SELECT f.id FROM filtered f)
+    GROUP BY s.coupon_id
+  )
+  SELECT f.id, f.source_coupon_id, f.code, f.category_key, f.user_id,
+         f.full_name, f.phone, f.assigned_at, f.used_count >= f.max_uses,
+         f.active, f.expires_at, f.type, f.value, f.used_count, f.max_uses,
+         GREATEST(f.max_uses - f.used_count, 0), f.max_discount_iqd,
+         COALESCE(steps.usage_steps, '[]'::jsonb), count(*) OVER ()
+  FROM filtered f
+  LEFT JOIN steps ON steps.coupon_id = f.id
+  ORDER BY f.assigned_at DESC
+  LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 20), 20))
+  OFFSET GREATEST(COALESCE(p_offset, 0), 0);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_list_coupon_issued_codes_v3(uuid, integer, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_list_coupon_issued_codes_v3(uuid, integer, integer) TO authenticated;
