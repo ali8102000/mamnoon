@@ -189,7 +189,7 @@ export default function AdminGovernanceScreen() {
     ]);
   };
 
-  if (authLoading || loading) return <View style={s.center}><ActivityIndicator color={palette.brand}/><Text style={s.muted}>جاري تحميل الحماية الإدارية...</Text></View>;
+  if (authLoading || loading) return <View style={s.center}><View style={{width:"78%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2].map(i=><View key={i} style={{width:"100%",height:92,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
   if (!allowed) return <View style={s.center}><Text style={s.title}>غير مصرّح</Text><Text style={s.muted}>هذه الصفحة للموظفين المخوّلين فقط.</Text></View>;
 
   return <View style={s.page}>
@@ -226,7 +226,7 @@ export default function AdminGovernanceScreen() {
       {tab==="activity" && superAdmin && <>
         <Text style={s.title}>سجل نشاط الموظفين</Text>
         {!!activityError && <View style={s.error}><Text style={s.errorText}>{activityError}</Text></View>}
-        {activityLoading && <ActivityIndicator color={palette.brand} />}
+        {activityLoading && <View style={{height:72,borderRadius:12,backgroundColor:palette.surfaceSoft}} />}
         <Text style={s.muted}>آخر {staffActivity.length.toLocaleString("ar-IQ")} نشاط مسجل لخدمة العملاء وتغييرات الرتب، للمدير الأعلى فقط.</Text>
         {staffActivity.map((entry) => <View key={entry.id} style={s.card}>
           <Text style={s.cardTitle}>{({ view_support_message: "شاهد رسالة دعم", reply_support_message: "رد على رسالة دعم", rank_changed: "تغيير رتبة", department_changed: "تغيير قسم", staff_activated: "تفعيل موظف", staff_deactivated: "إيقاف موظف" } as Record<string, string>)[entry.activity] ?? entry.activity}</Text>
@@ -234,12 +234,13 @@ export default function AdminGovernanceScreen() {
           {!!entry.message_id && <Text style={s.muted}>رقم الرسالة: {entry.message_id}</Text>}
           <Text style={s.muted}>{new Date(entry.created_at).toLocaleString("ar-IQ")}</Text>
         </View>)}
+        {hasMoreActivity && <Action label={loadingMoreActivity ? "جارٍ التحميل..." : "تحميل 20 نشاطاً إضافياً"} disabled={loadingMoreActivity} onPress={() => void loadMoreActivity()} />}
         {!staffActivity.length && <Text style={s.muted}>ماكو أنشطة موظفين مسجلة بعد.</Text>}
       </>}
       {tab==="audit" && <>
         <Text style={s.title}>سجل العمليات الإدارية</Text>
         {!!auditError && <View style={s.error}><Text style={s.errorText}>{auditError}</Text></View>}
-        {auditLoading && <ActivityIndicator color={palette.brand} />}
+        {auditLoading && <View style={{height:72,borderRadius:12,backgroundColor:palette.surfaceSoft}} />}
         <Text style={s.muted}>آخر {logs.length} عملية مسجلة. السجل للقراءة فقط من التطبيق.</Text>
         {logs.map((log,i)=><View key={String(log.id||i)} style={s.card}>
           <Text style={s.cardTitle}>{log.action||log.table_name||"عملية إدارية"}</Text>
@@ -249,6 +250,7 @@ export default function AdminGovernanceScreen() {
           {!!log.created_at&&<Text style={s.muted}>{new Date(log.created_at).toLocaleString("ar-IQ")}</Text>}
           {!!log.details&&<Text style={s.detail}>{typeof log.details==="string"?log.details:JSON.stringify(log.details)}</Text>}
         </View>)}
+        {hasMoreAudit && <Action label={loadingMoreAudit ? "جارٍ التحميل..." : "تحميل 20 عملية إضافية"} disabled={loadingMoreAudit} onPress={() => void loadMoreAudit()} />}
         {!logs.length&&<Text style={s.muted}>ماكو عمليات مسجلة أو ما عندك صلاحية عرض السجل.</Text>}
       </>}
     </ScrollView>
