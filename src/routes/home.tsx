@@ -393,11 +393,17 @@ function HomeCustomContent({ placementKey }: { placementKey: string }) {
         const ownMap: Record<string, string> = {};
         for (const row of own ?? []) ownMap[row.campaign_id] = row.option_id;
         setResponses(ownMap);
-        const resultPairs = await Promise.all(active.map(async (item: any) => {
-          const { data } = await (supabase as any).from("app_campaign_option_results").select("option_id,vote_count").eq("campaign_id", item.id);
-          return [item.id, data ?? []] as const;
-        }));
-        setResults(Object.fromEntries(resultPairs));
+        const { data: allResults } = await (supabase as any)
+          .from("app_campaign_option_results")
+          .select("campaign_id,option_id,vote_count")
+          .in("campaign_id", ids);
+        const resultsByCampaign = new Map<string, any[]>();
+        for (const row of allResults ?? []) {
+          const group = resultsByCampaign.get(row.campaign_id) ?? [];
+          group.push({ option_id: row.option_id, vote_count: row.vote_count });
+          resultsByCampaign.set(row.campaign_id, group);
+        }
+        setResults(Object.fromEntries(ids.map((id: string) => [id, resultsByCampaign.get(id) ?? []])));
       }
     }
   }, [session?.user?.id, placementKey]);
