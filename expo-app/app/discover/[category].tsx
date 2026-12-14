@@ -142,7 +142,7 @@ export default function DiscoverCategoryScreen() {
           const categoryList = [...(categoryListFirst.data ?? []), ...(categoryListSecond.data ?? [])];
           return {
             title: cat.data?.title,
-            categories: ((categoryList.data ?? []) as Category[])
+            categories: (categoryList as Category[])
               .filter(category => vertical !== "store" || category.vertical === "store" || category.category_key === "grocery")
               .map(category => category.vertical === "grocery" && category.category_key === "grocery" ? { ...category, title: "سوبر ماركت وبقالة" } : category),
             items: [],
