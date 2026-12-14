@@ -24,6 +24,8 @@ export default function AdminRequestsScreen() {
   const [filter, setFilter] = useState("all");
   const [rows, setRows] = useState<RequestRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
@@ -41,27 +43,34 @@ export default function AdminRequestsScreen() {
     return data;
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (offset = 0, append = false) => {
     if (!user?.id) return;
     setError("");
+    if (append) setLoadingMore(true); else { setLoading(true); setHasMore(false); }
     try {
       const roleNames = await getAdminStaffRoles(user.id);
       if (!roleNames.some((role: string) => ["super_admin", "admin", "support", "department_operations"].includes(role))) {
-        setCanView(false); setRows([]); return;
+        setCanView(false); setRows([]); setLoading(false); setLoadingMore(false); return;
       }
       setCanManage(roleNames.includes("super_admin") || roleNames.includes("admin"));
       setCanView(true);
       const [result, statsResult] = await Promise.all([
-        invoke({ action: "requests", status: filter, limit: 100 }),
-        (supabase as any).rpc("admin_cancellation_analytics"),
+        invoke({ action: "requests", status: filter, limit: 20, offset }),
+        append ? Promise.resolve({ error: null, data: null }) : (supabase as any).rpc("admin_cancellation_analytics"),
       ]);
-      setRows(result.requests ?? []);
-      if (!statsResult.error) setCancellationStats(statsResult.data ?? []);
+      const page = result.requests ?? [];
+      setRows(current => append ? [...current, ...page] : page);
+      setHasMore(result.hasMore === true);
+      if (!append && !statsResult.error) setCancellationStats(statsResult.data ?? []);
     } catch (e: any) {
       setError(String(e?.message || "تعذر تحميل الطلبات"));
-      setRows([]);
-    } finally { setLoading(false); }
+      if (!append) setRows([]);
+    } finally { setLoading(false); setLoadingMore(false); }
   }, [user?.id, filter, invoke]);
+
+  const loadMore = () => {
+    if (hasMore && !loadingMore) void load(rows.length, true);
+  };
 
   useEffect(() => {
     if (!authLoading) {
@@ -109,7 +118,7 @@ export default function AdminRequestsScreen() {
     ]);
   };
 
-  if (authLoading || loading) return <View style={s.center}><ActivityIndicator size="large" color={palette.brand}/><Text style={s.muted}>جاري تحميل الطلبات...</Text></View>;
+  if (authLoading || loading) return <View style={s.center}><View style={{width:"78%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2].map(i=><View key={i} style={{width:"100%",height:100,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
   if (canView === false) return <View style={s.center}><Text style={s.title}>غير مصرّح</Text><Text style={s.muted}>هذه الصفحة متاحة للمدير أو الدعم المخوّل فقط.</Text></View>;
 
   return (
@@ -216,6 +225,7 @@ export default function AdminRequestsScreen() {
             </View>}
           </View>
         ))}
+        {hasMore && <TouchableOpacity disabled={loadingMore} onPress={loadMore} style={s.secondary}><Text style={s.secondaryText}>{loadingMore ? "جارٍ تحميل المزيد..." : "تحميل 20 طلباً إضافياً"}</Text></TouchableOpacity>}
         <Text style={s.footnote}>الإلغاء وإعادة الفتح محصوران بصلاحية المدير، وينفذهما الخادم عبر إجراءات قاعدة البيانات المعتمدة.</Text>
       </ScrollView>
       {cancelTarget && <View style={s.overlay}><View style={s.modal}>
