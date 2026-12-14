@@ -781,7 +781,7 @@ function ProviderHome({ type, largeDriverMode = false }: { type: "taxi" | "servi
       .select(profileSelect)
       .eq("user_id", session.user.id)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data }: { data: any }) => {
         if (data) {
           const isApproved = String(data.status ?? "") === "approved";
           setVerified(isApproved);
