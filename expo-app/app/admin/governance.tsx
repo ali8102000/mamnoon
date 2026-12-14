@@ -321,15 +321,16 @@ function HierarchicalGovernancePanel() {
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [panelTab,setPanelTab] = useState<"staff"|"permissions"|"delegations"|"approvals"|"pricing">("staff");
+  const [hasMoreGrants,setHasMoreGrants]=useState(false),[hasMoreDelegations,setHasMoreDelegations]=useState(false),[hasMoreApprovals,setHasMoreApprovals]=useState(false),[loadingMorePanel,setLoadingMorePanel]=useState("");
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
       const [staffRes,grantRes,delegationRes,approvalRes] = await Promise.all([
         (supabase as any).rpc("admin_list_managed_staff"),
-        (supabase as any).from("admin_staff_permission_grants").select("id,user_id,permission_key,scope_type,scope_governorate,expires_at,granted_by").is("revoked_at",null).order("created_at",{ascending:false}).limit(100),
+        (supabase as any).from("admin_staff_permission_grants").select("id,user_id,permission_key,scope_type,scope_governorate,expires_at,granted_by").is("revoked_at",null).order("created_at",{ascending:false}).range(0,19),
         (supabase as any).from("admin_staff_delegations").select("id,delegate_id,permission_key,scope_type,scope_governorate,expires_at,delegator_id").is("revoked_at",null).order("created_at",{ascending:false}).limit(100),
-        (supabase as any).from("admin_approval_requests").select("id,requester_id,request_type,target_user_id,scope_type,scope_governorate,payload,status,created_at").eq("status","pending").order("created_at",{ascending:false}).limit(50),
+        (supabase as any).from("admin_approval_requests").select("id,requester_id,request_type,target_user_id,scope_type,scope_governorate,payload,status,created_at").eq("status","pending").order("created_at",{ascending:false}).range(0,19),
       ]);
       if(staffRes.error) throw staffRes.error;
       if(grantRes.error) throw grantRes.error;
@@ -337,10 +338,32 @@ function HierarchicalGovernancePanel() {
       if(approvalRes.error) throw approvalRes.error;
       setStaff(staffRes.data??[]); setGrants(grantRes.data??[]);
       setDelegations(delegationRes.data??[]); setApprovals(approvalRes.data??[]);
+      setHasMoreGrants((grantRes.data??[]).length===20);setHasMoreDelegations((delegationRes.data??[]).length===20);setHasMoreApprovals((approvalRes.data??[]).length===20);
     } catch(e:any) { setError(e?.message||"تعذر تحميل إدارة الموظفين"); }
     finally { setLoading(false); }
   },[]);
   useEffect(()=>{ if(user?.id) void load(); },[user?.id,load]);
+
+  const loadMorePanel = async (kind:"grants"|"delegations"|"approvals") => {
+    if(loadingMorePanel)return;
+    setLoadingMorePanel(kind);
+    try {
+      const offset=kind==="grants"?grants.length:kind==="delegations"?delegations.length:approvals.length;
+      const table=kind==="grants"?"admin_staff_permission_grants":kind==="delegations"?"admin_staff_delegations":"admin_approval_requests";
+      let query=(supabase as any).from(table)
+        .select(kind==="grants"?"id,user_id,permission_key,scope_type,scope_governorate,expires_at,granted_by":kind==="delegations"?"id,delegate_id,permission_key,scope_type,scope_governorate,expires_at,delegator_id":"id,requester_id,request_type,target_user_id,scope_type,scope_governorate,payload,status,created_at")
+        .order("created_at",{ascending:false}).range(offset,offset+19);
+      if(kind==="grants"||kind==="delegations")query=query.is("revoked_at",null);
+      else query=query.eq("status","pending");
+      const {data,error}=await query;
+      if(error)throw error;
+      const page=data??[];
+      if(kind==="grants"){setGrants(current=>[...current,...page]);setHasMoreGrants(page.length===20);}
+      else if(kind==="delegations"){setDelegations(current=>[...current,...page]);setHasMoreDelegations(page.length===20);}
+      else{setApprovals(current=>[...current,...page]);setHasMoreApprovals(page.length===20);}
+    }catch(e:any){Alert.alert("تعذر تحميل المزيد",e?.message||"حاول مرة ثانية");}
+    finally{setLoadingMorePanel("");}
+  };
 
   async function run(action:()=>Promise<any>,success:string) {
     setBusy(true);
@@ -498,7 +521,7 @@ function HierarchicalGovernancePanel() {
           <View style={{flex:1}}><Text style={muted}>{PERMISSIONS.find(x=>x[0]===g.permission_key)?.[1]||g.permission_key} · {g.scope_type==="global"?"كل المحافظات":g.scope_governorate}</Text><Text style={muted}>{g.user_id}</Text></View>
           <TouchableOpacity disabled={busy} onPress={()=>void revokeGrant(g.id)} style={[button,{backgroundColor:palette.danger}]}><Text style={s.buttonText}>سحب</Text></TouchableOpacity>
         </View>)}
-        {!grants.length&&<Text style={muted}>لا توجد صلاحيات إضافية ممنوحة.</Text>}
+        {!grants.length&&<Text style={muted}>لا توجد صلاحيات إضافية ممنوحة.</Text>}{hasMoreGrants&&<TouchableOpacity style={button} disabled={loadingMorePanel!==""} onPress={()=>void loadMorePanel("grants")}><Text style={s.buttonText}>{loadingMorePanel==="grants"?"جارٍ التحميل...":"تحميل 20 صلاحية إضافية"}</Text></TouchableOpacity>}
       </View>
     </>}
 
@@ -509,7 +532,7 @@ function HierarchicalGovernancePanel() {
         <View style={{flex:1}}><Text style={muted}>{PERMISSIONS.find(x=>x[0]===d.permission_key)?.[1]||d.permission_key} · إلى {d.delegate_id}</Text><Text style={muted}>{d.scope_type==="global"?"كل المحافظات":d.scope_governorate} · {d.expires_at?new Date(d.expires_at).toLocaleDateString("ar-IQ"):"بدون انتهاء"}</Text></View>
         <TouchableOpacity disabled={busy} onPress={()=>void revokeDelegation(d.id)} style={[button,{backgroundColor:palette.danger}]}><Text style={s.buttonText}>إلغاء</Text></TouchableOpacity>
       </View>)}
-      {!delegations.length&&<Text style={muted}>لا توجد تفويضات فعّالة.</Text>}
+      {!delegations.length&&<Text style={muted}>لا توجد تفويضات فعّالة.</Text>}{hasMoreDelegations&&<TouchableOpacity style={button} disabled={loadingMorePanel!==""} onPress={()=>void loadMorePanel("delegations")}><Text style={s.buttonText}>{loadingMorePanel==="delegations"?"جارٍ التحميل...":"تحميل 20 تفويضاً إضافياً"}</Text></TouchableOpacity>}
     </View>}
 
     {panelTab==="approvals"&&<View style={card}>
@@ -518,7 +541,7 @@ function HierarchicalGovernancePanel() {
         <Text style={title}>{a.request_type} · {a.scope_type==="global"?"كل المحافظات":a.scope_governorate}</Text><Text style={muted}>مقدم الطلب: {a.requester_id} · {new Date(a.created_at).toLocaleString("ar-IQ")}</Text>
         <View style={{flexDirection:"row",gap:8}}><TouchableOpacity disabled={busy} onPress={()=>void review(a.id,"approved")} style={[button,{flex:1}]}><Text style={s.buttonText}>موافقة</Text></TouchableOpacity><TouchableOpacity disabled={busy} onPress={()=>void review(a.id,"rejected")} style={[button,{flex:1,backgroundColor:palette.danger}]}><Text style={s.buttonText}>رفض</Text></TouchableOpacity></View>
       </View>)}
-      {!approvals.length&&<Text style={muted}>لا توجد طلبات معلقة ضمن صلاحيتك.</Text>}
+      {!approvals.length&&<Text style={muted}>لا توجد طلبات معلقة ضمن صلاحيتك.</Text>}{hasMoreApprovals&&<TouchableOpacity style={button} disabled={loadingMorePanel!==""} onPress={()=>void loadMorePanel("approvals")}><Text style={s.buttonText}>{loadingMorePanel==="approvals"?"جارٍ التحميل...":"تحميل 20 طلب موافقة إضافياً"}</Text></TouchableOpacity>}
     </View>}
 
     {panelTab==="pricing"&&<TaxiPricingPanel />}
