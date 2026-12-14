@@ -50,8 +50,8 @@ jobs:
           set -euo pipefail
           umask 077
           mkdir -p backup
-          supabase db dump --remote="${SUPABASE_DB_URL}" --schema public --file backup/mamnoon-public-schema.sql
-          supabase db dump --remote="${SUPABASE_DB_URL}" --schema public --data-only --use-copy --file backup/mamnoon-public-data.sql
+          supabase db dump --db-url "${SUPABASE_DB_URL}" --schema public -f backup/mamnoon-public-schema.sql
+          supabase db dump --db-url "${SUPABASE_DB_URL}" --schema public --data-only --use-copy -f backup/mamnoon-public-data.sql
           test -s backup/mamnoon-public-schema.sql
           test -s backup/mamnoon-public-data.sql
           {
