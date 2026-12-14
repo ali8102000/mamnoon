@@ -89,16 +89,21 @@ export default function DiscoverCategoryScreen() {
             .in("partner_type", vertical === "restaurant" ? ["restaurant"] : vertical === "hotel" ? ["hotel"] : ["store", "mall"]);
           if (vertical === "store") businessQuery = businessQuery.in("business_vertical", ["store", "grocery"]);
           else if (vertical !== "hotel") businessQuery = businessQuery.eq("business_vertical", vertical);
-          const [categoryResult, businessResult] = await Promise.all([
+          const [categoryFirst, categorySecond, businessResult] = await Promise.all([
             (supabase as any).from("partner_catalog_categories")
               .select("category_key,vertical,title,image_url")
               .in("vertical", vertical === "store" ? ["store", "grocery"] : [vertical])
-              .eq("is_active", true).order("sort_order"),
+              .eq("is_active", true).order("sort_order").range(0, 19),
+            (supabase as any).from("partner_catalog_categories")
+              .select("category_key,vertical,title,image_url")
+              .in("vertical", vertical === "store" ? ["store", "grocery"] : [vertical])
+              .eq("is_active", true).order("sort_order").range(20, 39),
             businessQuery.order("business_name").range(rangeStart, rangeEnd),
           ]);
-          if (categoryResult.error || businessResult.error) throw categoryResult.error || businessResult.error;
+          if (categoryFirst.error || categorySecond.error || businessResult.error) throw categoryFirst.error || categorySecond.error || businessResult.error;
+          const categoryRows = [...(categoryFirst.data ?? []), ...(categorySecond.data ?? [])];
           return {
-            categories: ((categoryResult.data ?? []) as Category[])
+            categories: (categoryRows as Category[])
               .filter(category => vertical !== "store" || category.vertical === "store" || category.category_key === "grocery")
               .map(category => category.vertical === "grocery" && category.category_key === "grocery" ? { ...category, title: "سوبر ماركت وبقالة" } : category),
             items: (businessResult.data ?? []) as Business[],
@@ -107,7 +112,7 @@ export default function DiscoverCategoryScreen() {
         }
 
         if (categoryKey) {
-          const [cat, rows, categoryList] = await Promise.all([
+          const [cat, rows, categoryListFirst, categoryListSecond] = await Promise.all([
             (supabase as any).from("partner_catalog_categories").select("title").eq("category_key", categoryKey).maybeSingle(),
             (() => {
               let query = (supabase as any).from("partner_catalog_items")
@@ -124,10 +129,17 @@ export default function DiscoverCategoryScreen() {
               ? (supabase as any).from("partner_catalog_categories")
                   .select("category_key,vertical,title,image_url")
                   .in("vertical", vertical === "store" ? ["store", "grocery"] : [vertical])
-                  .eq("is_active", true).order("sort_order")
+                  .eq("is_active", true).order("sort_order").range(0, 19)
+              : Promise.resolve({ data: [], error: null }),
+            vertical === "store" || vertical === "restaurant" || vertical === "grocery"
+              ? (supabase as any).from("partner_catalog_categories")
+                  .select("category_key,vertical,title,image_url")
+                  .in("vertical", vertical === "store" ? ["store", "grocery"] : [vertical])
+                  .eq("is_active", true).order("sort_order").range(20, 39)
               : Promise.resolve({ data: [], error: null }),
           ]);
-          if (rows.error || categoryList.error) throw rows.error || categoryList.error;
+          if (rows.error || categoryListFirst.error || categoryListSecond.error) throw rows.error || categoryListFirst.error || categoryListSecond.error;
+          const categoryList = [...(categoryListFirst.data ?? []), ...(categoryListSecond.data ?? [])];
           return {
             title: cat.data?.title,
             categories: ((categoryList.data ?? []) as Category[])
