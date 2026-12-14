@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Stack } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { compressPickedImage } from "@/lib/image-compression";
@@ -187,7 +187,7 @@ export default function CompanySettingsScreen() {
     } finally { setSaving(false); }
   }
 
-  if (loading) return <View style={s.center}><ActivityIndicator color={palette.brand}/><Text style={s.muted}>تحميل إعدادات الشركة...</Text></View>;
+  if (loading) return <View style={s.center}><View style={{width:"75%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2,3].map(i=><View key={i} style={{width:"100%",height:72,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
   if (!allowed) return <View style={s.center}><Text style={s.title}>غير مصرّح</Text><Text style={s.muted}>تعديل هوية الشركة متاح للمدير الأعلى فقط.</Text></View>;
 
   return <View style={s.page}>
