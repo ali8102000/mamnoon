@@ -9,15 +9,21 @@ const verticalLabel = (v:Category["vertical"]) => v==="restaurant"?"المطاع
 export default function AdminBusinessCategories() {
   const [items,setItems]=useState<Category[]>([]);
   const [busy,setBusy]=useState(true);
+  const [hasMore,setHasMore]=useState(false);
+  const [loadingMore,setLoadingMore]=useState(false);
   const [saving,setSaving]=useState<string|null>(null);
   const [message,setMessage]=useState("");
   const [newVertical,setNewVertical]=useState<Category["vertical"]>("restaurant"); const [newTitle,setNewTitle]=useState(""); const [newKey,setNewKey]=useState(""); const [newFile,setNewFile]=useState<File|null>(null); const [creating,setCreating]=useState(false);
-  const load=useCallback(async()=>{
-    setBusy(true);
-    const {data,error}=await (supabase as any).from("partner_catalog_categories").select("category_key,vertical,title,image_url,is_active,sort_order,tile_width_px,tile_height_px,auto_scroll_seconds").order("sort_order");
+  const load=useCallback(async(offset=0,append=false)=>{
+    if(append)setLoadingMore(true);else {setBusy(true);setHasMore(false);}
+    const {data,error}=await (supabase as any).from("partner_catalog_categories")
+      .select("category_key,vertical,title,image_url,is_active,sort_order,tile_width_px,tile_height_px,auto_scroll_seconds")
+      .order("sort_order").range(offset,offset+19);
     if(error)setMessage("تعذر تحميل الفئات: "+error.message);
-    else setItems((data??[]) as Category[]);
-    setBusy(false);
+    const page=(data??[]) as Category[];
+    setItems(current=>append?[...current,...page]:page);
+    setHasMore(page.length===20);
+    setBusy(false);setLoadingMore(false);
   },[]);
   useEffect(()=>{void load();},[load]);
   const patch=(key:string,changes:Partial<Category>)=>setItems(current=>current.map(item=>item.category_key===key?{...item,...changes}:item));
@@ -60,5 +66,6 @@ export default function AdminBusinessCategories() {
       </div>
       <div className="flex items-center gap-2"><label className="flex-1 text-xs font-bold">الترتيب<input type="number" value={item.sort_order} onChange={e=>patch(item.category_key,{sort_order:Number(e.target.value)})} className="mt-1 w-full rounded-lg border bg-background p-2"/></label><button disabled={saving===item.category_key} onClick={()=>void save(item)} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-black text-primary-foreground disabled:opacity-50"><Save className="h-4 w-4"/>{saving===item.category_key?"جارٍ الحفظ":"حفظ"}</button></div>
     </article>)}</div>}
+    {hasMore&&<button type="button" disabled={loadingMore} onClick={()=>void load(items.length,true)} className="w-full rounded-xl border border-primary p-3 text-xs font-black text-primary disabled:opacity-50">{loadingMore?"جارٍ تحميل المزيد...":"تحميل 20 فئة إضافية"}</button>}
   </section>;
 }
