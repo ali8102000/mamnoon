@@ -14,7 +14,7 @@ export default function AdminBusinessCategories() {
   const [newVertical,setNewVertical]=useState<Category["vertical"]>("restaurant"); const [newTitle,setNewTitle]=useState(""); const [newKey,setNewKey]=useState(""); const [newFile,setNewFile]=useState<File|null>(null); const [creating,setCreating]=useState(false);
   const load=useCallback(async()=>{
     setBusy(true);
-    const {data,error}=await (supabase as any).from("partner_catalog_categories").select("*").order("sort_order");
+    const {data,error}=await (supabase as any).from("partner_catalog_categories").select("category_key,vertical,title,image_url,is_active,sort_order,tile_width_px,tile_height_px,auto_scroll_seconds").order("sort_order");
     if(error)setMessage("تعذر تحميل الفئات: "+error.message);
     else setItems((data??[]) as Category[]);
     setBusy(false);
