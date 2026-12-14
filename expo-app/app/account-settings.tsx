@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
+import { compressPickedImage } from "@/lib/image-compression";
 import MapView, { type MamnoonRegion, type MapViewHandle } from "@/components/mamnoon-map";
 import * as Location from "expo-location";
 import { View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity } from "react-native";
@@ -170,10 +171,13 @@ export default function AccountSettingsScreen() {
     setPartnerBusy(true);
     try {
       const uploadPartnerDoc = async (asset: ImagePicker.ImagePickerAsset, key: string) => {
-        const extension = (asset.fileName?.split(".").pop() || asset.mimeType?.split("/")[1] || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-        const path = user.id + "/partner-applications/" + key + "-" + Date.now() + "." + extension;
-        const bytes = await fetch(asset.uri).then(response => response.arrayBuffer());
-        const { data, error } = await supabase.storage.from("provider-verification").upload(path, bytes, { contentType: asset.mimeType || "image/jpeg", upsert: false });
+        const optimized = await compressPickedImage(asset, { maxDimension: 2000, quality: 0.86 });
+        const path = user.id + "/partner-applications/" + key + "-" + Date.now() + "." + optimized.extension;
+        const response = await fetch(optimized.uri);
+        if (!response.ok) throw new Error("تعذر قراءة مستند الشريك من الجهاز.");
+        const bytes = await response.arrayBuffer();
+        if (bytes.byteLength > 8 * 1024 * 1024) throw new Error("حجم المستند بعد الضغط أكبر من 8 ميغابايت.");
+        const { data, error } = await supabase.storage.from("provider-verification").upload(path, bytes, { contentType: optimized.mimeType, upsert: false });
         if (error) throw error; return data.path;
       };
       const [license_document_path, id_front_path, id_back_path] = await Promise.all([uploadPartnerDoc(partnerDocs.license, "license"), uploadPartnerDoc(partnerDocs.idFront, "id-front"), uploadPartnerDoc(partnerDocs.idBack, "id-back")]);
