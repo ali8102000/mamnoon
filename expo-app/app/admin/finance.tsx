@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Stack } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
@@ -7,8 +7,6 @@ import { palette, radius, space } from "@/styles/theme";
 import AdminCouponManager from "@/components/admin-coupon-manager";
 
 type UserRow = { id: string; full_name: string | null; phone: string | null; email: string | null };
-type Coupon = { id: string; code: string; type: string; value: number; max_uses: number; used_count?: number; active: boolean; expires_at?: string | null; min_amount?: number; category_key?: string };
-type IssuedCoupon = { coupon_id:string; code:string; category_key:string; full_name:string|null; phone:string|null; assigned_at:string; used:boolean; active:boolean; expires_at:string|null; discount_type:string; discount_value:number };
 type Tx = { id: string; user_id: string; amount: number; type: string; status: string; created_at: string; profiles?: { full_name?: string; phone?: string } };
 type SubsidyReport = { payable_count?: number; payable_total?: number; pending_count?: number; pending_total?: number; void_count?: number };
 type Tab = "wallet" | "coupons" | "transactions";
@@ -186,7 +184,7 @@ export default function AdminFinanceScreen() {
     ]);
   };
 
-  if (authLoading || loading) return <View style={s.center}><ActivityIndicator color={palette.brand} /><Text style={s.muted}>جاري تحميل الإدارة المالية...</Text></View>;
+  if (authLoading || loading) return <View style={s.center}><View style={{width:"78%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2].map(i=><View key={i} style={{width:"100%",height:90,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
   if (allowed === false) return <View style={s.center}><Text style={s.title}>غير مصرّح</Text><Text style={s.muted}>هذه الصفحة للمدير والمالية فقط.</Text></View>;
 
   return <View style={s.page}>
