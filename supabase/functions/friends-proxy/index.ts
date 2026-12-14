@@ -58,19 +58,19 @@ Deno.serve(async (req: Request) => {
         return json({ error: "friend_status_batch_load_failed" }, 500);
       }
       const profilesById = new Map((profiles.data ?? []).map((row: any) => [row.id, row]));
-      const availabilityById = new Map<string, boolean>();
-      for (const row of [...(drivers.data ?? []), ...(workers.data ?? [])]) {
-        availabilityById.set(row.user_id, (availabilityById.get(row.user_id) ?? false) || row.available === true);
-      }
+      const driverAvailability = new Map<string, boolean>((drivers.data ?? []).map((row: any) => [row.user_id, row.available === true]));
+      const workerAvailability = new Map<string, boolean>((workers.data ?? []).map((row: any) => [row.user_id, row.available === true]));
       const activeJobIds = new Set((activeJobs.data ?? []).map((row: any) => row.provider_id));
       const rows = friendIds.map((friendId) => {
         const profile: any = profilesById.get(friendId);
-        const hasProviderProfile = availabilityById.has(friendId);
-        const available = availabilityById.get(friendId) === true;
+        const isDriver = driverAvailability.has(friendId);
+        const isWorker = workerAvailability.has(friendId);
+        const available = isDriver ? driverAvailability.get(friendId) === true : workerAvailability.get(friendId) === true;
         const status = !profile ? "inactive"
-          : !hasProviderProfile ? "not_provider"
+          : !isDriver && !isWorker ? "not_provider"
+          : !available ? "inactive"
           : activeJobIds.has(friendId) ? "on_job"
-          : available ? "available" : "inactive";
+          : "available";
         return {
           friend_id: friendId,
           status,
