@@ -58,7 +58,7 @@ export default function SupportChatScreen() {
         if (profile) targetMap.set(row.user_id, { id: row.user_id, ...profile });
       }
       setProviderTargets(Array.from(targetMap.values()));
-      const { data, error } = await (supabase as any).from("support_conversations").select("*").order("updated_at", { ascending: false });
+      const { data, error } = await (supabase as any).from("support_conversations").select("id,user_id,created_by,status,updated_at,ai_status,subject").order("updated_at", { ascending: false }).limit(50);
       if (error) throw error;
       const ids: string[] = Array.from(new Set<string>((data ?? []).map((c: any) => String(c.user_id))));
       const { data: profiles } = ids.length ? await supabase.from("profiles").select("id,full_name,phone,avatar_url").in("id", ids) : { data: [] };
@@ -72,13 +72,13 @@ export default function SupportChatScreen() {
       setConversations(rows);
       if (selected) setSelected(rows.find((c: any) => c.id === selected.id) ?? null);
     } else {
-      const initial = await (supabase as any).from("support_conversations").select("*").eq("user_id", user.id).eq("status", "open").limit(1).maybeSingle();
+      const initial = await (supabase as any).from("support_conversations").select("id,user_id,created_by,status,updated_at,ai_status,subject").eq("user_id", user.id).eq("status", "open").limit(1).maybeSingle();
       let data = initial.data;
       if (initial.error) throw initial.error;
       if (!data) {
-        const created = await (supabase as any).from("support_conversations").insert({ user_id: user.id, created_by: user.id }).select("*").single();
+        const created = await (supabase as any).from("support_conversations").insert({ user_id: user.id, created_by: user.id }).select("id,user_id,created_by,status,updated_at,ai_status,subject").single();
         if (created.error) {
-          const retry = await (supabase as any).from("support_conversations").select("*").eq("user_id", user.id).eq("status", "open").maybeSingle();
+          const retry = await (supabase as any).from("support_conversations").select("id,user_id,created_by,status,updated_at,ai_status,subject").eq("user_id", user.id).eq("status", "open").maybeSingle();
           if (retry.error || !retry.data) throw created.error;
           data = retry.data;
         } else data = created.data;
@@ -96,9 +96,9 @@ export default function SupportChatScreen() {
   }, [user?.id, selected?.id, requestId]);
 
   const loadMessages = useCallback(async (id: string) => {
-    const { data, error } = await (supabase as any).from("support_messages").select("*").eq("conversation_id", id).order("created_at", { ascending: true });
+    const { data, error } = await (supabase as any).from("support_messages").select("id,conversation_id,sender_id,body,created_at,is_ai").eq("conversation_id", id).order("created_at", { ascending: false }).limit(20);
     if (error) throw error;
-    setMessages(data ?? []);
+    setMessages([...(data ?? [])].reverse());
     await (supabase as any).from("support_messages").update({ read_at: new Date().toISOString() }).eq("conversation_id", id).neq("sender_id", user?.id).is("read_at", null);
   }, [user?.id]);
 
@@ -167,10 +167,10 @@ export default function SupportChatScreen() {
 
   async function startConversation(targetId: string) {
     if (!user?.id || !staff || customerServiceOnly) return;
-    const existing = await (supabase as any).from("support_conversations").select("*").eq("user_id", targetId).eq("status", "open").maybeSingle();
+    const existing = await (supabase as any).from("support_conversations").select("id,user_id,created_by,status,updated_at,ai_status,subject").eq("user_id", targetId).eq("status", "open").maybeSingle();
     let conversation = existing.data;
     if (!conversation) {
-      const created = await (supabase as any).from("support_conversations").insert({ user_id: targetId, created_by: user.id }).select("*").single();
+      const created = await (supabase as any).from("support_conversations").insert({ user_id: targetId, created_by: user.id }).select("id,user_id,created_by,status,updated_at,ai_status,subject").single();
       if (created.error) { Alert.alert("ممنون", created.error.message); return; }
       conversation = created.data;
     }
@@ -185,7 +185,7 @@ export default function SupportChatScreen() {
     const body = draft.trim();
     setSending(true);
     setDraft("");
-    const { data: sentMessage, error } = await (supabase as any).from("support_messages").insert({ conversation_id: selected.id, sender_id: user.id, body }).select("*").single();
+    const { data: sentMessage, error } = await (supabase as any).from("support_messages").insert({ conversation_id: selected.id, sender_id: user.id, body }).select("id,conversation_id,sender_id,body,created_at,is_ai").single();
     setSending(false);
     if (error) { setDraft(body); Alert.alert("تعذر الإرسال", error.message); }
     else if (sentMessage) {
