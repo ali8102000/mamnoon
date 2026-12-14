@@ -33,6 +33,8 @@ const tabs = [
 export default function AdminVisualBuilder() {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("visual");
   const [elements, setElements] = useState<UiElement[]>([]);
+  const [hasMoreElements, setHasMoreElements] = useState(false);
+  const [loadingMoreElements, setLoadingMoreElements] = useState(false);
   const [sections, setSections] = useState<ContentSection[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [legalPages, setLegalPages] = useState<any[]>([]);
@@ -64,16 +66,19 @@ export default function AdminVisualBuilder() {
   const dragState = useRef<{ key: string; pointerX: number; pointerY: number; originX: number; originY: number; moved: boolean } | null>(null);
   const suppressPreviewClick = useRef(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (offset = 0, append = false) => {
+    if (append) setLoadingMoreElements(true); else { setLoading(true); setHasMoreElements(false); }
     const [ui, content, campaign, legal] = await Promise.all([
-      (supabase as any).from("app_ui_elements").select("element_key,label,screen_key,placement_key,element_type,action_key,title,subtitle,image_url,icon_name,width_px,height_px,sort_order,is_enabled,is_published,config,published_config").order("sort_order"),
+      (supabase as any).from("app_ui_elements").select("element_key,label,screen_key,placement_key,element_type,action_key,title,subtitle,image_url,icon_name,width_px,height_px,sort_order,is_enabled,is_published,config,published_config").order("sort_order").range(offset, offset + 19),
       (supabase as any).from("app_content_sections").select("id,title,section_type,placement_key,sort_order,is_enabled,is_published,config,published_config").order("sort_order"),
       (supabase as any).from("app_campaigns").select("id,campaign_type,title,description,placement_key,starts_at,ends_at,status,result_visibility,sort_order,app_campaign_options(id,label,sort_order)").order("sort_order").order("created_at", { ascending: false }),
       (supabase as any).from("app_legal_pages").select("slug,title,body,is_published").order("slug"),
     ]);
     if (ui.error) setMessage("تعذر تحميل عناصر الواجهة: " + ui.error.message);
-    else setElements((ui.data ?? []) as UiElement[]);
+    const uiPage = (ui.data ?? []) as UiElement[];
+    setElements(current => append ? [...current, ...uiPage] : uiPage);
+    setHasMoreElements(uiPage.length === 20);
+    setLoadingMoreElements(false);
     if (!content.error) setSections((content.data ?? []) as ContentSection[]);
     if (!campaign.error) setCampaigns((campaign.data ?? []) as Campaign[]);
     if (!legal.error) {
@@ -416,6 +421,7 @@ export default function AdminVisualBuilder() {
                     <span className="text-primary">تعديل ←</span>
                   </button>)}
                 </div>
+                {hasMoreElements && <button type="button" disabled={loadingMoreElements} onClick={() => void load(elements.length, true)} className="mt-3 w-full rounded-xl border border-primary p-3 text-xs font-black text-primary disabled:opacity-50">{loadingMoreElements ? "جارٍ تحميل المزيد..." : "تحميل 20 عنصراً إضافياً"}</button>}
               </div>
             </div>
           </section>
