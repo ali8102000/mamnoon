@@ -99,7 +99,7 @@ function HistoryPage() {
     if (hasMore && !loadingMore) void loadHistory(nextOffset, true);
   };
 
-  if (loading) return null;
+  if (loading) return <MobileShell><div className="space-y-3 px-4 py-5" aria-label="جارٍ تحميل سجل الطلبات"><div className="h-7 w-1/2 animate-pulse rounded-lg bg-muted"/><div className="flex gap-2"><div className="h-9 w-24 animate-pulse rounded-full bg-muted"/><div className="h-9 w-24 animate-pulse rounded-full bg-muted"/></div>{[0,1,2,3].map(i=><div key={i} className="animate-pulse space-y-3 rounded-2xl border border-border p-4"><div className="flex justify-between"><div className="h-4 w-1/3 rounded bg-muted"/><div className="h-4 w-20 rounded bg-muted"/></div><div className="h-3 w-2/3 rounded bg-muted"/><div className="h-3 w-1/2 rounded bg-muted"/></div>)}</div></MobileShell>;
   if (!session) return <Navigate to="/auth" />;
 
   const lastHour = Date.now() - 60 * 60 * 1000;
