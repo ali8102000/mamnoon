@@ -109,10 +109,17 @@ export default function DiscoverCategoryScreen() {
         if (categoryKey) {
           const [cat, rows, categoryList] = await Promise.all([
             (supabase as any).from("partner_catalog_categories").select("title").eq("category_key", categoryKey).maybeSingle(),
-            (supabase as any).from("partner_catalog_items")
-              .select("id,name,description,price_amount,currency,image_urls,profile:partner_business_profiles!inner(id,business_name,city,address,business_vertical,partner_type,promotion_latitude,promotion_longitude)")
-              .eq("category_key", categoryKey).eq("is_active", true).eq("profile.is_published", true)
-              .order("created_at", { ascending: false }).range(rangeStart, rangeEnd),
+            (() => {
+              let query = (supabase as any).from("partner_catalog_items")
+                .select("id,name,description,price_amount,currency,image_urls,profile:partner_business_profiles!inner(id,business_name,city,address,business_vertical,partner_type,promotion_latitude,promotion_longitude)")
+                .eq("category_key", categoryKey).eq("is_active", true).eq("profile.is_published", true);
+              // Apply vertical constraints before range() so pagination cannot skip matching rows.
+              if (isGrocery) query = query.eq("profile.business_vertical", "grocery");
+              else if (isHotelCategory) query = query.eq("profile.partner_type", "hotel");
+              else if (isStore) query = query.eq("profile.business_vertical", "store").in("profile.partner_type", ["store", "mall"]);
+              else if (isRestaurant) query = query.eq("profile.partner_type", "restaurant").eq("profile.business_vertical", "restaurant");
+              return query.order("created_at", { ascending: false }).range(rangeStart, rangeEnd);
+            })(),
             vertical === "store" || vertical === "restaurant" || vertical === "grocery"
               ? (supabase as any).from("partner_catalog_categories")
                   .select("category_key,vertical,title,image_url")
@@ -121,20 +128,13 @@ export default function DiscoverCategoryScreen() {
               : Promise.resolve({ data: [], error: null }),
           ]);
           if (rows.error || categoryList.error) throw rows.error || categoryList.error;
-          const visible = ((rows.data ?? []) as Product[]).filter(p =>
-            isGrocery ? p.profile.business_vertical === "grocery"
-              : isHotelCategory ? p.profile.partner_type === "hotel"
-              : isStore ? p.profile.business_vertical === "store" && ["store", "mall"].includes(p.profile.partner_type)
-              : isRestaurant ? p.profile.partner_type === "restaurant" && p.profile.business_vertical === "restaurant"
-              : true
-          );
           return {
             title: cat.data?.title,
             categories: ((categoryList.data ?? []) as Category[])
               .filter(category => vertical !== "store" || category.vertical === "store" || category.category_key === "grocery")
               .map(category => category.vertical === "grocery" && category.category_key === "grocery" ? { ...category, title: "سوبر ماركت وبقالة" } : category),
             items: [],
-            products: visible,
+            products: (rows.data ?? []) as Product[],
           };
         }
 
