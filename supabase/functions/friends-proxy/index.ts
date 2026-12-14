@@ -36,23 +36,49 @@ Deno.serve(async (req: Request) => {
     if (!body || typeof body.action !== "string") return json({ error: "invalid_request" }, 400);
 
     if (body.action === "statuses") {
-      // RLS restricts this query to the caller's own friend list. The privileged
-      // status RPC is then called only for those verified friend IDs.
-      const { data: friends, error } = await caller.from("friends").select("friend_id").eq("user_id", auth.user.id);
+      // RLS limits this page to the caller's own friends; all status data is fetched in batches.
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
+      const { data: friendRows, count, error } = await caller.from("friends")
+        .select("friend_id", { count: "exact" })
+        .eq("user_id", auth.user.id)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + limit - 1);
       if (error) return json({ error: "friends_load_failed" }, 500);
-      const rows = await Promise.all((friends ?? []).map(async (friend: any) => {
-        const { data, error: statusError } = await admin.rpc("get_friend_status", { p_friend_id: friend.friend_id });
-        if (statusError || !data) return {
-          friend_id: friend.friend_id, status: "inactive", full_name: null, avatar_url: null,
-        };
+      const friendIds = [...new Set((friendRows ?? []).map((row: any) => row.friend_id).filter(Boolean))];
+      if (!friendIds.length) return json({ friends: [], total: count ?? 0, hasMore: false, offset, limit });
+      const [profiles, drivers, workers, activeJobs] = await Promise.all([
+        admin.from("profiles").select("id,full_name,avatar_url").in("id", friendIds),
+        admin.from("driver_profiles").select("user_id,available").in("user_id", friendIds),
+        admin.from("worker_profiles").select("user_id,available").in("user_id", friendIds),
+        admin.from("service_requests").select("provider_id")
+          .in("provider_id", friendIds).in("status", ["accepted", "in_progress"]),
+      ]);
+      if (profiles.error || drivers.error || workers.error || activeJobs.error) {
+        return json({ error: "friend_status_batch_load_failed" }, 500);
+      }
+      const profilesById = new Map((profiles.data ?? []).map((row: any) => [row.id, row]));
+      const availabilityById = new Map<string, boolean>();
+      for (const row of [...(drivers.data ?? []), ...(workers.data ?? [])]) {
+        availabilityById.set(row.user_id, (availabilityById.get(row.user_id) ?? false) || row.available === true);
+      }
+      const activeJobIds = new Set((activeJobs.data ?? []).map((row: any) => row.provider_id));
+      const rows = friendIds.map((friendId) => {
+        const profile: any = profilesById.get(friendId);
+        const hasProviderProfile = availabilityById.has(friendId);
+        const available = availabilityById.get(friendId) === true;
+        const status = !profile ? "inactive"
+          : !hasProviderProfile ? "not_provider"
+          : activeJobIds.has(friendId) ? "on_job"
+          : available ? "available" : "inactive";
         return {
-          friend_id: friend.friend_id,
-          status: data.status ?? "inactive",
-          full_name: data.full_name ?? null,
-          avatar_url: data.avatar_url ?? null,
+          friend_id: friendId,
+          status,
+          full_name: profile?.full_name ?? null,
+          avatar_url: profile?.avatar_url ?? null,
         };
-      }));
-      return json({ friends: rows });
+      });
+      return json({ friends: rows, total: count ?? 0, hasMore: offset + friendIds.length < (count ?? 0), offset, limit });
     }
 
     if (body.action === "search_by_phone") {
