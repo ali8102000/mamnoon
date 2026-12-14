@@ -9,6 +9,7 @@ import { MyPartnerOrders } from "@/components/my-partner-orders";
 import { palette, radius, space } from "@/styles/theme";
 import { useLanguage } from "@/lib/language-preference";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { optimizeImageForUpload } from "@/lib/optimize-image";
 
 type AccountWallet = { balance_iqd: number; currency?: string };
 type DriverWallet = { balance: number; total_earned: number; total_commission: number };
@@ -268,11 +269,11 @@ export default function ProfileScreen() {
       if (result.canceled || !result.assets?.[0]) return;
       setUploadingAvatar(true);
       const asset = result.assets[0];
-      const response = await fetch(asset.uri);
+      const optimized = await optimizeImageForUpload(asset.uri, { maxDimension: 1024, compression: 0.8 });
+      const response = await fetch(optimized.uri);
       const body = await response.arrayBuffer();
-      const mime = asset.mimeType || "image/jpeg";
-      const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
-      const path = `${user.id}/avatar-${Date.now()}.${extension}`;
+      const mime = optimized.mimeType;
+      const path = `${user.id}/avatar-${Date.now()}.${optimized.extension}`;
       const { error: uploadError } = await supabase.storage
         .from("avatars")
         .upload(path, body, { contentType: mime, cacheControl: "3600", upsert: false });
