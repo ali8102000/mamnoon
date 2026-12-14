@@ -5,6 +5,7 @@ export type CompressedPickedImage = {
   uri: string;
   mimeType: string;
   extension: string;
+  base64?: string;
 };
 
 function sourceFormat(asset: ImagePicker.ImagePickerAsset) {
@@ -20,12 +21,12 @@ function sourceFormat(asset: ImagePicker.ImagePickerAsset) {
  */
 export async function compressPickedImage(
   asset: ImagePicker.ImagePickerAsset,
-  options: { maxDimension?: number; quality?: number } = {},
+  options: { maxDimension?: number; quality?: number; includeBase64?: boolean; preserveGif?: boolean } = {},
 ): Promise<CompressedPickedImage> {
   const maxDimension = options.maxDimension ?? 1600;
   const quality = options.quality ?? 0.78;
   const fallback = sourceFormat(asset);
-  if (asset.mimeType === "image/gif") return { uri: asset.uri, ...fallback };
+  if (asset.mimeType === "image/gif" && options.preserveGif !== false) return { uri: asset.uri, ...fallback, ...(options.includeBase64 && asset.base64 ? { base64: asset.base64 } : {}) };
 
   try {
     const actions: ImageManipulator.Action[] = [];
@@ -41,11 +42,11 @@ export async function compressPickedImage(
     const optimized = await ImageManipulator.manipulateAsync(
       asset.uri,
       actions,
-      { compress: quality, format: ImageManipulator.SaveFormat.WEBP },
+      { compress: quality, format: ImageManipulator.SaveFormat.WEBP, base64: options.includeBase64 === true },
     );
-    return { uri: optimized.uri, mimeType: "image/webp", extension: "webp" };
+    return { uri: optimized.uri, mimeType: "image/webp", extension: "webp", ...(optimized.base64 ? { base64: optimized.base64 } : {}) };
   } catch (error) {
     console.warn("[image] WebP compression failed; uploading original image:", error);
-    return { uri: asset.uri, ...fallback };
+    return { uri: asset.uri, ...fallback, ...(options.includeBase64 && asset.base64 ? { base64: asset.base64 } : {}) };
   }
 }
