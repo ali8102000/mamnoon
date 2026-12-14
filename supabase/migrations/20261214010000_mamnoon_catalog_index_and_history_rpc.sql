@@ -82,3 +82,45 @@ CREATE INDEX IF NOT EXISTS idx_chats_updated_at
 
 CREATE INDEX IF NOT EXISTS idx_messages_created_at
   ON public.messages (created_at DESC);
+
+-- Paginated friend list for the customer app.
+CREATE OR REPLACE FUNCTION public.list_my_friends_page(
+  p_limit integer DEFAULT 20,
+  p_offset integer DEFAULT 0
+)
+RETURNS TABLE (
+  id uuid,
+  full_name text,
+  phone text,
+  total_count bigint
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'not_authenticated';
+  END IF;
+
+  RETURN QUERY
+  WITH friend_rows AS (
+    SELECT p.id, p.full_name, p.phone
+    FROM public.friends f
+    JOIN public.profiles p ON p.id = f.friend_id
+    WHERE f.user_id = v_user_id
+    ORDER BY p.full_name
+  )
+  SELECT friend_rows.id, friend_rows.full_name, friend_rows.phone,
+         count(*) OVER () AS total_count
+  FROM friend_rows
+  LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 20), 20))
+  OFFSET GREATEST(COALESCE(p_offset, 0), 0);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.list_my_friends_page(integer, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_my_friends_page(integer, integer) TO authenticated;
