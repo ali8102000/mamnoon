@@ -25,15 +25,28 @@ export default function FriendsScreen() {
   const [searchPhone, setSearchPhone] = useState("");
   const [searchResults, setSearchResults] = useState<SearchProfile[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [hasMoreFriends, setHasMoreFriends] = useState(false);
+  const [loadingMoreFriends, setLoadingMoreFriends] = useState(false);
 
-  const loadFriends = useCallback(async () => {
-    const { data, error } = await supabase.rpc("list_my_friends");
+  const loadFriends = useCallback(async (offset = 0, append = false) => {
+    if (append) setLoadingMoreFriends(true);
+    const { data, error } = await supabase.rpc("list_my_friends_page", { p_limit: 20, p_offset: offset });
     if (error) {
       Alert.alert("تعذر تحميل الأصدقاء", error.message);
+      setLoadingMoreFriends(false);
       return;
     }
-    setFriends(data ?? []);
+    const rows = data ?? [];
+    const page = rows.map(({ total_count: _total, ...friend }: any) => friend) as FriendProfile[];
+    const total = Number(rows[0]?.total_count ?? offset + page.length);
+    setFriends(current => append ? [...current, ...page] : page);
+    setHasMoreFriends(offset + page.length < total);
+    setLoadingMoreFriends(false);
   }, []);
+
+  const loadMoreFriends = () => {
+    if (hasMoreFriends && !loadingMoreFriends) void loadFriends(friends.length, true);
+  };
 
   const loadPending = useCallback(async () => {
     const { data, error } = await supabase.rpc("list_pending_friend_requests");
@@ -222,6 +235,7 @@ export default function FriendsScreen() {
             </View>
           ))
         )}
+        {hasMoreFriends && <TouchableOpacity style={styles.addBtn} disabled={loadingMoreFriends} onPress={loadMoreFriends}><Text style={styles.addBtnText}>{loadingMoreFriends ? "جارٍ التحميل..." : "تحميل 20 صديقاً إضافياً"}</Text></TouchableOpacity>}
       </ScrollView>
     </View>
   );
