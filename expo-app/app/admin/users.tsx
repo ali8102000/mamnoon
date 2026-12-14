@@ -5,6 +5,7 @@ import {
 } from "react-native";
 import { Stack } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { compressPickedImage } from "@/lib/image-compression";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { palette, radius, space } from "@/styles/theme";
@@ -140,13 +141,13 @@ export default function AdminUsersScreen() {
       quality: 0.82, base64: true,
     });
     const asset = result.assets?.[0];
-    const base64 = asset?.base64;
-    if (result.canceled || !asset || !base64) return;
+    if (result.canceled || !asset) return;
     if (asset.fileSize && asset.fileSize > 5 * 1024 * 1024) { Alert.alert("حجم الصورة", "اختر صورة أقل من 5 ميغابايت."); return; }
-    setAvatarBase64(base64);
-    const mime = asset.mimeType || "image/jpeg";
-    setAvatarMime(mime === "image/png" || mime === "image/webp" ? mime : "image/jpeg");
-    setAvatarPreview(asset.uri);
+    const optimized = await compressPickedImage(asset, { maxDimension: 1000, quality: 0.78, includeBase64: true, preserveGif: false });
+    if (!optimized.base64) { Alert.alert("تعذر ضغط الصورة", "اختَر صورة أخرى وحاول مجدداً."); return; }
+    setAvatarBase64(optimized.base64);
+    setAvatarMime("image/webp");
+    setAvatarPreview(optimized.uri);
   };
 
   const saveProfile = async () => {
