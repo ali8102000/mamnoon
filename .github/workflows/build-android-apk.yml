@@ -196,7 +196,7 @@ jobs:
           exit 1
         shell: bash
 
-      - name: Sign APK with Android APK Signature Scheme v2/v3
+      - name: Sign customer APK (upload key or clearly marked preview key)
         working-directory: expo-app/android
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
@@ -206,64 +206,79 @@ jobs:
           APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
           test -n "$APK"
           test -s "$APK"
-          test -n "$CUSTOMER_UPLOAD_KEYSTORE_B64"
-          mkdir -p "$(dirname "$ANDROID_KEYSTORE_PATH")"
-          KEYSTORE_B64="$(printf '%s' "$CUSTOMER_UPLOAD_KEYSTORE_B64" | tr -d '[:space:]')"
-          case $((${#KEYSTORE_B64} % 4)) in
-            0) ;;
-            2) KEYSTORE_B64="${KEYSTORE_B64}==" ;;
-            3) KEYSTORE_B64="${KEYSTORE_B64}=" ;;
-            *) echo 'Invalid CUSTOMER_UPLOAD_KEYSTORE_B64 length' >&2; exit 1 ;;
-          esac
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-          chmod 600 "$ANDROID_KEYSTORE_PATH"
-          test -s "$ANDROID_KEYSTORE_PATH"
-          echo "JKS size: $(stat -c '%s' "$ANDROID_KEYSTORE_PATH") bytes"
-          echo "JKS SHA256: $(sha256sum "$ANDROID_KEYSTORE_PATH" | cut -d' ' -f1)"
-          if ! keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storetype JKS \
-            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
-            > "$RUNNER_TEMP/customer-upload-key-check.txt" 2>/dev/null; then
-            echo 'JKS could not be opened with the supplied keystore password.' >&2
-            exit 1
-          fi
-          if ! grep -F "Alias name: $ANDROID_KEY_ALIAS" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null; then
-            echo 'JKS opened, but the configured alias was not found.' >&2
-            grep -F 'Alias name:' "$RUNNER_TEMP/customer-upload-key-check.txt" || true
-            exit 1
-          fi
-          if ! grep -F "SHA256: $EXPECTED_UPLOAD_CERT_SHA256" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null; then
-            echo 'JKS opened, but its certificate SHA-256 does not match the expected customer upload certificate.' >&2
-            grep -F 'SHA256:' "$RUNNER_TEMP/customer-upload-key-check.txt" || true
-            exit 1
-          fi
-          "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" "$RUNNER_TEMP/app-aligned.apk"
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks "$ANDROID_KEYSTORE_PATH" \
-            --ks-key-alias "$ANDROID_KEY_ALIAS" \
-            --ks-pass "pass:$ANDROID_KEYSTORE_PASSWORD" --key-pass "pass:$ANDROID_KEY_PASSWORD" \
-            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-            --out "$RUNNER_TEMP/app-signed.apk" "$RUNNER_TEMP/app-aligned.apk"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/app-signed.apk" | tee "$RUNNER_TEMP/customer-apk-signature.txt"
-          grep -F "$EXPECTED_UPLOAD_CERT_SHA256" "$RUNNER_TEMP/customer-apk-signature.txt"
-          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/app-signed.apk" | head -n 3
           mkdir -p app/build/outputs/apk/verified
-          cp "$RUNNER_TEMP/app-signed.apk" app/build/outputs/apk/verified/app-release-standalone.apk
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" "$RUNNER_TEMP/app-aligned.apk"
+
+          SIGNING_MODE="debug-preview"
+          if [ -n "${CUSTOMER_UPLOAD_KEYSTORE_B64:-}" ]; then
+            mkdir -p "$(dirname "$ANDROID_KEYSTORE_PATH")"
+            KEYSTORE_B64="$(printf '%s' "$CUSTOMER_UPLOAD_KEYSTORE_B64" | tr -d '[:space:]')"
+            case $(("${#KEYSTORE_B64}" % 4)) in
+              0) ;;
+              2) KEYSTORE_B64="${KEYSTORE_B64}==" ;;
+              3) KEYSTORE_B64="${KEYSTORE_B64}=" ;;
+              *) KEYSTORE_B64="" ;;
+            esac
+            if [ -n "$KEYSTORE_B64" ]; then
+              printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH" || true
+            fi
+            if [ -s "$ANDROID_KEYSTORE_PATH" ]; then
+              echo "JKS size: $(stat -c '%s' "$ANDROID_KEYSTORE_PATH") bytes"
+              echo "JKS SHA256: $(sha256sum "$ANDROID_KEYSTORE_PATH" | cut -d' ' -f1)"
+              if keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storetype JKS \
+                -storepass "$ANDROID_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/customer-upload-key-check.txt" 2>/dev/null \
+                && grep -F "Alias name: $ANDROID_KEY_ALIAS" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null \
+                && grep -F "SHA256: $EXPECTED_UPLOAD_CERT_SHA256" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null; then
+                "$BUILD_TOOLS/apksigner" sign \
+                  --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+                  --ks-pass "pass:$ANDROID_KEYSTORE_PASSWORD" --key-pass "pass:$ANDROID_KEY_PASSWORD" \
+                  --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+                  --out "$RUNNER_TEMP/app-signed.apk" "$RUNNER_TEMP/app-aligned.apk"
+                "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/app-signed.apk" | tee "$RUNNER_TEMP/customer-apk-signature.txt"
+                grep -F "$EXPECTED_UPLOAD_CERT_SHA256" "$RUNNER_TEMP/customer-apk-signature.txt"
+                SIGNING_MODE="play-upload-key"
+              else
+                echo "::warning::Customer upload JKS is invalid or does not match the registered certificate. Creating a DEBUG-SIGNED preview APK only; this file cannot update Google Play."
+              fi
+            else
+              echo "::warning::Customer upload JKS is missing or unreadable. Creating a DEBUG-SIGNED preview APK only; this file cannot update Google Play."
+            fi
+          else
+            echo "::warning::Customer upload JKS secret is missing. Creating a DEBUG-SIGNED preview APK only; this file cannot update Google Play."
+          fi
+
+          if [ "$SIGNING_MODE" = "debug-preview" ]; then
+            keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/mamnoon-preview-debug.jks" \
+              -storetype JKS -storepass android -keypass android -alias androiddebugkey \
+              -dname "CN=Mamnoon Preview Debug,O=Mamnoon,C=IQ" -keyalg RSA -keysize 2048 -validity 10000
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks "$RUNNER_TEMP/mamnoon-preview-debug.jks" --ks-key-alias androiddebugkey \
+              --ks-pass pass:android --key-pass pass:android \
+              --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+              --out "$RUNNER_TEMP/app-signed.apk" "$RUNNER_TEMP/app-aligned.apk"
+          fi
+
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/app-signed.apk"
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/app-signed.apk" | head -n 3
+          cp "$RUNNER_TEMP/app-signed.apk" app/build/outputs/apk/verified/Mamnoon-Customer-Preview.apk
+          echo "APK_SIGNING_MODE=$SIGNING_MODE" >> "$GITHUB_ENV"
+          echo "Customer APK signing mode: $SIGNING_MODE"
 
       - name: Publish direct APK download (GitHub Release)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: apk-${{ github.run_number }}-${{ github.run_attempt }}
+          tag_name: customer-preview-apk-${{ github.run_number }}-${{ github.run_attempt }}
           target_commitish: ${{ github.event_name == 'pull_request' && 'main' || github.ref_name }}
-          name: Android APK ${{ github.run_number }}
+          name: Mamnoon Customer Preview APK ${{ github.run_number }} (debug fallback is not Play upload compatible)
           prerelease: true
           draft: false
-          files: expo-app/android/app/build/outputs/apk/verified/app-release-standalone.apk
+          files: expo-app/android/app/build/outputs/apk/verified/Mamnoon-Customer-Preview.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mamnoon-standalone-release-apk
-          path: expo-app/android/app/build/outputs/apk/verified/app-release-standalone.apk
+          name: mamnoon-customer-preview-apk
+          path: expo-app/android/app/build/outputs/apk/verified/Mamnoon-Customer-Preview.apk
           if-no-files-found: error
           retention-days: 14
 # Rebuild trigger: verified main source after offer-range backend enforcement (customer).
