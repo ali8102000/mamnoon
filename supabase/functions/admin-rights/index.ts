@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
 
       // Search names/emails independently from phone variants. This avoids
       // PostgREST OR-filter parsing issues and supports Iraqi phone formats.
-      const normalizedDigits = rawQuery.replace(/[٠-٩۰-۹]/g, (digit) => {
+      const normalizedDigits = rawQuery.replace(/[٠-٩۰-۹]/g, (digit: string) => {
         const code = digit.charCodeAt(0);
         return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
       }).replace(/\D/g, "");
