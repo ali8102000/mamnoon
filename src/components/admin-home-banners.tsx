@@ -47,13 +47,24 @@ export default function AdminHomeBanners() {
     return () => URL.revokeObjectURL(previewUrl);
   }, [file]);
   const load = useCallback(async () => {
-    const { data, error } = await (supabase as any).from("home_carousel_banners").select("*").order("display_order").order("created_at");
+    const { data, error } = await (supabase as any).from("home_carousel_banners").select("id,display_location,image_url,storage_path,target_category,banner_type,target_campaign_id,is_active,scroll_speed,display_order,badge_text,banner_title,banner_description,motion_axis,motion_direction,motion_style,display_config").order("display_order").order("created_at");
     if (error) setMessage("تعذر تحميل البانرات: " + error.message);
     else setRows((data ?? []).filter((row: Banner) => row.banner_type !== "top_square"));
     const { data: campaignRows } = await (supabase as any).from("app_campaigns").select("id,title,placement_key,campaign_type,status,starts_at,ends_at,result_visibility,participation_mode,rules,prize_description,app_campaign_options(id,label,sort_order),app_campaign_option_results(option_id,vote_count)").order("sort_order").order("created_at",{ascending:false});
     setCampaigns((campaignRows ?? []) as Campaign[]);
-    const { data: entryRows, error: entryError } = await (supabase as any).from("app_campaign_entries").select("id,campaign_id,user_id,text_content,storage_path,status,created_at").order("created_at",{ascending:false});
-    if (!entryError) { const withImages = await Promise.all((entryRows ?? []).map(async (entry: any) => { let image_url: string|null = null; if (entry.storage_path) { const signed = await supabase.storage.from("campaign-entries").createSignedUrl(entry.storage_path,3600); image_url = signed.data?.signedUrl ?? null; } return { ...entry, image_url }; })); setEntries(withImages as ContestEntry[]); }
+    const { data: entryRows, error: entryError } = await (supabase as any).from("app_campaign_entries").select("id,campaign_id,user_id,text_content,storage_path,status,created_at").order("created_at",{ascending:false}).limit(20);
+    if (!entryError) {
+      const paths = [...new Set<string>((entryRows ?? []).map((entry: any) => entry.storage_path).filter(Boolean))];
+      const { data: signedRows, error: signedError } = paths.length
+        ? await supabase.storage.from("campaign-entries").createSignedUrls(paths,3600)
+        : { data: [], error: null };
+      if (signedError) setMessage("تعذر تجهيز صور المشاركات: " + signedError.message);
+      const signedByPath = new Map((signedRows ?? []).map(item => [item.path, item.signedUrl]));
+      setEntries((entryRows ?? []).map((entry: any) => ({
+        ...entry,
+        image_url: entry.storage_path ? signedByPath.get(entry.storage_path) ?? null : null,
+      })) as ContestEntry[]);
+    }
   }, []);
   useEffect(() => {
     void load();
