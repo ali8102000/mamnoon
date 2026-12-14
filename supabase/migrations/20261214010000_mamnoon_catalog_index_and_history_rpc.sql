@@ -52,3 +52,13 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.get_my_request_history(integer, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_request_history(integer, integer) TO authenticated;
+
+-- Ordered provider catalog management and support ticket pagination.
+CREATE INDEX IF NOT EXISTS idx_partner_catalog_business_item_order
+  ON public.partner_catalog_items (business_profile_id, item_type, sort_order, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_support_tickets_user_created
+  ON public.support_tickets (user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_support_tickets_created
+  ON public.support_tickets (created_at DESC);
