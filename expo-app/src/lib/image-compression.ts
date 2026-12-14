@@ -9,7 +9,7 @@ export type CompressedPickedImage = {
 
 function sourceFormat(asset: ImagePicker.ImagePickerAsset) {
   const mimeType = asset.mimeType ?? "image/jpeg";
-  const extension = mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : "jpg";
+  const extension = mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : mimeType === "image/gif" ? "gif" : "jpg";
   return { mimeType, extension };
 }
 
@@ -25,6 +25,7 @@ export async function compressPickedImage(
   const maxDimension = options.maxDimension ?? 1600;
   const quality = options.quality ?? 0.78;
   const fallback = sourceFormat(asset);
+  if (asset.mimeType === "image/gif") return { uri: asset.uri, ...fallback };
 
   try {
     const actions: ImageManipulator.Action[] = [];
