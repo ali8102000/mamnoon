@@ -85,6 +85,7 @@ function SupportCenter() {
   }, [session, adminViewAll, loadTickets]);
 
   async function loadMessages(ticketId: string) {
+    setHasOlderMessages(false);
     const { data, error } = await (supabase as any)
       .from("support_ticket_messages")
       .select("id,ticket_id,sender_id,message,is_staff,created_at")
