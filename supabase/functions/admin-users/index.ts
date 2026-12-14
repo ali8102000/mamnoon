@@ -1021,7 +1021,7 @@ Deno.serve(async (req: Request) => {
         // avoid sending the same approval twice. Keep direct Expo delivery only
         // as a fallback if the outbox trigger is unavailable.
         let useDirectPushFallback = !!notificationError || !notificationRow?.id;
-        if (!useDirectPushFallback) {
+        if (!useDirectPushFallback && notificationRow?.id) {
           const { count: outboxCount, error: outboxError } = await admin
             .from("push_delivery_outbox")
             .select("id", { count: "exact", head: true })
