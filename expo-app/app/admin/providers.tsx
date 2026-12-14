@@ -62,6 +62,8 @@ export default function AdminProvidersScreen() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -71,35 +73,45 @@ export default function AdminProvidersScreen() {
   const [changeReason, setChangeReason] = useState("");
   const [changeBusyId, setChangeBusyId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (offset = 0, append = false) => {
     if (!user?.id) return;
     setError("");
+    if (append) setLoadingMore(true); else { setLoading(true); setHasMore(false); }
     try {
       const roleNames = await getAdminStaffRoles(user.id);
       if (!roleNames.some((role: string) => ["super_admin", "admin", "support", "department_operations"].includes(role))) {
-        setCanView(false); setProviders([]); setTotal(0); return;
+        setCanView(false); setProviders([]); setTotal(0); setLoading(false); setLoadingMore(false); return;
       }
       setCanManage(roleNames.includes("super_admin") || roleNames.includes("admin"));
       setCanView(true);
       const { data, error: invokeError } = await supabase.functions.invoke("admin-users", {
-        body: { action: "providers", type, status, category: "all" },
+        body: { action: "providers", type, status, category: "all", limit: 20, offset },
       });
       if (invokeError) throw new Error(invokeError.message || "تعذر الاتصال بخدمة الإدارة");
       if (data?.error) throw new Error(data.error);
-      setProviders(data?.providers ?? []);
-      setTotal(data?.total ?? data?.providers?.length ?? 0);
-      const { data: changesData, error: changesError } = await supabase.functions.invoke("admin-users", {
-        body: { action: "provider_change_requests" },
-      });
-      if (!changesError && !changesData?.error) setChangeRequests(changesData?.requests ?? []);
-      else setChangeRequests([]);
+      const page = data?.providers ?? [];
+      setProviders(current => append ? [...current, ...page] : page);
+      setTotal(data?.total ?? page.length);
+      setHasMore(data?.hasMore === true);
+      if (!append) {
+        const { data: changesData, error: changesError } = await supabase.functions.invoke("admin-users", {
+          body: { action: "provider_change_requests" },
+        });
+        if (!changesError && !changesData?.error) setChangeRequests(changesData?.requests ?? []);
+        else setChangeRequests([]);
+      }
     } catch (e: any) {
       setError(String(e?.message || "تعذر تحميل مقدمي الخدمة"));
-      setProviders([]);
+      if (!append) setProviders([]);
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   }, [user?.id, type, status]);
+
+  const loadMore = () => {
+    if (hasMore && !loadingMore) void load(providers.length, true);
+  };
 
   useEffect(() => {
     if (!authLoading) {
@@ -229,7 +241,7 @@ export default function AdminProvidersScreen() {
     );
   };
 
-  if (authLoading || loading) return <View style={s.center}><ActivityIndicator size="large" color={palette.brand}/><Text style={s.muted}>جاري تحميل مقدمي الخدمة...</Text></View>;
+  if (authLoading || loading) return <View style={s.center}><View style={{width:"78%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2].map(i=><View key={i} style={{width:"100%",height:112,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
   if (canView === false) return <View style={s.center}><Text style={s.title}>غير مصرّح</Text><Text style={s.muted}>هذه الصفحة متاحة للمدير أو الدعم المخوّل فقط.</Text></View>;
 
   return (
@@ -237,7 +249,7 @@ export default function AdminProvidersScreen() {
       <Stack.Screen options={{ title: "إدارة مقدمي الخدمة" }} />
       <ScrollView contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh}/>}>
         <Text style={s.title}>إدارة مقدمي الخدمة</Text>
-        <Text style={s.muted}>عدد النتائج: {total.toLocaleString("ar-IQ")} · يتم عرض أحدث 200 حساب كحد أقصى</Text>
+        <Text style={s.muted}>عدد النتائج: {total.toLocaleString("ar-IQ")} · يتم التحميل على دفعات من 20 حساباً</Text>
         <TextInput value={search} onChangeText={setSearch} placeholder="بحث بالاسم أو الهاتف أو البريد" placeholderTextColor={palette.muted} style={s.search} textAlign="right" />
         <View style={s.filters}>
           {TYPES.map(item => <TouchableOpacity key={item.value} onPress={() => setType(item.value)} style={[s.chip, type === item.value && s.chipActive]}><Text style={[s.chipText, type === item.value && s.chipTextActive]}>{item.label}</Text></TouchableOpacity>)}
@@ -291,6 +303,7 @@ export default function AdminProvidersScreen() {
             </>}
           </View>
         ))}
+        {hasMore && <TouchableOpacity disabled={loadingMore} onPress={loadMore} style={s.expandButton}><Text style={s.expandButtonText}>{loadingMore ? "جارٍ تحميل المزيد..." : "تحميل 20 مقدم خدمة إضافياً"}</Text></TouchableOpacity>}
         <Text style={s.title}>طلبات تحديث بيانات مقدمي الخدمة</Text>
         <Text style={s.muted}>تحديثات البيانات والمركبات لا تُعتمد إلا بعد مراجعة الإدارة والموافقة عليها.</Text>
         {changeRequests.length === 0 ? <Text style={s.empty}>ماكو طلبات تحديث معلّقة حالياً</Text> : changeRequests.map((request) => {
