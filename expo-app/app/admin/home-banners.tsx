@@ -59,6 +59,8 @@ export default function AdminHomeBannersScreen() {
   const [bannerType, setBannerType] = useState<BannerKind>("category");
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [entries,setEntries]=useState<ContestEntry[]>([]);
+  const [hasMoreEntries,setHasMoreEntries]=useState(false);
+  const [loadingMoreEntries,setLoadingMoreEntries]=useState(false);
   const [editingRules,setEditingRules]=useState<Record<string,string>>({});
   const [editingPrize,setEditingPrize]=useState<Record<string,string>>({});
   const [newCampaignType,setNewCampaignType]=useState<"poll"|"contest">("contest");
@@ -83,6 +85,32 @@ export default function AdminHomeBannersScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
+
+  const loadEntries = useCallback(async (offset = 0, append = false) => {
+    if (append) setLoadingMoreEntries(true);
+    const { data, error } = await (supabase as any).from("app_campaign_entries")
+      .select("id,campaign_id,user_id,text_content,storage_path,status,created_at")
+      .order("created_at", { ascending: false })
+      .range(offset, offset + 19);
+    if (error) {
+      setMessage("تعذر تحميل المشاركات: " + error.message);
+      setLoadingMoreEntries(false);
+      return;
+    }
+    const paths = [...new Set<string>((data ?? []).map((entry: any) => entry.storage_path).filter(Boolean))];
+    const { data: signedRows, error: signedError } = paths.length
+      ? await supabase.storage.from("campaign-entries").createSignedUrls(paths, 3600)
+      : { data: [], error: null };
+    if (signedError) setMessage("تعذر تجهيز صور المشاركات: " + signedError.message);
+    const signedByPath = new Map((signedRows ?? []).map(item => [item.path, item.signedUrl]));
+    const page = (data ?? []).map((entry: any) => ({
+      ...entry,
+      image_url: entry.storage_path ? signedByPath.get(entry.storage_path) ?? null : null,
+    })) as ContestEntry[];
+    setEntries(current => append ? [...current, ...page] : page);
+    setHasMoreEntries(page.length === 20);
+    setLoadingMoreEntries(false);
+  }, []);
 
   const load = useCallback(async () => {
     if (!user?.id) {
@@ -113,11 +141,10 @@ export default function AdminHomeBannersScreen() {
     }
     const { data: campaignRows } = await (supabase as any).from("app_campaigns").select("id,title,campaign_type,status,starts_at,ends_at,result_visibility,participation_mode,rules,prize_description,app_campaign_options(id,label,sort_order),app_campaign_option_results(option_id,vote_count)").order("sort_order").order("created_at",{ascending:false});
     setCampaigns((campaignRows ?? []) as Campaign[]);
-    const {data:entryRows,error:entryError}=await (supabase as any).from("app_campaign_entries").select("id,campaign_id,user_id,text_content,storage_path,status,created_at").order("created_at",{ascending:false});
-    if(!entryError){const withImages=await Promise.all((entryRows??[]).map(async(entry:any)=>{let image_url:string|null=null;if(entry.storage_path){const signed=await supabase.storage.from("campaign-entries").createSignedUrl(entry.storage_path,3600);image_url=signed.data?.signedUrl??null;}return {...entry,image_url};}));setEntries(withImages as ContestEntry[]);}
+    await loadEntries(0, false);
     setLoading(false);
     setRefreshing(false);
-  }, [user?.id]);
+  }, [user?.id, loadEntries]);
 
   useEffect(() => {
     void load();
@@ -604,6 +631,7 @@ export default function AdminHomeBannersScreen() {
                   <Text style={styles.muted}>الحالة: {entry.status==="approved"?"مقبولة":entry.status==="rejected"?"مرفوضة":"قيد المراجعة"}</Text>
                   {entry.status==="pending"?<View style={styles.categoryRow}><TouchableOpacity onPress={()=>void reviewEntry(entry,"approved")} disabled={busy} style={[styles.secondaryButton,{flex:1}]}><Text style={styles.secondaryButtonText}>قبول</Text></TouchableOpacity><TouchableOpacity onPress={()=>void reviewEntry(entry,"rejected")} disabled={busy} style={[styles.deleteButton,{flex:1}]}><Text style={styles.deleteButtonText}>رفض</Text></TouchableOpacity></View>:null}
                 </View>)}
+                {hasMoreEntries && campaign.id === campaigns[0]?.id && <TouchableOpacity disabled={loadingMoreEntries} onPress={() => void loadEntries(entries.length, true)} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{loadingMoreEntries ? "جارٍ تحميل المشاركات..." : "تحميل 20 مشاركة إضافية"}</Text></TouchableOpacity>}
               </View>:null}
               <TouchableOpacity onPress={() => void toggleCampaignStatus(campaign)} disabled={busy} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{campaign.status === "published" ? "إيقاف نشر الحملة" : "نشر الحملة"}</Text></TouchableOpacity>
             </View>;
