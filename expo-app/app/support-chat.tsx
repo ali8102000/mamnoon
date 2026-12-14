@@ -103,6 +103,7 @@ export default function SupportChatScreen() {
   }, [user?.id, selected?.id, requestId]);
 
   const loadMessages = useCallback(async (id: string) => {
+    setHasOlderMessages(false);
     const { data, error } = await (supabase as any).from("support_messages").select("id,conversation_id,sender_id,body,created_at,is_ai").eq("conversation_id", id).order("created_at", { ascending: false }).range(0, 19);
     if (error) throw error;
     setMessages([...(data ?? [])].reverse());
