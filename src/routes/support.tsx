@@ -365,8 +365,8 @@ function SupportCenter() {
           )}
 
           {loadingTickets ? (
-            <div className="py-12 text-center">
-              <Loader2 className="h-6 w-6 animate-spin text-primary mx-auto" />
+            <div className="space-y-3" aria-label="جارٍ تحميل التذاكر">
+              {[0,1,2].map(i=><div key={i} className="animate-pulse space-y-3 rounded-2xl border border-border p-4"><div className="h-4 w-1/2 rounded bg-muted"/><div className="h-3 w-full rounded bg-muted"/><div className="h-3 w-1/3 rounded bg-muted"/></div>)}
             </div>
           ) : tickets.length === 0 ? (
             <div className="glass rounded-3xl p-8 text-center space-y-2 border border-border/50">
