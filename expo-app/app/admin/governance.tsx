@@ -97,8 +97,16 @@ export default function AdminGovernanceScreen() {
       .then(({ data, error: queryError }: { data: StaffActivityRow[] | null; error: any }) => {
         if (!active) return;
         if (queryError) throw queryError;
-        setStaffActivity(data ?? []);
-        setHasMoreActivity((data ?? []).length === 20);
+        const page = (data ?? []) as StaffActivityRow[];
+        const ids = [...new Set(page.flatMap(row => [row.staff_user_id, row.actor_user_id]))];
+        const { data: profiles } = ids.length
+          ? await (supabase as any).from("profiles").select("id,full_name,email").in("id", ids)
+          : { data: [] };
+        const byId = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
+        setStaffActivity(page.map(row => ({
+          ...row, staff: byId.get(row.staff_user_id), actor: byId.get(row.actor_user_id),
+        })));
+        setHasMoreActivity(page.length === 20);
       })
       .catch((e: any) => {
         if (active) setActivityError(String(e?.message || "تعذر تحميل نشاط الموظفين"));
