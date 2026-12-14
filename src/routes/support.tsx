@@ -52,20 +52,32 @@ function SupportCenter() {
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingTickets, setLoadingTickets] = useState(true);
+  const [hasMoreTickets, setHasMoreTickets] = useState(false);
+  const [loadingMoreTickets, setLoadingMoreTickets] = useState(false);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [adminViewAll, setAdminViewAll] = useState(false);
 
   const userId = session?.user.id;
 
-  const loadTickets = useCallback(async () => {
-    setLoadingTickets(true);
-    let query = (supabase as any).from("support_tickets").select("*");
-    if (!adminViewAll || !isSuperAdmin) {
-      query = query.eq("user_id", userId!);
-    }
-    const { data } = await query.order("created_at", { ascending: false });
-    setTickets(data ?? []);
+  const loadTickets = useCallback(async (offset = 0, append = false) => {
+    if (append) setLoadingMoreTickets(true);
+    else { setLoadingTickets(true); setHasMoreTickets(false); }
+    let query = (supabase as any).from("support_tickets").select("id,user_id,subject,description,category,status,created_at");
+    if (!adminViewAll || !isSuperAdmin) query = query.eq("user_id", userId!);
+    const { data, error } = await query.order("created_at", { ascending: false }).range(offset, offset + 19);
+    if (error) toast.error("تعذر تحميل التذاكر: " + error.message);
+    const page = (data ?? []) as Ticket[];
+    setTickets(current => append ? [...current, ...page] : page);
+    setHasMoreTickets(page.length === 20);
     setLoadingTickets(false);
+    setLoadingMoreTickets(false);
   }, [adminViewAll, isSuperAdmin, userId]);
+
+  function loadMoreTickets() {
+    if (!hasMoreTickets || loadingMoreTickets) return;
+    void loadTickets(tickets.length, true);
+  }
 
   useEffect(() => {
     if (!session) return;
@@ -73,12 +85,15 @@ function SupportCenter() {
   }, [session, adminViewAll, loadTickets]);
 
   async function loadMessages(ticketId: string) {
-    const { data } = await (supabase as any)
+    const { data, error } = await (supabase as any)
       .from("support_ticket_messages")
-      .select("*")
+      .select("id,ticket_id,sender_id,message,is_staff,created_at")
       .eq("ticket_id", ticketId)
-      .order("created_at");
-    setMessages(data ?? []);
+      .order("created_at", { ascending: false })
+      .range(0, 19);
+    if (error) toast.error("تعذر تحميل رسائل التذكرة: " + error.message);
+    setMessages([...(data ?? [])].reverse());
+    setHasOlderMessages((data ?? []).length === 20);
 
     const ch = (supabase as any)
       .channel(`support-${ticketId}-${Math.random().toString(36).slice(2, 8)}`)
@@ -109,7 +124,26 @@ function SupportCenter() {
     };
   }, [selected]);
 
-  if (loading) return null;
+  async function loadOlderMessages() {
+    if (!selected || loadingOlderMessages || !hasOlderMessages) return;
+    setLoadingOlderMessages(true);
+    try {
+      const { data, error } = await (supabase as any).from("support_ticket_messages")
+        .select("id,ticket_id,sender_id,message,is_staff,created_at")
+        .eq("ticket_id", selected.id)
+        .order("created_at", { ascending: false })
+        .range(messages.length, messages.length + 19);
+      if (error) throw error;
+      setMessages(current => [...[...(data ?? [])].reverse(), ...current]);
+      setHasOlderMessages((data ?? []).length === 20);
+    } catch (error: any) {
+      toast.error(error?.message ?? "تعذر تحميل الرسائل الأقدم.");
+    } finally {
+      setLoadingOlderMessages(false);
+    }
+  }
+
+  if (loading) return <div className="mx-auto max-w-2xl space-y-4 px-5 pt-10" aria-label="جارٍ تحميل الدعم"><div className="h-7 w-1/2 animate-pulse rounded-lg bg-muted"/><div className="h-28 animate-pulse rounded-3xl bg-muted"/>{[0,1,2].map(i=><div key={i} className="h-20 animate-pulse rounded-2xl border border-border bg-muted/50"/>)}</div>;
   if (!session) return <Navigate to="/auth" />;
 
   async function createTicket() {
@@ -128,7 +162,7 @@ function SupportCenter() {
           category: newCategory,
           status: "open",
         })
-        .select()
+        .select("id,user_id,subject,description,category,status,created_at")
         .maybeSingle();
       if (error) throw error;
       toast.success("تم إرسال تذكرتك إلى الإدارة العامة بنجاح ✓");
@@ -254,6 +288,7 @@ function SupportCenter() {
           </div>
 
           <div className="mb-4 h-[min(52vh,460px)] overflow-hidden rounded-2xl border border-border bg-background flex flex-col">
+            {hasOlderMessages && <button type="button" disabled={loadingOlderMessages} onClick={() => void loadOlderMessages()} className="mb-2 w-full rounded-xl border border-primary p-2 text-xs font-bold text-primary disabled:opacity-50">{loadingOlderMessages ? "جارٍ تحميل الرسائل..." : "تحميل 20 رسالة أقدم"}</button>}
             <MamnoonChatThread
               messages={messages.map((m) => ({
                 id: m.id,
@@ -370,6 +405,7 @@ function SupportCenter() {
                   </div>
                 </button>
               ))}
+              {hasMoreTickets && <button type="button" disabled={loadingMoreTickets} onClick={loadMoreTickets} className="w-full rounded-xl border border-primary p-3 text-xs font-bold text-primary disabled:opacity-50">{loadingMoreTickets ? "جارٍ تحميل المزيد..." : "تحميل 20 تذكرة إضافية"}</button>}
             </div>
           )}
         </div>
