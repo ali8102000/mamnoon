@@ -20,14 +20,19 @@ export default function AdminPeakPricingScreen(){
  const [lat,setLat]=useState("32.0259");const [lng,setLng]=useState("44.3462");const [radiusKm,setRadiusKm]=useState("3");const [minimum,setMinimum]=useState("5");const [maximum,setMaximum]=useState("20");const [mode,setMode]=useState<Mode>("off");const [enabled,setEnabled]=useState(false);const [editingId,setEditingId]=useState<string|null>(null);
  const load=useCallback(async()=>{
   if(!user?.id)return;setLoading(true);
-  const [perm,z,r,s]=await Promise.all([
+  const [perm,zFirst,zSecond,rFirst,rSecond,sFirst,sSecond]=await Promise.all([
    (supabase as any).rpc("admin_has_any_pricing_permission"),
-   (supabase as any).from("regional_peak_pricing_settings").select("*").order("governorate_key").order("city_name"),
-   (supabase as any).from("regional_peak_recommendations").select("*").eq("status","pending").order("created_at",{ascending:false}).limit(30),
-   (supabase as any).from("services").select("slug,name_ar").order("sort_order")
+   (supabase as any).from("regional_peak_pricing_settings").select("id,governorate_key,city_name,neighborhood_name,category_key,center_lat,center_lng,radius_km,min_surcharge_percent,max_surcharge_percent,mode,enabled,active_percent,manual_override_until,observed_providers,active_providers,pending_requests,demand_per_provider,last_reason,last_calculated_at,updated_by,created_at,updated_at").order("governorate_key").order("city_name").range(0,19),
+   (supabase as any).from("regional_peak_pricing_settings").select("id,governorate_key,city_name,neighborhood_name,category_key,center_lat,center_lng,radius_km,min_surcharge_percent,max_surcharge_percent,mode,enabled,active_percent,manual_override_until,observed_providers,active_providers,pending_requests,demand_per_provider,last_reason,last_calculated_at,updated_by,created_at,updated_at").order("governorate_key").order("city_name").range(20,39),
+   (supabase as any).from("regional_peak_recommendations").select("id,setting_id,governorate_key,city_name,neighborhood_name,category_key,center_lat,center_lng,radius_km,suggested_percent,observed_providers,active_providers,pending_requests,demand_per_provider,weather,reason,status,decided_by,decided_at,created_at").eq("status","pending").order("created_at",{ascending:false}).range(0,19),
+   (supabase as any).from("regional_peak_recommendations").select("id,setting_id,governorate_key,city_name,neighborhood_name,category_key,center_lat,center_lng,radius_km,suggested_percent,observed_providers,active_providers,pending_requests,demand_per_provider,weather,reason,status,decided_by,decided_at,created_at").eq("status","pending").order("created_at",{ascending:false}).range(20,39),
+   (supabase as any).from("services").select("slug,name_ar").order("sort_order").range(0,19),
+   (supabase as any).from("services").select("slug,name_ar").order("sort_order").range(20,39)
   ]);
-  setAllowed(!perm.error&&perm.data===true);if(z.error)Alert.alert("خطأ","تعذر تحميل المناطق: "+z.error.message);if(r.error)Alert.alert("خطأ","تعذر تحميل التوصيات: "+r.error.message);
-  setZones(z.data??[]);setRecommendations(r.data??[]);setServices(s.data??[]);setLoading(false);
+  setAllowed(!perm.error&&perm.data===true);
+  if(zFirst.error||zSecond.error)Alert.alert("خطأ","تعذر تحميل المناطق: "+(zFirst.error||zSecond.error).message);
+  if(rFirst.error||rSecond.error)Alert.alert("خطأ","تعذر تحميل التوصيات: "+(rFirst.error||rSecond.error).message);
+  setZones([...(zFirst.data??[]),...(zSecond.data??[])]);setRecommendations([...(rFirst.data??[]),...(rSecond.data??[])]);setServices([...(sFirst.data??[]),...(sSecond.data??[])]);setLoading(false);
  },[user?.id]);
  useEffect(()=>{if(!authLoading&&user?.id)void load();else if(!authLoading){setAllowed(false);setLoading(false);}},[authLoading,user?.id,load]);
  const categoryLabel=(key:string)=>TAXI.find(x=>x[0]===key)?.[1]||services.find(s=>"service:"+s.slug===key)?.name_ar||key;
