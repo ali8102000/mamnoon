@@ -176,14 +176,6 @@ export default function AdminFinanceScreen() {
       active: true, expires_at: null }, "تم حفظ قالب الكوبون. عند التوزيع ينشئ ممنون رمزاً مستقلاً لكل حساب.");
     setCode(""); setValue("");
   };
-  const distribute = (coupon: Coupon) => {
-    if (target==="single" && !selected) { Alert.alert("حدد الزبون","ابحث عن حساب الزبون وحدده أولاً."); return; }
-    Alert.alert("توزيع كوبونات شخصية", "راح ينشئ النظام رمزاً مختلفاً لكل زبون مؤهل، والرمز ما يشتغل إلا بحسابه.", [
-      { text: "إلغاء", style: "cancel" },
-      { text: "توزيع على الفئة المحددة", onPress: () => void run({ action: "distribute_coupon", coupon_id: coupon.id, target, single_user_id: target==="single"?selected?.id:undefined }, "تم إنشاء رموز شخصية وإرسالها للحسابات المؤهلة.") },
-    ]);
-  };
-
   if (authLoading || loading) return <View style={s.center}><View style={{width:"78%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2].map(i=><View key={i} style={{width:"100%",height:90,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
   if (allowed === false) return <View style={s.center}><Text style={s.title}>غير مصرّح</Text><Text style={s.muted}>هذه الصفحة للمدير والمالية فقط.</Text></View>;
 
