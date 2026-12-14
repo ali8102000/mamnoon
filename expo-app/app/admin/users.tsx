@@ -75,7 +75,7 @@ export default function AdminUsersScreen() {
       setCanView(true);
       const result = await invoke(query.trim().length >= 2
         ? { action: "search", query: query.trim() }
-        : { action: "list", page, limit: 50 });
+        : { action: "list", page, limit: 20 });
       setRows(result.users ?? []);
       setTotal(result.total ?? result.users?.length ?? 0);
     } catch (e: any) {
@@ -265,7 +265,7 @@ export default function AdminUsersScreen() {
     finally { setBusyId(null); }
   };
 
-  if (authLoading || loading) return <View style={s.center}><ActivityIndicator size="large" color={palette.brand}/><Text style={s.muted}>جاري تحميل المستخدمين...</Text></View>;
+  if (authLoading || loading) return <View style={s.center}><View style={{width:"78%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2].map(i=><View key={i} style={{width:"100%",height:90,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
   if (canView === false) return <View style={s.center}><Text style={s.title}>غير مصرّح</Text><Text style={s.muted}>هذه الصفحة متاحة للمشرفين والدعم والمراقبين المخوّلين.</Text></View>;
 
   return (
@@ -294,10 +294,10 @@ export default function AdminUsersScreen() {
             </View>
           </View>
         ))}
-        {!query.trim() && total > 50 && <View style={s.actions}>
+        {!query.trim() && total > 20 && <View style={s.actions}>
           <TouchableOpacity disabled={page===1} style={[s.secondary,page===1&&s.disabled]} onPress={() => setPage(p=>Math.max(1,p-1))}><Text style={s.secondaryText}>السابق</Text></TouchableOpacity>
           <Text style={s.muted}>صفحة {page}</Text>
-          <TouchableOpacity disabled={rows.length<50} style={[s.secondary,rows.length<50&&s.disabled]} onPress={() => setPage(p=>p+1)}><Text style={s.secondaryText}>التالي</Text></TouchableOpacity>
+          <TouchableOpacity disabled={rows.length<20} style={[s.secondary,rows.length<20&&s.disabled]} onPress={() => setPage(p=>p+1)}><Text style={s.secondaryText}>التالي</Text></TouchableOpacity>
         </View>}
       </ScrollView>
 
