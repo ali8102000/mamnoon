@@ -1344,19 +1344,20 @@ Deno.serve(async (req: Request) => {
         "friends.manage", "has_friend_admin_access",
         globalScope.scopeType, "global", null,
       );
-      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(200, body.limit)) : 100;
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
       if (body.action === "friends") {
-        const { data, error } = await admin.from("friends")
-          .select("*, user:profiles!friends_user_id_fkey(full_name,phone), friend:profiles!friends_friend_id_fkey(full_name,phone)")
-          .order("created_at", { ascending: false }).limit(limit);
+        const { data, count, error } = await admin.from("friends")
+          .select("id,user_id,friend_id,created_at,user:profiles!friends_user_id_fkey(full_name,phone),friend:profiles!friends_friend_id_fkey(full_name,phone)", { count: "exact" })
+          .order("created_at", { ascending: false }).range(offset, offset + limit - 1);
         if (error) return json({ error: "friends_load_failed" }, 500);
-        return json({ friends: data ?? [] });
+        return json({ friends: data ?? [], total: count ?? 0, hasMore: (data ?? []).length === limit, offset, limit });
       }
-      const { data, error } = await admin.from("friend_requests")
-        .select("*, sender:profiles!friend_requests_sender_id_fkey(full_name,phone), receiver:profiles!friend_requests_receiver_id_fkey(full_name,phone)")
-        .order("created_at", { ascending: false }).limit(limit);
+      const { data, count, error } = await admin.from("friend_requests")
+        .select("id,sender_id,receiver_id,created_at,sender:profiles!friend_requests_sender_id_fkey(full_name,phone),receiver:profiles!friend_requests_receiver_id_fkey(full_name,phone)", { count: "exact" })
+        .order("created_at", { ascending: false }).range(offset, offset + limit - 1);
       if (error) return json({ error: "friend_requests_load_failed" }, 500);
-      return json({ requests: data ?? [] });
+      return json({ requests: data ?? [], total: count ?? 0, hasMore: (data ?? []).length === limit, offset, limit });
     }
 
     if (body.action === "delete_friendship") {
