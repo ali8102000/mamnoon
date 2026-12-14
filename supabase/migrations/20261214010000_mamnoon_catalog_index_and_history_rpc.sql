@@ -69,3 +69,16 @@ CREATE INDEX IF NOT EXISTS idx_partner_applications_created
 
 CREATE INDEX IF NOT EXISTS idx_app_campaign_entries_created
   ON public.app_campaign_entries (created_at DESC);
+
+-- Admin moderation and messaging queues are ordered newest-first.
+CREATE INDEX IF NOT EXISTS idx_friends_created_at
+  ON public.friends (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_friend_requests_created_at
+  ON public.friend_requests (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_chats_updated_at
+  ON public.chats (updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_messages_created_at
+  ON public.messages (created_at DESC);
