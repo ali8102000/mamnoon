@@ -21,6 +21,7 @@ function remember<T>(key: string, value: T, ttlMs: number) {
     const oldestKey = cache.keys().next().value;
     if (oldestKey === undefined) break;
     cache.delete(oldestKey);
+    try { storage()?.removeItem(STORAGE_PREFIX + oldestKey); } catch { /* ignore storage errors */ }
   }
 }
 
