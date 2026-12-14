@@ -800,63 +800,70 @@ Deno.serve(async (req: Request) => {
       const type = ["driver", "large_driver", "worker"].includes(body.type) ? body.type : "driver";
       const status = ["all", "approved", "pending", "suspended", "rejected"].includes(body.status) ? body.status : "all";
       const category = typeof body.category === "string" ? body.category.slice(0, 80) : "all";
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
       const table = type === "worker" ? "worker_profiles" : type === "large_driver" ? "naqil_profiles" : "driver_profiles";
-      let providerQuery = admin.from(table)
-        .select("*, profiles!inner(full_name,phone,email,avatar_url)", { count: "exact" });
+      const profileFields = type === "worker"
+        ? "user_id,status,available,level,vehicle_make,vehicle_model,vehicle_year,vehicle_color,created_at,profiles!inner(full_name,phone,email,avatar_url)"
+        : "user_id,status,available,vehicle_make,vehicle_model,vehicle_year,vehicle_color,vehicle_category,vehicle_type,created_at,profiles!inner(full_name,phone,email,avatar_url)";
+      let providerQuery = admin.from(table).select(profileFields, { count: "exact" });
       if (scopeType === "governorate" && scopeGovernorate) providerQuery = providerQuery.eq("profiles.governorate_key", scopeGovernorate);
-      // Each provider role has its own profile table; the category checks
-      // below are defensive validation within that role's table.
-      if (type === "large_driver") {
-        providerQuery = providerQuery.eq("vehicle_category", "large");
-      } else if (type === "driver") {
-        providerQuery = providerQuery.in("vehicle_category", ["economy", "premium", "luxury"]);
-      }
+      if (type === "large_driver") providerQuery = providerQuery.eq("vehicle_category", "large");
+      else if (type === "driver") providerQuery = providerQuery.in("vehicle_category", ["economy", "premium", "luxury"]);
       if (status !== "all") providerQuery = providerQuery.eq("status", status);
       if (category !== "all") providerQuery = providerQuery.eq(type === "worker" ? "level" : "vehicle_category", category);
       const { data: providers, count, error } = await providerQuery
-        .order("created_at", { ascending: false }).limit(200);
+        .order("created_at", { ascending: false })
+        .range(offset, offset + limit - 1);
       if (error) return json({ error: "providers_load_failed" }, 500);
-      const userIds = (providers ?? []).map((provider: any) => provider.user_id).filter(isUuid);
-      if (!userIds.length) return json({ providers: [], total: count ?? 0 });
+      const userIds = [...new Set((providers ?? []).map((provider: any) => provider.user_id).filter(isUuid))];
+      if (!userIds.length) return json({ providers: [], total: count ?? 0, hasMore: false, offset, limit });
       const { data: verifications, error: verificationError } = await admin.from("provider_verifications")
-        .select("*").eq("provider_type", type).in("user_id", userIds);
+        .select("user_id,provider_type,legal_name,status,rejection_reason,face_photo_path,id_card_photo_path,id_card_back_photo_path,vehicle_document_path,metadata")
+        .eq("provider_type", type).in("user_id", userIds);
       if (verificationError) return json({ error: "provider_verifications_load_failed" }, 500);
       const verificationByUser = new Map((verifications ?? []).map((row: any) => [row.user_id, row]));
-      const enriched = await Promise.all((providers ?? []).map(async (provider: any) => {
+      const storagePaths = [...new Set((verifications ?? []).flatMap((row: any) => [
+        row.face_photo_path, row.id_card_photo_path, row.id_card_back_photo_path, row.vehicle_document_path,
+        typeof row.metadata?.vehicleVideoPath === "string" ? row.metadata.vehicleVideoPath : null,
+      ]).filter((value): value is string => typeof value === "string" && value.length > 0))];
+      const { data: signedFiles, error: signedError } = storagePaths.length
+        ? await admin.storage.from("provider-verification").createSignedUrls(storagePaths, 3600)
+        : { data: [], error: null };
+      if (signedError) console.warn("[admin-users] provider verification signing failed:", signedError.message);
+      const signedByPath = new Map<string, string>((signedFiles ?? []).map((file: any) => [file.path, file.signedUrl]));
+      const sign = (storagePath: string | null | undefined) => storagePath ? signedByPath.get(storagePath) ?? null : null;
+      const enriched = (providers ?? []).map((provider: any) => {
         const verification: any = verificationByUser.get(provider.user_id);
         if (!verification) return { ...provider, verification: null };
-        const sign = async (path: string | null | undefined) => {
-          if (!path) return null;
-          const { data, error } = await admin.storage.from("provider-verification").createSignedUrl(path, 3600);
-          return error ? null : data?.signedUrl ?? null;
-        };
         const vehicleVideoPath = typeof verification.metadata?.vehicleVideoPath === "string" ? verification.metadata.vehicleVideoPath : null;
-        const [face, front, back, vehicle, vehicleVideo] = await Promise.all([
-          sign(verification.face_photo_path), sign(verification.id_card_photo_path),
-          sign(verification.id_card_back_photo_path), sign(verification.vehicle_document_path), sign(vehicleVideoPath),
-        ]);
         return { ...provider, verification: {
           ...verification,
-          face_photo_url: face, id_card_photo_url: front,
-          id_card_back_photo_url: back, vehicle_document_url: vehicle, vehicle_video_url: vehicleVideo,
+          face_photo_url: sign(verification.face_photo_path),
+          id_card_photo_url: sign(verification.id_card_photo_path),
+          id_card_back_photo_url: sign(verification.id_card_back_photo_path),
+          vehicle_document_url: sign(verification.vehicle_document_path),
+          vehicle_video_url: sign(vehicleVideoPath),
         } };
-      }));
-      return json({ providers: enriched, total: count ?? enriched.length });
+      });
+      return json({ providers: enriched, total: count ?? 0, hasMore: (providers ?? []).length === limit, offset, limit });
     }
 
     if (body.action === "requests") {
       const { scopeType, scopeGovernorate } = await getStaffScope();
       await requireScopedReadPermission("orders.read", "has_provider_ops_access", scopeType, scopeGovernorate);
       const status = typeof body.status === "string" ? body.status.slice(0, 40) : "all";
-      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(200, body.limit)) : 100;
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
       let requestQuery = admin.from("service_requests")
-        .select("id,request_code,type,status,price_estimate,created_at,completed_at,started_at,accepted_at,provider_arrived_at,pickup_text,dest_text,pickup_lat,pickup_lng,dest_lat,dest_lng,customer_id,provider_id,attachment_path,work_description,notes,distance_km,duration_min,commission,payment_method,customer_price,customer_payable,vehicle_category,vehicle_type,workers_count,work_hours,cancellation_reason,cancelled_by,admin_notes,governorate_key")
-        .order("created_at", { ascending: false }).limit(limit);
+        .select("id,request_code,type,status,price_estimate,created_at,completed_at,started_at,accepted_at,provider_arrived_at,pickup_text,dest_text,pickup_lat,pickup_lng,dest_lat,dest_lng,customer_id,provider_id,attachment_path,work_description,notes,distance_km,duration_min,commission,payment_method,customer_price,customer_payable,vehicle_category,vehicle_type,workers_count,work_hours,cancellation_reason,cancelled_by,admin_notes,governorate_key", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(offset, offset + limit - 1);
       if (scopeType === "governorate" && scopeGovernorate) requestQuery = requestQuery.eq("governorate_key", scopeGovernorate);
       if (status !== "all") requestQuery = requestQuery.eq("status", status);
-      const { data: requests, error } = await requestQuery;
+      const { data: requests, count, error } = await requestQuery;
       if (error) return json({ error: "requests_load_failed" }, 500);
-      return json({ requests: requests ?? [] });
+      return json({ requests: requests ?? [], total: count ?? 0, hasMore: (requests ?? []).length === limit, offset, limit });
     }
 
     if (body.action === "request_detail") {
