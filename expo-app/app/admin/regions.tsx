@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Dimensions, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, Dimensions, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { compressPickedImage } from "@/lib/image-compression";
 import { Stack } from "expo-router";
@@ -115,7 +115,7 @@ export default function AdminRegionalControlsScreen() {
     else { setSelected([]); Alert.alert("تم", "رجعت المحافظات المحددة إلى إعداد كل العراق."); await load(); }
   }
 
-  if (authLoading || allowed === null || loading) return <View style={styles.center}><ActivityIndicator color={palette.gold} /><Text style={styles.muted}>جاري تحميل التحكم بالمحافظات...</Text></View>;
+  if (authLoading || allowed === null || loading) return <View style={styles.center}><View style={{width:"80%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2].map(i=><View key={i} style={{width:"100%",height:90,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
   if (!allowed) return <View style={styles.center}><Text style={styles.title}>غير مصرّح</Text><Text style={styles.muted}>هذه الصفحة للرئيس المؤسس الأعلى فقط.</Text></View>;
 
   return (
