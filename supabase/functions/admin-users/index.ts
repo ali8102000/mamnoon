@@ -1152,7 +1152,7 @@ Deno.serve(async (req: Request) => {
         return json({ locations: [], requests: [] });
       }
       const locationQuery = admin.from("live_locations")
-        .select("*, profile:profiles!live_locations_user_id_fkey(full_name,phone)")
+        .select("request_id,user_id,role,lat,lng,heading,updated_at,location,provider_role,profile:profiles!live_locations_user_id_fkey(full_name,phone)")
         .in("request_id", requestIds)
         .order("updated_at", { ascending: false }).limit(500);
       const { data: locations, error: locationsError } = await locationQuery;
@@ -1305,25 +1305,27 @@ Deno.serve(async (req: Request) => {
     if (body.action === "chats") {
       await requireGlobalStaffScope();
       await requireFullChatModeration();
-      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(200, body.limit)) : 100;
-      const { data: chats, error } = await admin.from("chats")
-        .select("*, participant1:profiles!chats_customer_id_fkey(full_name,phone), participant2:profiles!chats_provider_id_fkey(full_name,phone)")
-        .order("updated_at", { ascending: false }).limit(limit);
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
+      const { data: chats, count, error } = await admin.from("chats")
+        .select("id,request_id,customer_id,provider_id,created_at,updated_at,participant1:profiles!chats_customer_id_fkey(full_name,phone),participant2:profiles!chats_provider_id_fkey(full_name,phone)", { count: "exact" })
+        .order("updated_at", { ascending: false }).range(offset, offset + limit - 1);
       if (error) return json({ error: "chats_load_failed" }, 500);
-      return json({ chats: chats ?? [] });
+      return json({ chats: chats ?? [], total: count ?? 0, hasMore: (chats ?? []).length === limit, offset, limit });
     }
 
     if (body.action === "messages") {
       await requireGlobalStaffScope();
       await requireFullChatModeration();
-      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(200, body.limit)) : 100;
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
       let query = admin.from("messages")
-        .select("*, sender:profiles!messages_sender_id_fkey(full_name,phone), chat:chats(id)")
-        .order("created_at", { ascending: false }).limit(limit);
+        .select("id,chat_id,sender_id,content,read_at,created_at,sender:profiles!messages_sender_id_fkey(full_name,phone),chat:chats(id)", { count: "exact" })
+        .order("created_at", { ascending: false }).range(offset, offset + limit - 1);
       if (typeof body.chat_id === "string" && isUuid(body.chat_id)) query = query.eq("chat_id", body.chat_id);
-      const { data: messages, error } = await query;
+      const { data: messages, count, error } = await query;
       if (error) return json({ error: "messages_load_failed" }, 500);
-      return json({ messages: messages ?? [] });
+      return json({ messages: messages ?? [], total: count ?? 0, hasMore: (messages ?? []).length === limit, offset, limit });
     }
 
     if (body.action === "delete_message") {
