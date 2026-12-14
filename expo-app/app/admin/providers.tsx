@@ -69,9 +69,31 @@ export default function AdminProvidersScreen() {
   const [search, setSearch] = useState("");
   const [expandedProviderId, setExpandedProviderId] = useState<string | null>(null);
   const [changeRequests, setChangeRequests] = useState<any[]>([]);
+  const [hasMoreChangeRequests, setHasMoreChangeRequests] = useState(false);
+  const [loadingMoreChangeRequests, setLoadingMoreChangeRequests] = useState(false);
   const [changeTarget, setChangeTarget] = useState<any | null>(null);
   const [changeReason, setChangeReason] = useState("");
   const [changeBusyId, setChangeBusyId] = useState<string | null>(null);
+
+  const loadChangeRequests = useCallback(async (offset = 0, append = false) => {
+    if (append) setLoadingMoreChangeRequests(true);
+    const { data, error } = await supabase.functions.invoke("admin-users", {
+      body: { action: "provider_change_requests", limit: 20, offset },
+    });
+    if (error || data?.error) {
+      if (!append) setChangeRequests([]);
+      setHasMoreChangeRequests(false);
+    } else {
+      const page = data?.requests ?? [];
+      setChangeRequests(current => append ? [...current, ...page] : page);
+      setHasMoreChangeRequests(data?.hasMore === true);
+    }
+    setLoadingMoreChangeRequests(false);
+  }, []);
+
+  const loadMoreChangeRequests = () => {
+    if (hasMoreChangeRequests && !loadingMoreChangeRequests) void loadChangeRequests(changeRequests.length, true);
+  };
 
   const load = useCallback(async (offset = 0, append = false) => {
     if (!user?.id) return;
@@ -93,13 +115,7 @@ export default function AdminProvidersScreen() {
       setProviders(current => append ? [...current, ...page] : page);
       setTotal(data?.total ?? page.length);
       setHasMore(data?.hasMore === true);
-      if (!append) {
-        const { data: changesData, error: changesError } = await supabase.functions.invoke("admin-users", {
-          body: { action: "provider_change_requests" },
-        });
-        if (!changesError && !changesData?.error) setChangeRequests(changesData?.requests ?? []);
-        else setChangeRequests([]);
-      }
+      if (!append) await loadChangeRequests(0, false);
     } catch (e: any) {
       setError(String(e?.message || "تعذر تحميل مقدمي الخدمة"));
       if (!append) setProviders([]);
@@ -107,7 +123,7 @@ export default function AdminProvidersScreen() {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [user?.id, type, status]);
+  }, [user?.id, type, status, loadChangeRequests]);
 
   const loadMore = () => {
     if (hasMore && !loadingMore) void load(providers.length, true);
@@ -330,6 +346,7 @@ export default function AdminProvidersScreen() {
             </View>
           </View>;
         })}
+        {hasMoreChangeRequests && <TouchableOpacity disabled={loadingMoreChangeRequests} onPress={loadMoreChangeRequests} style={s.expandButton}><Text style={s.expandButtonText}>{loadingMoreChangeRequests ? "جارٍ تحميل المزيد..." : "تحميل 20 طلب تحديث إضافياً"}</Text></TouchableOpacity>}
         {!canManage && <Text style={s.footnote}>يمكنك مراجعة المستندات. اعتماد الحساب أو رفضه أو تعليقه محصور بصلاحية المدير.</Text>}
       </ScrollView>
       <Modal visible={!!actionTarget} transparent animationType="fade" onRequestClose={() => setActionTarget(null)}>
