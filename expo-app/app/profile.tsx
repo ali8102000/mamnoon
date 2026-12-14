@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { MyPartnerOrders } from "@/components/my-partner-orders";
 import { palette, radius, space } from "@/styles/theme";
 import { useLanguage } from "@/lib/language-preference";
+import { compressPickedImage } from "@/lib/image-compression";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type AccountWallet = { balance_iqd: number; currency?: string };
@@ -268,10 +269,12 @@ export default function ProfileScreen() {
       if (result.canceled || !result.assets?.[0]) return;
       setUploadingAvatar(true);
       const asset = result.assets[0];
-      const response = await fetch(asset.uri);
+      const optimized = await compressPickedImage(asset, { maxDimension: 1000, quality: 0.78 });
+      const response = await fetch(optimized.uri);
+      if (!response.ok) throw new Error("تعذر قراءة الصورة من الجهاز.");
       const body = await response.arrayBuffer();
-      const mime = asset.mimeType || "image/jpeg";
-      const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+      const mime = optimized.mimeType;
+      const extension = optimized.extension;
       const path = `${user.id}/avatar-${Date.now()}.${extension}`;
       const { error: uploadError } = await supabase.storage
         .from("avatars")
