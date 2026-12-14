@@ -30,8 +30,9 @@ export default function AdminFinanceScreen() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [kind, setKind] = useState<"credit" | "debit">("credit");
-  const [coupons, setCoupons] = useState<Coupon[]>([]);
-  const [issuedCoupons, setIssuedCoupons] = useState<IssuedCoupon[]>([]);
+  const [hasMoreTransactions, setHasMoreTransactions] = useState(false);
+  const [loadingMoreTransactions, setLoadingMoreTransactions] = useState(false);
+  const [transactionOffset, setTransactionOffset] = useState(0);
   const [transactions, setTransactions] = useState<Tx[]>([]);
   const [subsidyReport, setSubsidyReport] = useState<SubsidyReport | null>(null);
   const [audienceCount, setAudienceCount] = useState<number | null>(null);
@@ -99,11 +100,10 @@ export default function AdminFinanceScreen() {
       setCanManageCoupons(isPlatformAdmin||(!couponCreate.error&&couponCreate.data===true));
       setCanPublishCoupons(isPlatformAdmin||(!couponPublish.error&&couponPublish.data===true));
       setCanDeleteCoupons(isPlatformAdmin||(!couponDelete.error&&couponDelete.data===true));
-      const data = await invoke({ action: "list" });
-      setCoupons(data.coupons ?? []);
+      const data = await invoke({ action: "list", limit: 20, offset: 0 });
       setTransactions(data.transactions ?? []);
-      const issued = await invoke({ action: "list_coupon_issued" });
-      setIssuedCoupons(issued.codes ?? []);
+      setTransactionOffset((data.transactions ?? []).length);
+      setHasMoreTransactions(data.hasMore === true);
       void loadCouponMetrics();
     } catch (e: any) {
       setError(String(e?.message || "تعذر تحميل البيانات"));
@@ -116,6 +116,22 @@ export default function AdminFinanceScreen() {
       else void load();
     }
   }, [authLoading, user, load]);
+
+  const loadMoreTransactions = async () => {
+    if (!hasMoreTransactions || loadingMoreTransactions) return;
+    setLoadingMoreTransactions(true);
+    try {
+      const data = await invoke({ action: "list", limit: 20, offset: transactionOffset });
+      const page = data.transactions ?? [];
+      setTransactions(current => [...current, ...page]);
+      setTransactionOffset(current => current + page.length);
+      setHasMoreTransactions(data.hasMore === true);
+    } catch (e: any) {
+      Alert.alert("تعذر تحميل المزيد", String(e?.message || "حاول مرة ثانية"));
+    } finally {
+      setLoadingMoreTransactions(false);
+    }
+  };
 
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
   const searchUsers = async () => {
@@ -207,6 +223,7 @@ export default function AdminFinanceScreen() {
           <Text style={s.muted}>{new Date(t.created_at).toLocaleString("ar-IQ")}</Text>
         </View>)}
         {!transactions.length && <Text style={s.muted}>ماكو معاملات لعرضها.</Text>}
+        {hasMoreTransactions && <Action label={loadingMoreTransactions ? "جارٍ تحميل المزيد..." : "تحميل 20 معاملة إضافية"} disabled={loadingMoreTransactions} onPress={() => void loadMoreTransactions()}/>}
       </>}
     </ScrollView>
   </View>;
