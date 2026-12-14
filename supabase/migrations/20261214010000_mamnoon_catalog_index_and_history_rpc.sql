@@ -249,3 +249,9 @@ $$;
 
 REVOKE ALL ON FUNCTION public.admin_list_coupon_issued_codes_v3(uuid, integer, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_list_coupon_issued_codes_v3(uuid, integer, integer) TO authenticated;
+
+CREATE INDEX IF NOT EXISTS idx_account_wallet_transactions_created_at
+  ON public.account_wallet_transactions (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_coupon_assignments_assigned_at
+  ON public.coupon_assignments (assigned_at DESC);
