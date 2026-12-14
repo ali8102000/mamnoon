@@ -12,6 +12,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { compressImage } from "@/lib/image-compression";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { MyPartnerOrders } from "@/components/my-partner-orders";
 import { useServerFn } from "@tanstack/react-start";
@@ -241,11 +242,12 @@ function ProfilePage() {
     }
     setAvatarUploading(true);
     try {
-      const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      const optimizedAvatar = await compressImage(file, 1000, 1000, 0.78);
+      const extension = optimizedAvatar.type === "image/png" ? "png" : optimizedAvatar.type === "image/webp" ? "webp" : "jpg";
       const path = `${uid}/avatar-${Date.now()}.${extension}`;
       const { error: uploadError } = await supabase.storage
         .from("avatars")
-        .upload(path, file, { contentType: file.type, cacheControl: "3600", upsert: false });
+        .upload(path, optimizedAvatar, { contentType: optimizedAvatar.type, cacheControl: "3600", upsert: false });
       if (uploadError) throw uploadError;
       const { data } = supabase.storage.from("avatars").getPublicUrl(path);
       const { error: updateError } = await supabase
