@@ -69,21 +69,24 @@ Deno.serve(async (req: Request) => {
 
     if (body.action === "audit_logs") {
       await requirePermission("audit.read");
-      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(200, body.limit)) : 100;
-      const { data, error } = await admin.from("audit_logs")
-        .select("*, admin:profiles!audit_logs_user_id_fkey(full_name,phone)")
-        .order("created_at", { ascending: false }).limit(limit);
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
+      const { data, count, error } = await admin.from("audit_logs")
+        .select("id,user_id,action,table_name,record_id,details,created_at,admin:profiles!audit_logs_user_id_fkey(full_name,phone)", { count: "exact" })
+        .order("created_at", { ascending: false }).range(offset, offset + limit - 1);
       if (error) return json({ error: "audit_logs_load_failed" }, 500);
-      return json({ logs: data ?? [] });
+      return json({ logs: data ?? [], total: count ?? 0, hasMore: offset + (data ?? []).length < (count ?? 0), offset, limit });
     }
 
     if (body.action === "staff_activity") {
       await requireSuperAdmin();
-      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(200, body.limit)) : 100;
-      const { data: rows, error } = await admin.from("staff_activity_log")
-        .select("*").order("created_at", { ascending: false }).limit(limit);
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
+      const { data: rows, count, error } = await admin.from("staff_activity_log")
+        .select("id,activity,created_at,staff_user_id,actor_user_id,message_id", { count: "exact" })
+        .order("created_at", { ascending: false }).range(offset, offset + limit - 1);
       if (error) return json({ error: "staff_activity_load_failed" }, 500);
-      const ids = [...new Set((rows ?? []).flatMap((row: any) => [row.staff_user_id, row.actor_user_id]))];
+      const ids = [...new Set((rows ?? []).flatMap((row: any) => [row.staff_user_id, row.actor_user_id]).filter(Boolean))];
       const { data: profiles, error: profilesError } = ids.length
         ? await admin.from("profiles").select("id,full_name,email").in("id", ids)
         : { data: [], error: null };
@@ -91,7 +94,7 @@ Deno.serve(async (req: Request) => {
       const byId = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
       return json({ rows: (rows ?? []).map((row: any) => ({
         ...row, staff: byId.get(row.staff_user_id), actor: byId.get(row.actor_user_id),
-      })) });
+      })), total: count ?? 0, hasMore: offset + (rows ?? []).length < (count ?? 0), offset, limit });
     }
 
     if (body.action === "search_users") {
@@ -101,7 +104,7 @@ Deno.serve(async (req: Request) => {
       const safe = q.replace(/[,%()]/g, " ");
       const { data, error } = await admin.from("profiles")
         .select("id,full_name,phone,email").or(`full_name.ilike.%${safe}%,phone.ilike.%${safe}%,email.ilike.%${safe}%`)
-        .order("created_at", { ascending: false }).limit(30);
+        .order("created_at", { ascending: false }).limit(20);
       if (error) return json({ error: "user_search_failed" }, 500);
       return json({ users: data ?? [] });
     }
