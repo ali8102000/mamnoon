@@ -33,8 +33,8 @@ export async function compressPickedImage(
     if (width > maxDimension || height > maxDimension) {
       actions.push({
         resize: width >= height
-          ? { width: maxDimension, height: null }
-          : { width: null, height: maxDimension },
+          ? { width: maxDimension, height: Math.max(1, Math.round(height * maxDimension / width)) }
+          : { width: Math.max(1, Math.round(width * maxDimension / height)), height: maxDimension },
       });
     }
     const optimized = await ImageManipulator.manipulateAsync(
