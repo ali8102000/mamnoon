@@ -278,7 +278,7 @@ function RequestDetail() {
       if (sessionUser) {
         const { data: rate } = await supabase
           .from("ratings")
-          .select("*")
+          .select("id,request_id,rater_id,ratee_id,stars,professionalism,punctuality,quality,comment,created_at,reasons")
           .eq("request_id", id)
           .eq("rater_id", sessionUser.id)
           .maybeSingle();
