@@ -19,6 +19,10 @@ export default function SupportChatScreen() {
   const [providerSearch, setProviderSearch] = useState("");
   const [selected, setSelected] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
+  const [hasMoreConversations, setHasMoreConversations] = useState(false);
+  const [loadingMoreConversations, setLoadingMoreConversations] = useState(false);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -36,7 +40,7 @@ export default function SupportChatScreen() {
     return () => { active = false; };
   }, []);
 
-  const loadConversations = useCallback(async () => {
+  const loadConversations = useCallback(async (offset = 0, append = false) => {
     if (!user?.id) return;
     const { data: staffCheck } = await (supabase as any).rpc("has_chat_moderation_access", { p_user_id: user.id });
     const { data: staffRoles } = await (supabase as any).rpc("get_staff_roles", { p_user_id: user.id });
@@ -58,7 +62,7 @@ export default function SupportChatScreen() {
         if (profile) targetMap.set(row.user_id, { id: row.user_id, ...profile });
       }
       setProviderTargets(Array.from(targetMap.values()));
-      const { data, error } = await (supabase as any).from("support_conversations").select("id,user_id,created_by,status,updated_at,ai_status,subject").order("updated_at", { ascending: false }).limit(50);
+      const { data, error } = await (supabase as any).from("support_conversations").select("id,user_id,created_by,status,updated_at,ai_status,subject").order("updated_at", { ascending: false }).range(offset, offset + 19);
       if (error) throw error;
       const ids: string[] = Array.from(new Set<string>((data ?? []).map((c: any) => String(c.user_id))));
       const { data: profiles } = ids.length ? await supabase.from("profiles").select("id,full_name,phone,avatar_url").in("id", ids) : { data: [] };
@@ -69,8 +73,10 @@ export default function SupportChatScreen() {
       for (const message of latestMessages ?? []) if (!latestByConversation.has(message.conversation_id)) latestByConversation.set(message.conversation_id, message);
       const rows = (data ?? []).map((c: any) => { const lastMessage = latestByConversation.get(c.id); return { ...c, profile: map.get(c.user_id), lastMessage, unanswered: c.ai_status === "waiting_human" || (!!lastMessage && lastMessage.sender_id === c.user_id && !lastMessage.is_ai) }; })
         .sort((a: any, b: any) => new Date(b.lastMessage?.created_at ?? b.updated_at).getTime() - new Date(a.lastMessage?.created_at ?? a.updated_at).getTime());
-      setConversations(rows);
-      if (selected) setSelected(rows.find((c: any) => c.id === selected.id) ?? null);
+      setHasMoreConversations((data ?? []).length === 20);
+      setConversations(current => append ? [...current, ...rows] : rows);
+      if (selected) setSelected(rows.find((c: any) => c.id === selected.id) ?? selected);
+      setLoadingMoreConversations(false);
     } else {
       const initial = await (supabase as any).from("support_conversations").select("id,user_id,created_by,status,updated_at,ai_status,subject").eq("user_id", user.id).eq("status", "open").limit(1).maybeSingle();
       let data = initial.data;
@@ -91,16 +97,46 @@ export default function SupportChatScreen() {
         }
       }
       setConversations([data]);
+      setHasMoreConversations(false);
       setSelected(data);
     }
   }, [user?.id, selected?.id, requestId]);
 
   const loadMessages = useCallback(async (id: string) => {
-    const { data, error } = await (supabase as any).from("support_messages").select("id,conversation_id,sender_id,body,created_at,is_ai").eq("conversation_id", id).order("created_at", { ascending: false }).limit(20);
+    const { data, error } = await (supabase as any).from("support_messages").select("id,conversation_id,sender_id,body,created_at,is_ai").eq("conversation_id", id).order("created_at", { ascending: false }).range(0, 19);
     if (error) throw error;
     setMessages([...(data ?? [])].reverse());
+    setHasOlderMessages((data ?? []).length === 20);
     await (supabase as any).from("support_messages").update({ read_at: new Date().toISOString() }).eq("conversation_id", id).neq("sender_id", user?.id).is("read_at", null);
   }, [user?.id]);
+
+  const loadOlderMessages = useCallback(async () => {
+    if (!selected?.id || loadingOlderMessages || !hasOlderMessages) return;
+    setLoadingOlderMessages(true);
+    try {
+      const { data, error } = await (supabase as any).from("support_messages")
+        .select("id,conversation_id,sender_id,body,created_at,is_ai")
+        .eq("conversation_id", selected.id)
+        .order("created_at", { ascending: false })
+        .range(messages.length, messages.length + 19);
+      if (error) throw error;
+      setMessages(current => [...[...(data ?? [])].reverse(), ...current]);
+      setHasOlderMessages((data ?? []).length === 20);
+    } catch (error: any) {
+      setLoadError(error?.message ?? "تعذر تحميل الرسائل الأقدم.");
+    } finally {
+      setLoadingOlderMessages(false);
+    }
+  }, [selected?.id, loadingOlderMessages, hasOlderMessages, messages.length]);
+
+  const loadMoreConversations = useCallback(() => {
+    if (!hasMoreConversations || loadingMoreConversations) return;
+    setLoadingMoreConversations(true);
+    void loadConversations(conversations.length, true).catch((error: any) => {
+      setLoadingMoreConversations(false);
+      setLoadError(error?.message ?? "تعذر تحميل محادثات إضافية.");
+    });
+  }, [hasMoreConversations, loadingMoreConversations, conversations.length, loadConversations]);
 
   useEffect(() => {
     let alive = true;
@@ -211,8 +247,9 @@ export default function SupportChatScreen() {
         {providerTargets.filter((p) => !providerSearch.trim() || String(p.full_name ?? "").includes(providerSearch.trim()) || String(p.phone ?? "").includes(providerSearch.trim())).slice(0, 8).map((p) => <TouchableOpacity key={p.id} onPress={() => void startConversation(p.id)} style={styles.person}><Text style={styles.personName}>{p.full_name || "مقدم خدمة"}</Text><Text style={styles.personPhone}>{p.phone || ""}</Text></TouchableOpacity>)}
       </ScrollView>
     </View>}
-    {staff && <View style={styles.inbox}><View style={styles.inboxTop}><Text style={styles.inboxTitle}>صندوق الوارد</Text><View style={styles.actions}><TouchableOpacity onPress={() => { const next = !muted; setMuted(next); void SecureStore.setItemAsync("mamnoon-support-muted", next ? "1" : "0").catch(() => {}); }} style={styles.action}><Text style={styles.actionText}>{muted ? "🔕 مكتوم" : "🔔 الصوت"}</Text></TouchableOpacity><TouchableOpacity onPress={() => void enableNotifications()} style={styles.action}><Text style={styles.actionText}>تفعيل التنبيهات</Text></TouchableOpacity></View></View><View style={styles.filters}><TouchableOpacity onPress={() => setUnansweredOnly(false)} style={[styles.filter, !unansweredOnly && styles.filterActive]}><Text style={[styles.filterText, !unansweredOnly && styles.filterTextActive]}>الكل</Text></TouchableOpacity><TouchableOpacity onPress={() => setUnansweredOnly(true)} style={[styles.filter, unansweredOnly && styles.filterActive]}><Text style={[styles.filterText, unansweredOnly && styles.filterTextActive]}>بانتظار الرد</Text></TouchableOpacity></View><ScrollView style={styles.list} nestedScrollEnabled>{conversations.filter((c) => !unansweredOnly || c.unanswered).map((c) => <TouchableOpacity key={c.id} onPress={() => setSelected(c)} style={[styles.personRow, selected?.id === c.id && styles.personActive]}>{c.profile?.avatar_url ? <Image source={{ uri: c.profile.avatar_url }} style={styles.avatar} /> : <View style={styles.avatarFallback}><Text style={styles.avatarLetter}>{String(c.profile?.full_name || "م").slice(0,1)}</Text></View>}<View style={styles.personInfo}><View style={styles.personLine}><Text style={styles.personName}>{c.profile?.full_name || "مستخدم ممنون"}</Text>{c.unanswered && <View style={styles.unansweredDot} />}</View><Text style={styles.personPhone}>{c.profile?.phone || "—"}</Text><Text numberOfLines={1} style={styles.preview}>{c.lastMessage?.body || c.subject || "لا توجد رسائل بعد"}</Text>{c.ai_status === "waiting_human" && <Text style={styles.preview}>بانتظار تدخل موظف الدعم</Text>}</View><Text style={styles.personTime}>{c.lastMessage?.created_at ? new Date(c.lastMessage.created_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"}) : ""}</Text></TouchableOpacity>)}{conversations.filter((c) => !unansweredOnly || c.unanswered).length === 0 && <Text style={styles.empty}>{unansweredOnly ? "ماكو رسائل تنتظر الرد" : "لا توجد محادثات بعد"}</Text>}</ScrollView></View>}
+    {staff && <View style={styles.inbox}><View style={styles.inboxTop}><Text style={styles.inboxTitle}>صندوق الوارد</Text><View style={styles.actions}><TouchableOpacity onPress={() => { const next = !muted; setMuted(next); void SecureStore.setItemAsync("mamnoon-support-muted", next ? "1" : "0").catch(() => {}); }} style={styles.action}><Text style={styles.actionText}>{muted ? "🔕 مكتوم" : "🔔 الصوت"}</Text></TouchableOpacity><TouchableOpacity onPress={() => void enableNotifications()} style={styles.action}><Text style={styles.actionText}>تفعيل التنبيهات</Text></TouchableOpacity></View></View><View style={styles.filters}><TouchableOpacity onPress={() => setUnansweredOnly(false)} style={[styles.filter, !unansweredOnly && styles.filterActive]}><Text style={[styles.filterText, !unansweredOnly && styles.filterTextActive]}>الكل</Text></TouchableOpacity><TouchableOpacity onPress={() => setUnansweredOnly(true)} style={[styles.filter, unansweredOnly && styles.filterActive]}><Text style={[styles.filterText, unansweredOnly && styles.filterTextActive]}>بانتظار الرد</Text></TouchableOpacity></View><ScrollView style={styles.list} nestedScrollEnabled>{conversations.filter((c) => !unansweredOnly || c.unanswered).map((c) => <TouchableOpacity key={c.id} onPress={() => setSelected(c)} style={[styles.personRow, selected?.id === c.id && styles.personActive]}>{c.profile?.avatar_url ? <Image source={{ uri: c.profile.avatar_url }} style={styles.avatar} /> : <View style={styles.avatarFallback}><Text style={styles.avatarLetter}>{String(c.profile?.full_name || "م").slice(0,1)}</Text></View>}<View style={styles.personInfo}><View style={styles.personLine}><Text style={styles.personName}>{c.profile?.full_name || "مستخدم ممنون"}</Text>{c.unanswered && <View style={styles.unansweredDot} />}</View><Text style={styles.personPhone}>{c.profile?.phone || "—"}</Text><Text numberOfLines={1} style={styles.preview}>{c.lastMessage?.body || c.subject || "لا توجد رسائل بعد"}</Text>{c.ai_status === "waiting_human" && <Text style={styles.preview}>بانتظار تدخل موظف الدعم</Text>}</View><Text style={styles.personTime}>{c.lastMessage?.created_at ? new Date(c.lastMessage.created_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"}) : ""}</Text></TouchableOpacity>)}{conversations.filter((c) => !unansweredOnly || c.unanswered).length === 0 && <Text style={styles.empty}>{unansweredOnly ? "ماكو رسائل تنتظر الرد" : "لا توجد محادثات بعد"}</Text>}</ScrollView>{hasMoreConversations && <TouchableOpacity disabled={loadingMoreConversations} onPress={loadMoreConversations} style={{ padding: 9, alignItems: "center" }}><Text style={styles.actionText}>{loadingMoreConversations ? "جارٍ تحميل المزيد..." : "تحميل 20 محادثة إضافية"}</Text></TouchableOpacity>}</View>}
     {!!loadError && <Text style={styles.loadError}>{loadError} — حدّث الصفحة وحاول مرة ثانية</Text>}
+    {hasOlderMessages && <TouchableOpacity disabled={loadingOlderMessages} onPress={() => void loadOlderMessages()} style={{ padding: 8, alignItems: "center" }}><Text style={styles.actionText}>{loadingOlderMessages ? "جارٍ تحميل الرسائل..." : "تحميل 20 رسالة أقدم"}</Text></TouchableOpacity>}
     <MamnoonChatThread
       messages={messages.map((m) => {
         const isCompanyMessage = m.is_ai === true || (staff ? m.sender_id === user?.id : m.sender_id !== user?.id);
