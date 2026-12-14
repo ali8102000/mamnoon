@@ -318,7 +318,7 @@ export default function AdminVisualBuilder() {
 
   const selectedPublished = useMemo(() => Boolean(selected?.is_published), [selected]);
 
-  if (loading) return <div className="grid min-h-72 place-items-center text-sm text-muted-foreground">جاري تحميل محرر التطبيق...</div>;
+  if (loading) return <div className="space-y-4" aria-label="جارٍ تحميل محرر التطبيق"><div className="h-8 w-1/3 animate-pulse rounded-lg bg-muted"/><div className="flex gap-2">{[0,1,2,3].map(i=><div key={i} className="h-10 w-28 animate-pulse rounded-xl bg-muted"/>)}</div><div className="grid gap-3 md:grid-cols-2">{[0,1,2,3].map(i=><div key={i} className="animate-pulse space-y-3 rounded-2xl border border-border p-4"><div className="h-24 rounded-xl bg-muted"/><div className="h-4 w-2/3 rounded bg-muted"/><div className="h-3 w-full rounded bg-muted"/></div>)}</div></div>;
 
   return (
     <div dir="rtl" className="space-y-5">
