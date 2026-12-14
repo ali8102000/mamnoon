@@ -124,3 +124,52 @@ $$;
 
 REVOKE ALL ON FUNCTION public.list_my_friends_page(integer, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.list_my_friends_page(integer, integer) TO authenticated;
+
+-- The customer friend list and incoming friend requests are paginated separately.
+CREATE OR REPLACE FUNCTION public.list_pending_friend_requests_page(
+  p_limit integer DEFAULT 20,
+  p_offset integer DEFAULT 0
+)
+RETURNS TABLE (
+  id uuid,
+  sender_id uuid,
+  sender_full_name text,
+  sender_phone text,
+  total_count bigint
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'unauthorized';
+  END IF;
+
+  RETURN QUERY
+  WITH pending_rows AS (
+    SELECT fr.id, fr.sender_id, p.full_name, p.phone
+    FROM public.friend_requests fr
+    JOIN public.profiles p ON p.id = fr.sender_id
+    WHERE fr.receiver_id = v_user_id AND fr.status = 'pending'
+    ORDER BY fr.created_at DESC
+  )
+  SELECT pending_rows.id, pending_rows.sender_id, pending_rows.full_name,
+         pending_rows.phone, count(*) OVER () AS total_count
+  FROM pending_rows
+  LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 20), 20))
+  OFFSET GREATEST(COALESCE(p_offset, 0), 0);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.list_pending_friend_requests_page(integer, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_pending_friend_requests_page(integer, integer) TO authenticated;
+
+CREATE INDEX IF NOT EXISTS idx_friends_user_created
+  ON public.friends (user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_friend_requests_receiver_status_created
+  ON public.friend_requests (receiver_id, status, created_at DESC);
