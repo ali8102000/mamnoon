@@ -154,7 +154,7 @@ export default function AdminGovernanceScreen() {
       const { data: profiles } = ids.length
         ? await (supabase as any).from("profiles").select("id,full_name,email").in("id", ids)
         : { data: [] };
-      const byId = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
+      const byId = new Map<string, { full_name?: string | null; email?: string | null }>((profiles ?? []).map((profile: any) => [String(profile.id), { full_name: profile.full_name ?? null, email: profile.email ?? null }]));
       setStaffActivity(current => [...current, ...page.map(row => ({
         ...row, staff: byId.get(row.staff_user_id), actor: byId.get(row.actor_user_id),
       }))]);
