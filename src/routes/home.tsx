@@ -775,9 +775,10 @@ function ProviderHome({ type, largeDriverMode = false }: { type: "taxi" | "servi
     setAvailable(false);
     if (!session) return;
     const providerUserId = session.user.id;
+    const profileSelect = type === "taxi" ? "status,available,completed_rides" : "status,available,completed_jobs";
     supabase
       .from(table)
-      .select("*")
+      .select(profileSelect)
       .eq("user_id", session.user.id)
       .maybeSingle()
       .then(({ data }) => {
