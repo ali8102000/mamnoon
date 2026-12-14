@@ -70,10 +70,16 @@ jobs:
           test -s "$ANDROID_KEYSTORE_PATH"
           test -n "$ANDROID_KEYSTORE_PASSWORD"
           test -n "$EXPO_PUBLIC_GOOGLE_MAPS_API_KEY"
-          if ! keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storetype JKS -storepass "$ANDROID_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/customer-upload-key-check.txt" 2>/dev/null; then
-            echo 'JKS could not be opened with the supplied keystore password.' >&2
+          echo "Decoded JKS size: $(stat -c '%s' "$ANDROID_KEYSTORE_PATH") bytes"
+          echo "Decoded JKS SHA256: $(sha256sum "$ANDROID_KEYSTORE_PATH" | cut -d' ' -f1)"
+          if ! keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storetype JKS -storepass "$ANDROID_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/customer-upload-key-check.txt" 2> "$RUNNER_TEMP/customer-upload-key-error.txt"; then
+            echo 'JKS open failed. Safe keytool diagnostic follows (no passwords are printed):' >&2
+            sed -E 's/(password|storepass)[^[:cntrl:]]*/\1 [REDACTED]/Ig' "$RUNNER_TEMP/customer-upload-key-error.txt" >&2
             exit 1
           fi
+          echo 'JKS opened successfully with the configured keystore password.'
+          echo 'Aliases found in JKS:'
+          grep -F 'Alias name:' "$RUNNER_TEMP/customer-upload-key-check.txt" || true
           if ! grep -F "Alias name: $ANDROID_KEY_ALIAS" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null; then
             echo 'JKS opened, but the configured alias was not found.' >&2
             grep -F 'Alias name:' "$RUNNER_TEMP/customer-upload-key-check.txt" || true

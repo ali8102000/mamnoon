@@ -1,0 +1,73 @@
+name: Manual Supabase Public Database Backup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mamnoon-public-db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Export public schema and data
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Validate backup secret
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${SUPABASE_DB_URL}" ]]; then
+            echo "::error::Add the SUPABASE_DB_URL repository secret before running this workflow."
+            exit 1
+          fi
+          case "${SUPABASE_DB_URL}" in
+            postgres://*|postgresql://*) ;;
+            *)
+              echo "::error::SUPABASE_DB_URL must be a PostgreSQL connection URI."
+              exit 1
+              ;;
+          esac
+
+      - name: Export public schema and data
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p backup
+          supabase db dump --db-url "${SUPABASE_DB_URL}" --schema public -f backup/mamnoon-public-schema.sql
+          supabase db dump --db-url "${SUPABASE_DB_URL}" --schema public --data-only --use-copy -f backup/mamnoon-public-data.sql
+          test -s backup/mamnoon-public-schema.sql
+          test -s backup/mamnoon-public-data.sql
+          {
+            echo "Project: mamnoon-new"
+            echo "Scope: public schema definitions and public table data"
+            echo "Created (UTC): $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+            echo "Excluded by Supabase CLI: managed schemas such as auth and storage, and extension schemas"
+            echo "This is a logical SQL export, not a full physical project backup."
+          } > backup/README-backup.txt
+          cd backup
+          sha256sum mamnoon-public-schema.sql mamnoon-public-data.sql README-backup.txt > SHA256SUMS.txt
+
+      - name: Upload SQL backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mamnoon-public-db-backup
+          path: backup/
+          if-no-files-found: error
+          retention-days: 7
