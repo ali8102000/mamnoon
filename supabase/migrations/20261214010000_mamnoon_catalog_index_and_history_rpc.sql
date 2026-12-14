@@ -62,3 +62,10 @@ CREATE INDEX IF NOT EXISTS idx_support_tickets_user_created
 
 CREATE INDEX IF NOT EXISTS idx_support_tickets_created
   ON public.support_tickets (created_at DESC);
+
+-- Admin review queues are ordered newest-first without a status filter.
+CREATE INDEX IF NOT EXISTS idx_partner_applications_created
+  ON public.partner_applications (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_app_campaign_entries_created
+  ON public.app_campaign_entries (created_at DESC);
