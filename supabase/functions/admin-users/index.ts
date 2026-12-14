@@ -1245,15 +1245,15 @@ Deno.serve(async (req: Request) => {
 
       const [reports, blocks, tickets] = await Promise.all([
         canReadReports
-          ? admin.from("user_reports").select("*").eq("status", "pending")
+          ? admin.from("user_reports").select("id,reporter_id,reported_id,request_id,reason,details,status,resolution_note,resolved_by,resolved_at,created_at").eq("status", "pending")
               .order("created_at", { ascending: false }).limit(20)
           : Promise.resolve({ data: [], error: null }),
         canReadBlocks
-          ? admin.from("user_blocks").select("*, profiles!user_blocks_user_id_fkey(full_name)")
+          ? admin.from("user_blocks").select("user_id,blocked_by,reason,expires_at,blocked_at,profiles!user_blocks_user_id_fkey(full_name)")
               .order("blocked_at", { ascending: false }).limit(20)
           : Promise.resolve({ data: [], error: null }),
         canReadTickets
-          ? admin.from("support_tickets").select("*").eq("status", "open")
+          ? admin.from("support_tickets").select("id,user_id,subject,description,category,status,created_at").eq("status", "open")
               .order("created_at", { ascending: false }).limit(20)
           : Promise.resolve({ data: [], error: null }),
       ]);
