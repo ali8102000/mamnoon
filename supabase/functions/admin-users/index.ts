@@ -710,31 +710,32 @@ Deno.serve(async (req: Request) => {
       const staffScope = await getStaffScope();
       if (staffScope.scopeType === "governorate" && staffScope.scopeGovernorate !== governorate) throw new Error("permission_required:users.read");
       await requireScopedReadPermission("users.read", "has_user_moderation_access", staffScope.scopeType, staffScope.scopeGovernorate);
-      const [profile, roles, block, driver, naqil, worker, transactions, requests, ratings, verifications, partnerBusinesses, partnerApplications, workerServices, availableServices] = await Promise.all([
+      const [profile, roles, block, driver, naqil, worker, transactions, requests, ratings, verifications, partnerBusinesses, partnerApplications, workerServices, availableServices, availableServicesSecond] = await Promise.all([
         admin.from("profiles").select("*").eq("id", id).maybeSingle(),
         admin.from("user_roles").select("role,created_at").eq("user_id", id),
         admin.from("user_blocks").select("*").eq("user_id", id).maybeSingle(),
         admin.from("driver_profiles").select("*").eq("user_id", id).maybeSingle(),
         admin.from("naqil_profiles").select("*").eq("user_id", id).maybeSingle(),
         admin.from("worker_profiles").select("*").eq("user_id", id).maybeSingle(),
-        admin.from("transactions").select("*").eq("user_id", id).order("created_at", { ascending: false }).limit(20),
+        admin.from("transactions").select("id,user_id,request_id,type,amount,balance_after,currency,note,created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(20),
         admin.from("service_requests").select("id,type,status,created_at,price_estimate")
           .or(`customer_id.eq.${id},provider_id.eq.${id}`).order("created_at", { ascending: false }).limit(20),
         admin.from("ratings").select("id,stars,professionalism,punctuality,quality,comment,created_at,rater:profiles!ratings_rater_id_fkey(full_name,avatar_url)")
-          .eq("ratee_id", id).order("created_at", { ascending: false }).limit(100),
+          .eq("ratee_id", id).order("created_at", { ascending: false }).limit(20),
         admin.from("provider_verifications").select("provider_type,legal_name,phone,email,document_type,id_number,status,rejection_reason,metadata,face_photo_path,id_card_photo_path,id_card_back_photo_path,vehicle_document_path,submitted_at,reviewed_at,updated_at")
           .eq("user_id", id),
-        admin.from("partner_business_profiles").select("*").eq("user_id", id),
-        admin.from("partner_applications").select("*").eq("user_id", id).order("created_at", { ascending: false }),
+        admin.from("partner_business_profiles").select("id,application_id,user_id,partner_type,business_name,phone,email,governorate_key,city,address,description,opening_hours,social_links,is_published,created_at,updated_at,business_vertical,promotion_governorates,promotion_radius_km,promotion_latitude,promotion_longitude,latitude,longitude").eq("user_id", id).limit(20),
+        admin.from("partner_applications").select("id,user_id,partner_type,business_name,contact_name,phone,email,governorate_key,city,address,description,mall_unit_type,status,admin_note,reviewed_by,reviewed_at,created_at,updated_at,license_number,license_document_path,id_front_path,id_back_path,business_latitude,business_longitude").eq("user_id", id).order("created_at", { ascending: false }).limit(20),
         admin.from("worker_services").select("service_id").eq("worker_id", id),
-        admin.from("services").select("id,name_ar").order("sort_order", { ascending: true }).limit(200),
+        admin.from("services").select("id,name_ar").order("sort_order", { ascending: true }).range(0, 19),
+        admin.from("services").select("id,name_ar").order("sort_order", { ascending: true }).range(20, 39),
       ]);
       const detailResults = [
         ["profile", profile], ["roles", roles], ["block", block], ["driver_profile", driver],
         ["naqil_profile", naqil], ["worker_profile", worker], ["transactions", transactions],
         ["requests", requests], ["verifications", verifications], ["partner_business_profiles", partnerBusinesses],
         ["partner_applications", partnerApplications], ["worker_services", workerServices],
-        ["available_services", availableServices],
+        ["available_services_first", availableServices], ["available_services_second", availableServicesSecond],
       ] as const;
       const failedDetails = detailResults.filter(([, result]: any) => result?.error);
       if (failedDetails.length) {
@@ -743,35 +744,31 @@ Deno.serve(async (req: Request) => {
         })));
         return json({ error: "user_detail_load_failed", failed: failedDetails.map(([name]) => name) }, 500);
       }
-      const signedVerifications = await Promise.all((verifications.data ?? []).map(async (row: any) => {
-        const sign = async (path: string | null) => {
-          if (!path) return null;
-          try {
-            const { data, error } = await admin.storage.from("provider-verification").createSignedUrl(path, 3600);
-            if (error) {
-              console.error("[admin-users:detail] verification image signing failed", error.message);
-              return null;
-            }
-            return data?.signedUrl ?? null;
-          } catch (error) {
-            console.error("[admin-users:detail] verification image signing threw", String(error));
-            return null;
-          }
-        };
+      const verificationRows = verifications.data ?? [];
+      const verificationPaths = [...new Set(verificationRows.flatMap((row: any) => [
+        row.face_photo_path, row.id_card_photo_path, row.id_card_back_photo_path, row.vehicle_document_path,
+        typeof row.metadata?.vehicleVideoPath === "string" ? row.metadata.vehicleVideoPath : null,
+      ]).filter((value): value is string => typeof value === "string" && value.length > 0))];
+      const { data: signedVerificationFiles, error: signingError } = verificationPaths.length
+        ? await admin.storage.from("provider-verification").createSignedUrls(verificationPaths, 3600)
+        : { data: [], error: null };
+      if (signingError) console.error("[admin-users:detail] verification image batch signing failed", signingError.message);
+      const signedVerificationByPath = new Map<string, string>((signedVerificationFiles ?? []).map((file: any) => [file.path, file.signedUrl]));
+      const signVerification = (path: string | null) => path ? signedVerificationByPath.get(path) ?? null : null;
+      const signedVerifications = verificationRows.map((row: any) => {
         const vehicleVideoPath = typeof row.metadata?.vehicleVideoPath === "string" ? row.metadata.vehicleVideoPath : null;
-        const [face, front, back, vehicle, vehicleVideo] = await Promise.all([
-          sign(row.face_photo_path), sign(row.id_card_photo_path),
-          sign(row.id_card_back_photo_path), sign(row.vehicle_document_path), sign(vehicleVideoPath),
-        ]);
         return {
           provider_type: row.provider_type, legal_name: row.legal_name, phone: row.phone, email: row.email,
           document_type: row.document_type, id_number: row.id_number, status: row.status,
           rejection_reason: row.rejection_reason, metadata: row.metadata,
-          face_photo_url: face, id_card_photo_url: front, id_card_back_photo_url: back,
-          vehicle_document_url: vehicle, vehicle_video_url: vehicleVideo, submitted_at: row.submitted_at,
+          face_photo_url: signVerification(row.face_photo_path),
+          id_card_photo_url: signVerification(row.id_card_photo_path),
+          id_card_back_photo_url: signVerification(row.id_card_back_photo_path),
+          vehicle_document_url: signVerification(row.vehicle_document_path),
+          vehicle_video_url: signVerification(vehicleVideoPath), submitted_at: row.submitted_at,
           reviewed_at: row.reviewed_at, updated_at: row.updated_at,
         };
-      }));
+      });
       return json({
         profile: profile.data, roles: roles.data ?? [], block: block.data,
         driverProfile: driver.data, naqilProfile: naqil.data, workerProfile: worker.data,
@@ -780,7 +777,7 @@ Deno.serve(async (req: Request) => {
         partnerBusinessProfiles: partnerBusinesses.data ?? [],
         partnerApplications: partnerApplications.data ?? [],
         workerServices: (workerServices.data ?? []).map((row: any) => row.service_id),
-        availableServices: availableServices.data ?? [],
+        availableServices: [...(availableServices.data ?? []), ...(availableServicesSecond.data ?? [])],
         ratings: ratings.error ? [] : ratings.data ?? [],
         ratings_error: !!ratings.error,
       });
