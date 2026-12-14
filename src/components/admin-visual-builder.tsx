@@ -67,9 +67,9 @@ export default function AdminVisualBuilder() {
   const load = useCallback(async () => {
     setLoading(true);
     const [ui, content, campaign, legal] = await Promise.all([
-      (supabase as any).from("app_ui_elements").select("*").order("sort_order"),
-      (supabase as any).from("app_content_sections").select("*").order("sort_order"),
-      (supabase as any).from("app_campaigns").select("*, app_campaign_options(id,label,sort_order)").order("sort_order").order("created_at", { ascending: false }),
+      (supabase as any).from("app_ui_elements").select("element_key,label,screen_key,placement_key,element_type,action_key,title,subtitle,image_url,icon_name,width_px,height_px,sort_order,is_enabled,is_published,config,published_config").order("sort_order"),
+      (supabase as any).from("app_content_sections").select("id,title,section_type,placement_key,sort_order,is_enabled,is_published,config,published_config").order("sort_order"),
+      (supabase as any).from("app_campaigns").select("id,campaign_type,title,description,placement_key,starts_at,ends_at,status,result_visibility,sort_order,app_campaign_options(id,label,sort_order)").order("sort_order").order("created_at", { ascending: false }),
       (supabase as any).from("app_legal_pages").select("slug,title,body,is_published").order("slug"),
     ]);
     if (ui.error) setMessage("تعذر تحميل عناصر الواجهة: " + ui.error.message);
