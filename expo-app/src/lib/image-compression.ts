@@ -1,0 +1,50 @@
+import * as ImageManipulator from "expo-image-manipulator";
+import type * as ImagePicker from "expo-image-picker";
+
+export type CompressedPickedImage = {
+  uri: string;
+  mimeType: string;
+  extension: string;
+};
+
+function sourceFormat(asset: ImagePicker.ImagePickerAsset) {
+  const mimeType = asset.mimeType ?? "image/jpeg";
+  const extension = mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : "jpg";
+  return { mimeType, extension };
+}
+
+/**
+ * Resize and encode a picked image as WebP before uploading it.
+ * If the native encoder is unavailable for a particular image, preserve the
+ * original URI and MIME type rather than blocking a legitimate upload.
+ */
+export async function compressPickedImage(
+  asset: ImagePicker.ImagePickerAsset,
+  options: { maxDimension?: number; quality?: number } = {},
+): Promise<CompressedPickedImage> {
+  const maxDimension = options.maxDimension ?? 1600;
+  const quality = options.quality ?? 0.78;
+  const fallback = sourceFormat(asset);
+
+  try {
+    const actions: ImageManipulator.Action[] = [];
+    const width = asset.width;
+    const height = asset.height;
+    if (width > maxDimension || height > maxDimension) {
+      actions.push({
+        resize: width >= height
+          ? { width: maxDimension, height: null }
+          : { width: null, height: maxDimension },
+      });
+    }
+    const optimized = await ImageManipulator.manipulateAsync(
+      asset.uri,
+      actions,
+      { compress: quality, format: ImageManipulator.SaveFormat.WEBP },
+    );
+    return { uri: optimized.uri, mimeType: "image/webp", extension: "webp" };
+  } catch (error) {
+    console.warn("[image] WebP compression failed; uploading original image:", error);
+    return { uri: asset.uri, ...fallback };
+  }
+}
