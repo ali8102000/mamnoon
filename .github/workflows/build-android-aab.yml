@@ -74,7 +74,13 @@ jobs:
           echo "Decoded JKS SHA256: $(sha256sum "$ANDROID_KEYSTORE_PATH" | cut -d' ' -f1)"
           if ! keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storetype JKS -storepass "$ANDROID_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/customer-upload-key-check.txt" 2> "$RUNNER_TEMP/customer-upload-key-error.txt"; then
             echo 'JKS open failed. Safe keytool diagnostic follows (no passwords are printed):' >&2
-            sed -E 's/(password|storepass)[^[:cntrl:]]*/\1 [REDACTED]/Ig' "$RUNNER_TEMP/customer-upload-key-error.txt" >&2
+            if [ -s "$RUNNER_TEMP/customer-upload-key-check.txt" ]; then
+              sed -n '1,40p' "$RUNNER_TEMP/customer-upload-key-check.txt" >&2
+            fi
+            if [ -s "$RUNNER_TEMP/customer-upload-key-error.txt" ]; then
+              sed -E 's/(password|storepass)[^[:cntrl:]]*/\1 [REDACTED]/Ig' "$RUNNER_TEMP/customer-upload-key-error.txt" >&2
+            fi
+            echo 'Check that CUSTOMER_UPLOAD_KEYSTORE_B64 contains the original Google Play upload JKS and NEW_UPLOAD_KEY_PASSWORD matches its keystore password.' >&2
             exit 1
           fi
           echo 'JKS opened successfully with the configured keystore password.'
