@@ -1182,7 +1182,7 @@ function ProviderHome({
 }) {
   const insets = useSafeAreaInsets();
   const topOffset = Math.max(insets.top, 28);
-  const bottomOffset = Math.max(insets.bottom, 8);
+  const bottomOffset = Math.max(insets.bottom, 24);
   const mapRef = useRef<MapViewHandle | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [followUser, setFollowUser] = useState(true);
@@ -1382,7 +1382,7 @@ function ProviderHome({
         </View>
       )}
 
-      <View style={[providerMapStyles.bottomBar, { bottom: Math.max(insets.bottom, 8) + 4 }]}>
+      <View style={[providerMapStyles.bottomBar, { bottom: Math.max(insets.bottom, 24) + 4 }]}>
         <TouchableOpacity onPress={() => router.push("/support-chat")} style={providerMapStyles.footerAction} accessibilityRole="button">
           <Text style={providerMapStyles.footerActionText}>مساعدة</Text>
         </TouchableOpacity>
