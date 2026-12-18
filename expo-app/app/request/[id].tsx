@@ -183,6 +183,7 @@ type RequestRecord = {
   work_description: string | null;
   workers_count: number | null;
   services: { name_ar: string; slug: string } | null;
+  service_id?: string | null;
   pickup_lat: number | null;
   pickup_lng: number | null;
   dest_lat: number | null;
@@ -426,7 +427,7 @@ export default function RequestDetail() {
         _lng: request.pickup_lng,
         _type: request.type === "taxi" ? "taxi" : "service",
         _category: category,
-        _service_id: null,
+        _service_id: request.type === "service" ? request.service_id ?? null : null,
         _radius_km: radius,
         _limit: 30,
       });
@@ -450,7 +451,7 @@ export default function RequestDetail() {
     void loadNearbyPins();
     if (searchingMapMode && isCustomer) timer = setInterval(() => { void loadNearbyPins(); }, 15000);
     return () => { active = false; if (timer) clearInterval(timer); };
-  }, [searchingMapMode, isCustomer, request?.id, request?.pickup_lat, request?.pickup_lng, request?.type, request?.vehicle_category]);
+  }, [searchingMapMode, isCustomer, request?.id, request?.pickup_lat, request?.pickup_lng, request?.type, request?.vehicle_category, request?.service_id]);
   const providerLiveLocation = isCustomer ? otherLocation : myLocation;
   useEffect(() => {
     setTrackingSheetExpanded(false);
@@ -537,7 +538,7 @@ export default function RequestDetail() {
     const { data, error } = await (supabase as any)
       .from("service_requests")
       .select(
-        "id, provider_id, provider_role, customer_id, status, type, pickup_text, dest_text, price_estimate, customer_payable, payment_method, customer_price, pricing_mode, work_hours, work_description, workers_count, taxi_urgency_enabled, taxi_urgency_percent, service_urgency_enabled, large_vehicle_urgency_enabled, services(name_ar, slug), pickup_lat, pickup_lng, dest_lat, dest_lng, vehicle_category, vehicle_type, notes, attachment_path, created_at, searching_started_at, provider_arrived_at, cancellation_reason, distance_km, urgency_base_price, urgency_multiplier, urgency_percent, urgency_amount, staffing_search_paused_at, cash_change_iqd, coupon_discount",
+        "id, provider_id, provider_role, customer_id, status, type, pickup_text, dest_text, price_estimate, customer_payable, payment_method, customer_price, pricing_mode, work_hours, work_description, workers_count, taxi_urgency_enabled, taxi_urgency_percent, service_urgency_enabled, large_vehicle_urgency_enabled, services(name_ar, slug), service_id, pickup_lat, pickup_lng, dest_lat, dest_lng, vehicle_category, vehicle_type, notes, attachment_path, created_at, searching_started_at, provider_arrived_at, cancellation_reason, distance_km, urgency_base_price, urgency_multiplier, urgency_percent, urgency_amount, staffing_search_paused_at, cash_change_iqd, coupon_discount",
       )
       .eq("id", id)
       .maybeSingle();
