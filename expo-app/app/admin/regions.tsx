@@ -26,7 +26,7 @@ export default function AdminRegionalControlsScreen() {
   const [imageUploading, setImageUploading] = useState(false);
 
   const load = useCallback(async () => {
-    const { data, error } = await (supabase as any).from("regional_service_controls").select("governorate_key,services_enabled,message_enabled,message_title,message_text,message_animate,rejection_message,message_image_url,message_float_enabled,message_width_percent,message_height_percent,message_position,message_top_offset,message_font_size,updated_at").order("governorate_key");
+    const { data, error } = await (supabase as any).from("regional_service_controls").select("governorate_key,services_enabled,message_enabled,message_title,message_text,message_animate,rejection_message,message_image_url,message_float_enabled,message_width_percent,message_height_percent,message_position,message_top_offset,message_font_size,updated_at").order("governorate_key").limit(20);
     if (error) { Alert.alert("تعذّر التحميل", error.message); setRows([]); }
     else {
       setRows((data ?? []) as Row[]);
