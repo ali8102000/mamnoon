@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Stack } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
@@ -28,6 +28,8 @@ export default function AdminFriendsScreen() {
   const [tab, setTab] = useState<Tab>("friends");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -39,25 +41,33 @@ export default function AdminFriendsScreen() {
     return data;
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (offset = 0, append = false) => {
     if (!user?.id) return;
     setError("");
+    if (append) setLoadingMore(true); else { setLoading(true); setHasMore(false); }
     try {
       const names = await getAdminStaffRoles(user.id);
       if (!names.some((role: string) => ["super_admin", "admin", "moderator", "department_monitoring"].includes(role))) {
-        setAllowed(false); setRows([]); return;
+        setAllowed(false); setRows([]); setLoading(false); setLoadingMore(false); return;
       }
       setCanManage(names.some((role: string) => ["super_admin", "admin", "moderator"].includes(role)));
       setAllowed(true);
-      const result = await invoke({ action: tab === "friends" ? "friends" : "friend_requests", limit: 200 });
-      setRows(tab === "friends" ? result.friends ?? [] : result.requests ?? []);
+      const result = await invoke({ action: tab === "friends" ? "friends" : "friend_requests", limit: 20, offset });
+      const page = tab === "friends" ? result.friends ?? [] : result.requests ?? [];
+      setRows(current => append ? [...current, ...page] : page);
+      setHasMore(result.hasMore === true);
     } catch (e: any) {
       setError(String(e?.message || "تعذر تحميل البيانات"));
-      setRows([]);
+      if (!append) setRows([]);
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   }, [user?.id, tab, invoke]);
+
+  const loadMore = () => {
+    if (hasMore && !loadingMore) void load(rows.length, true);
+  };
 
   useEffect(() => {
     if (!authLoading) {
@@ -93,7 +103,7 @@ export default function AdminFriendsScreen() {
     );
   };
 
-  if (authLoading || loading) return <View style={s.center}><ActivityIndicator size="large" color={palette.brand}/><Text style={s.muted}>جاري تحميل إدارة الأصدقاء...</Text></View>;
+  if (authLoading || loading) return <View style={s.center}><View style={{width:"78%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2].map(i=><View key={i} style={{width:"100%",height:88,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
   if (allowed === false) return <View style={s.center}><Text style={s.title}>غير مصرّح</Text><Text style={s.muted}>هذه الصفحة متاحة للمدير والمراقب المخوّل فقط.</Text></View>;
 
   return (
@@ -118,6 +128,7 @@ export default function AdminFriendsScreen() {
             </View>
           );
         })}
+        {hasMore && <TouchableOpacity disabled={loadingMore} onPress={loadMore} style={s.delete}><Text style={s.deleteText}>{loadingMore ? "جارٍ تحميل المزيد..." : "تحميل 20 سجلاً إضافياً"}</Text></TouchableOpacity>}
       </ScrollView>
     </View>
   );

@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
 
       // Search names/emails independently from phone variants. This avoids
       // PostgREST OR-filter parsing issues and supports Iraqi phone formats.
-      const normalizedDigits = rawQuery.replace(/[٠-٩۰-۹]/g, (digit) => {
+      const normalizedDigits = rawQuery.replace(/[٠-٩۰-۹]/g, (digit: string) => {
         const code = digit.charCodeAt(0);
         return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
       }).replace(/\D/g, "");
@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
       const safeText = rawQuery.replace(/[,%()]/g, " ").replace(/[*]/g, "").trim();
       const [nameResult, emailResult, phoneResult] = await Promise.all([
         admin.from("profiles").select("id,full_name,phone,email,governorate_key,created_at")
-          .ilike("full_name", "%" + safeText + "%").order("created_at", { ascending: false }).limit(40),
+          .ilike("full_name", "%" + safeText + "%").order("created_at", { ascending: false }).limit(20),
         admin.from("profiles").select("id,full_name,phone,email,governorate_key,created_at")
           .ilike("email", "%" + safeText + "%").order("created_at", { ascending: false }).limit(40),
         phoneCandidates.size
@@ -157,57 +157,112 @@ Deno.serve(async (req: Request) => {
     if (body.action === "list") {
       diagnosticStage = "list_query_batch";
       if (isSuperAdmin !== true) return json({ error: "super_admin_required" }, 403);
-      const [policies, overrides, revenue, collections, collectionReversals] = await Promise.all([
-        admin.from("mamnoon_commission_policies").select("*").order("created_at", { ascending: false }).limit(100),
-        admin.from("mamnoon_user_fee_overrides").select("*").is("revoked_at", null).order("created_at", { ascending: false }).limit(200),
-        admin.from("mamnoon_revenue_ledger").select("*").order("created_at", { ascending: false }).limit(200),
-        admin.from("mamnoon_revenue_collections").select("id,revenue_ledger_id,payment_id,amount_iqd,provider_reference,created_at").order("created_at", { ascending: false }).limit(300),
-        admin.from("mamnoon_revenue_collection_reversals").select("revenue_collection_id,amount_iqd,reason,created_at").limit(500),
+      const kind = ["policies", "overrides", "revenue", "collections"].includes(body.kind) ? body.kind : "initial";
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
+      const include = (name: string) => kind === "initial" || kind === name;
+      const [policies, overrides, revenue, collections] = await Promise.all([
+        include("policies")
+          ? admin.from("mamnoon_commission_policies")
+              .select("id,scope_type,scope_key,commission_rate_percent,commission_charge_percent,collection_event,free_trial_enabled,free_trial_days,new_users_only,is_enabled,starts_at,ends_at,created_by,updated_by,created_at,updated_at", { count: "exact" })
+              .order("created_at", { ascending: false }).range(offset, offset + limit - 1)
+          : Promise.resolve({ data: [], count: 0, error: null }),
+        include("overrides")
+          ? admin.from("mamnoon_user_fee_overrides")
+              .select("id,user_id,commission_charge_percent,starts_at,ends_at,reason,created_by,created_at,revoked_at,revoked_by", { count: "exact" })
+              .is("revoked_at", null).order("created_at", { ascending: false }).range(offset, offset + limit - 1)
+          : Promise.resolve({ data: [], count: 0, error: null }),
+        include("revenue")
+          ? admin.from("mamnoon_revenue_ledger")
+              .select("id,user_id,request_id,revenue_type,assessed_iqd,collected_iqd,waived_iqd,status,metadata,created_at,updated_at,waived_by", { count: "exact" })
+              .order("created_at", { ascending: false }).range(offset, offset + limit - 1)
+          : Promise.resolve({ data: [], count: 0, error: null }),
+        include("collections")
+          ? admin.from("mamnoon_revenue_collections")
+              .select("id,revenue_ledger_id,payment_id,amount_iqd,provider_reference,created_at", { count: "exact" })
+              .order("created_at", { ascending: false }).range(offset, offset + limit - 1)
+          : Promise.resolve({ data: [], count: 0, error: null }),
       ]);
-      if (policies.error || overrides.error || revenue.error || collections.error || collectionReversals.error) {
-        console.error("admin-rights list query failed", { policies: policies.error?.message ?? null, overrides: overrides.error?.message ?? null, revenue: revenue.error?.message ?? null, collections: collections.error?.message ?? null, reversals: collectionReversals.error?.message ?? null });
+      if (policies.error || overrides.error || revenue.error || collections.error) {
+        console.error("admin-rights list query failed", { policies: policies.error?.message ?? null, overrides: overrides.error?.message ?? null, revenue: revenue.error?.message ?? null, collections: collections.error?.message ?? null });
         return json({ error: "rights_data_load_failed" }, 500);
       }
-      const ids = [...new Set((overrides.data ?? []).map((r:any)=>r.user_id).concat((revenue.data ?? []).map((r:any)=>r.user_id)))];
+      const overrideRows = overrides.data ?? [];
+      const revenueRows = revenue.data ?? [];
+      const collectionRows = collections.data ?? [];
+      const ids = [...new Set(overrideRows.map((r:any)=>r.user_id).concat(revenueRows.map((r:any)=>r.user_id)))];
       diagnosticStage = "list_profiles";
       const { data: profiles } = ids.length ? await admin.from("profiles").select("id,full_name,phone").in("id",ids) : { data: [] };
       const byId = new Map((profiles ?? []).map((p:any)=>[p.id,p]));
-      const collectionPaymentIds = [...new Set((collections.data ?? []).map((row:any)=>row.payment_id).filter(Boolean))];
-      diagnosticStage = "list_collection_payments";
-      const { data: collectionPayments, error: collectionPaymentsError } = collectionPaymentIds.length
-        ? await admin.from("payment_transactions").select("id,purpose,provider,status").in("id",collectionPaymentIds)
-        : { data: [], error: null };
-      if (collectionPaymentsError) { console.error("admin-rights payment lookup failed", collectionPaymentsError.message); return json({ error: "rights_collection_payment_load_failed" }, 500); }
-      const collectionPaymentById = new Map((collectionPayments ?? []).map((row:any)=>[row.id,row]));
-      const requestIds = [...new Set((revenue.data ?? []).map((row:any)=>row.request_id).filter(Boolean))];
-      diagnosticStage = "list_service_requests";
-      const { data: requests, error: requestsError } = requestIds.length
-        ? await admin.from("service_requests").select("id,request_code").in("id",requestIds)
-        : { data: [], error: null };
-      if (requestsError) { console.error("admin-rights request lookup failed", requestsError.message); return json({ error: "rights_request_codes_load_failed" }, 500); }
-      const requestCodeById = new Map((requests ?? []).map((row:any)=>[row.id,row.request_code]));
-      diagnosticStage = "list_revenue_summary";
-      const { data: summary, error: summaryError } = await caller.rpc("admin_get_revenue_summary");
-      if (summaryError) { console.error("admin-rights revenue summary failed", summaryError.message); return json({ error: "revenue_summary_load_failed" }, 500); }
+      const collectionIds = collectionRows.map((row:any)=>row.id);
+      const collectionPaymentIds = [...new Set(collectionRows.map((row:any)=>row.payment_id).filter(Boolean))];
+      const ledgerIds = [...new Set(collectionRows.map((row:any)=>row.revenue_ledger_id).filter(Boolean))];
+      const [collectionPayments, reversals, linkedLedger, requestRows] = await Promise.all([
+        collectionPaymentIds.length
+          ? admin.from("payment_transactions").select("id,purpose,provider,status").in("id",collectionPaymentIds)
+          : Promise.resolve({ data: [], error: null }),
+        collectionIds.length
+          ? admin.from("mamnoon_revenue_collection_reversals").select("id,revenue_collection_id,amount_iqd,reason,created_at").in("revenue_collection_id",collectionIds)
+          : Promise.resolve({ data: [], error: null }),
+        ledgerIds.length
+          ? admin.from("mamnoon_revenue_ledger").select("id,metadata").in("id",ledgerIds)
+          : Promise.resolve({ data: [], error: null }),
+        [...new Set(revenueRows.map((row:any)=>row.request_id).filter(Boolean))].length
+          ? admin.from("service_requests").select("id,request_code").in("id",[...new Set(revenueRows.map((row:any)=>row.request_id).filter(Boolean))])
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (collectionPayments.error || reversals.error || linkedLedger.error || requestRows.error) {
+        return json({ error: "rights_related_data_load_failed" }, 500);
+      }
+      const paymentById = new Map((collectionPayments.data ?? []).map((row:any)=>[row.id,row]));
+      const reversalByCollection = new Map<string, any>();
+      for (const reversal of reversals.data ?? []) {
+        const current = reversalByCollection.get(reversal.revenue_collection_id);
+        if (!current || new Date(reversal.created_at).getTime() > new Date(current.created_at).getTime()) {
+          reversalByCollection.set(reversal.revenue_collection_id, reversal);
+        }
+      }
+      const ledgerById = new Map((linkedLedger.data ?? []).map((row:any)=>[row.id,row]));
+      const requestCodeById = new Map((requestRows.data ?? []).map((row:any)=>[row.id,row.request_code]));
+      let summary: any = null;
+      if (kind === "initial") {
+        diagnosticStage = "list_revenue_summary";
+        const { data, error } = await caller.rpc("admin_get_revenue_summary");
+        if (error) return json({ error: "revenue_summary_load_failed" }, 500);
+        summary = data ?? {};
+      }
+      const policyRows = policies.data ?? [];
+      const overrideResult = overrideRows.map((r:any)=>({...r,profile:byId.get(r.user_id) ?? null}));
+      const revenueResult = revenueRows.map((r:any)=>({...r,profile:byId.get(r.user_id) ?? null,request_code:requestCodeById.get(r.request_id) ?? null}));
+      const collectionResult = collectionRows.map((row:any) => {
+        const reversal = reversalByCollection.get(row.id);
+        const ledger: any = ledgerById.get(row.revenue_ledger_id);
+        const payment: any = paymentById.get(row.payment_id);
+        return {
+          ...row,
+          reversed_amount_iqd: reversal?.amount_iqd ?? 0,
+          net_amount_iqd: Math.max(0, Number(row.amount_iqd ?? 0) - Number(reversal?.amount_iqd ?? 0)),
+          reversal_reason: reversal?.reason ?? null,
+          reversed_at: reversal?.created_at ?? null,
+          refund_review_pending: ledger?.metadata?.refund_review_pending === true,
+          payment_purpose: payment?.purpose ?? null,
+          payment_provider: payment?.provider ?? null,
+        };
+      });
       return json({
-        summary: summary ?? {},
-        policies: policies.data ?? [],
-        overrides: (overrides.data ?? []).map((r:any)=>({...r,profile:byId.get(r.user_id) ?? null})),
-        revenue: (revenue.data ?? []).map((r:any)=>({...r,profile:byId.get(r.user_id) ?? null,request_code:requestCodeById.get(r.request_id) ?? null})),
-        collections: (collections.data ?? []).map((row:any) => {
-          const reversal = (collectionReversals.data ?? []).find((item:any) => item.revenue_collection_id === row.id);
-          const ledger = (revenue.data ?? []).find((item:any) => item.id === row.revenue_ledger_id);
-          return {
-            ...row,
-            reversed_amount_iqd: reversal?.amount_iqd ?? 0,
-            net_amount_iqd: Math.max(0, Number(row.amount_iqd ?? 0) - Number(reversal?.amount_iqd ?? 0)),
-            reversal_reason: reversal?.reason ?? null,
-            reversed_at: reversal?.created_at ?? null,
-            refund_review_pending: ledger?.metadata?.refund_review_pending === true,
-            payment_purpose: collectionPaymentById.get(row.payment_id)?.purpose ?? null,
-            payment_provider: collectionPaymentById.get(row.payment_id)?.provider ?? null,
-          };
-        }),
+        summary,
+        policies: policyRows,
+        overrides: overrideResult,
+        revenue: revenueResult,
+        collections: collectionResult,
+        policiesHasMore: offset + policyRows.length < (policies.count ?? 0),
+        overridesHasMore: offset + overrideResult.length < (overrides.count ?? 0),
+        revenueHasMore: offset + revenueResult.length < (revenue.count ?? 0),
+        collectionsHasMore: offset + collectionResult.length < (collections.count ?? 0),
+        policiesTotal: policies.count ?? 0,
+        overridesTotal: overrides.count ?? 0,
+        revenueTotal: revenue.count ?? 0,
+        collectionsTotal: collections.count ?? 0,
       });
     }
 

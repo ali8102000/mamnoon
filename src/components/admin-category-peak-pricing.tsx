@@ -33,24 +33,28 @@ export default function AdminCategoryPeakPricing() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [permission, categories, settings] = await Promise.all([
+    const [permission, categoriesFirst, categoriesSecond, settingsFirst, settingsSecond] = await Promise.all([
       (supabase as any).rpc("admin_has_permission", {
         p_permission_key: "pricing.peak.edit",
         p_scope_type: "global",
         p_scope_governorate: null,
       }),
-      (supabase as any).from("services").select("id,slug,name_ar").order("sort_order"),
-      (supabase as any).from("category_peak_pricing_settings").select("*").order("category_label_ar"),
+      (supabase as any).from("services").select("id,slug,name_ar").order("sort_order").range(0, 19),
+      (supabase as any).from("services").select("id,slug,name_ar").order("sort_order").range(20, 39),
+      (supabase as any).from("category_peak_pricing_settings").select("category_key,service_id,category_label_ar,min_surcharge_percent,max_surcharge_percent,mode,enabled,updated_by,updated_at,auto_calculated_percent,active_providers,observed_providers,pending_requests,demand_per_provider,last_reason,last_calculated_at").order("category_label_ar").range(0, 19),
+      (supabase as any).from("category_peak_pricing_settings").select("category_key,service_id,category_label_ar,min_surcharge_percent,max_surcharge_percent,mode,enabled,updated_by,updated_at,auto_calculated_percent,active_providers,observed_providers,pending_requests,demand_per_provider,last_reason,last_calculated_at").order("category_label_ar").range(20, 39),
     ]);
     setAllowed(!permission.error && permission.data === true);
-    if (categories.error) toast.error("تعذّر تحميل فئات الخدمات: " + categories.error.message);
-    if (settings.error) toast.error("تعذّر تحميل إعدادات الذروة: " + settings.error.message);
-    const saved = new Map<string, Row>((settings.data ?? []).map((r: any) => [r.category_key, r]));
+    if (categoriesFirst.error || categoriesSecond.error) toast.error("تعذّر تحميل فئات الخدمات: " + (categoriesFirst.error || categoriesSecond.error).message);
+    if (settingsFirst.error || settingsSecond.error) toast.error("تعذّر تحميل إعدادات الذروة: " + (settingsFirst.error || settingsSecond.error).message);
+    const categoryRows = [...(categoriesFirst.data ?? []), ...(categoriesSecond.data ?? [])];
+    const settingsRows = [...(settingsFirst.data ?? []), ...(settingsSecond.data ?? [])];
+    const saved = new Map<string, Row>(settingsRows.map((r: any) => [r.category_key, r]));
     const all: Row[] = [
       ...TAXI.map(([category_key, category_label_ar]) => saved.get(category_key) ?? ({
         category_key, category_label_ar, min_surcharge_percent: 0, max_surcharge_percent: 0, mode: "off" as const, enabled: false,
       })),
-      ...(categories.data ?? []).map((s: any) => {
+      ...categoryRows.map((s: any) => {
         const category_key = "service:" + s.slug;
         return saved.get(category_key) ?? {
           category_key, category_label_ar: s.name_ar, min_surcharge_percent: 0,

@@ -36,6 +36,8 @@ export const Route = createFileRoute("/friends")({
 function Friends() {
   const { session } = useAuth();
   const [friends, setFriends] = useState<FriendStatus[]>([]);
+  const [hasMoreFriends, setHasMoreFriends] = useState(false);
+  const [loadingMoreFriends, setLoadingMoreFriends] = useState(false);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<any[]>([]);
@@ -45,17 +47,24 @@ function Friends() {
   const getStatusesFn = useServerFn(getFriendsStatuses);
   const searchProfilesFn = useServerFn(searchProfileByPhone);
 
-  const loadFriends = useCallback(async () => {
-    setLoading(true);
+  const loadFriends = useCallback(async (offset = 0, append = false) => {
+    if (append) setLoadingMoreFriends(true); else { setLoading(true); setHasMoreFriends(false); }
     try {
-      const data = await getStatusesFn();
-      setFriends(data as FriendStatus[]);
+      const page = await getStatusesFn({ data: { offset } });
+      setFriends(current => append ? [...current, ...page.friends] : page.friends);
+      setHasMoreFriends(page.hasMore);
     } catch {
       toast.error("Failed to load friends");
+      if (!append) setFriends([]);
     } finally {
       setLoading(false);
+      setLoadingMoreFriends(false);
     }
   }, [getStatusesFn]);
+
+  const loadMoreFriends = () => {
+    if (hasMoreFriends && !loadingMoreFriends) void loadFriends(friends.length, true);
+  };
 
   useEffect(() => {
     loadFriends();
@@ -203,6 +212,7 @@ function Friends() {
                   </div>
                 </div>
               ))}
+              {hasMoreFriends && <Button variant="outline" className="w-full mt-3" disabled={loadingMoreFriends} onClick={loadMoreFriends}>{loadingMoreFriends ? "Loading..." : "Load 20 more friends"}</Button>}
             </div>
           )}
         </CardContent>

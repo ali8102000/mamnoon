@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { compressImage } from "@/lib/image-compression";
 import { Plus, Trash2, RefreshCw, Package } from "lucide-react";
 
 type PartnerType="hotel"|"restaurant"|"store"|"mall";
@@ -7,6 +8,7 @@ type Category={category_key:string;title:string;vertical:string};
 type CatalogItem={id:string;name:string;description:string|null;price_amount:number;currency:"IQD"|"USD";quantity_available:number|null;is_active:boolean;category_key:string|null;image_urls:string[]};
 type Draft={name:string;description:string;price_amount:string;currency:"IQD"|"USD";quantity_available:string};
 const emptyDraft:Draft={name:"",description:"",price_amount:"",currency:"IQD",quantity_available:""};
+const PAGE_SIZE=20;
 export function PartnerCatalogManager({profileId,partnerType,businessVertical="store"}:{profileId:string;partnerType:PartnerType;businessVertical?:"store"|"grocery"|"restaurant"}) {
  const itemType=useMemo(()=>partnerType==="hotel"?"room":partnerType==="restaurant"?"menu_item":"product",[partnerType]);
  const vertical=partnerType==="restaurant"?"restaurant":partnerType==="hotel"?"hotel":businessVertical;
@@ -16,16 +18,20 @@ export function PartnerCatalogManager({profileId,partnerType,businessVertical="s
  const [items,setItems]=useState<CatalogItem[]>([]);
  const [draft,setDraft]=useState<Draft>(emptyDraft);
  const [imageFile,setImageFile]=useState<File|null>(null);
- const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [error,setError]=useState("");
- const load=useCallback(async()=>{
-  setLoading(true);setError("");
+ const [loading,setLoading]=useState(true);const [loadingMore,setLoadingMore]=useState(false);const [hasMore,setHasMore]=useState(false);const [saving,setSaving]=useState(false);const [error,setError]=useState("");
+ const load=useCallback(async(offset=0,append=false)=>{
+  if(append)setLoadingMore(true);else {setLoading(true);setHasMore(false);}
+  setError("");
   const [catRes,itemRes]=await Promise.all([
    vertical?(supabase as any).from("partner_catalog_categories").select("category_key,title,vertical").eq("vertical",vertical).eq("is_active",true).order("sort_order"):Promise.resolve({data:[],error:null}),
-   (supabase as any).from("partner_catalog_items").select("id,name,description,price_amount,currency,quantity_available,is_active,category_key,image_urls").eq("business_profile_id",profileId).eq("item_type",itemType).order("sort_order").order("created_at",{ascending:false})
+   (supabase as any).from("partner_catalog_items").select("id,name,description,price_amount,currency,quantity_available,is_active,category_key,image_urls").eq("business_profile_id",profileId).eq("item_type",itemType).order("sort_order").order("created_at",{ascending:false}).range(offset,offset+PAGE_SIZE-1)
   ]);
   if(catRes.error)setError(catRes.error.message);else {setCategories(catRes.data??[]);if(catRes.data?.length)setCategoryKey(current=>current||catRes.data[0].category_key);}
   if(itemRes.error)setError(itemRes.error.message);
-  setItems((itemRes.data??[]) as CatalogItem[]);setLoading(false);
+  const pageRows=(itemRes.data??[]) as CatalogItem[];
+  setHasMore(pageRows.length===PAGE_SIZE);
+  setItems(current=>append?[...current,...pageRows]:pageRows);
+  setLoading(false);setLoadingMore(false);
  },[profileId,itemType,vertical]);
  useEffect(()=>{void load();},[load]);
  const add=async()=>{
@@ -34,9 +40,10 @@ export function PartnerCatalogManager({profileId,partnerType,businessVertical="s
   setSaving(true);setError("");
   let imageUrls:string[]=[];
   if(imageFile){
-   const safe=imageFile.name.replace(/[^a-zA-Z0-9._-]/g,"-");
+   const optimizedImage=await compressImage(imageFile);
+   const safe=optimizedImage.name.replace(/[^a-zA-Z0-9._-]/g,"-");
    const storagePath=profileId+"/"+Date.now()+"-"+safe;
-   const uploaded=await supabase.storage.from("partner-catalog").upload(storagePath,imageFile,{upsert:false,contentType:imageFile.type});
+   const uploaded=await supabase.storage.from("partner-catalog").upload(storagePath,optimizedImage,{upsert:false,contentType:optimizedImage.type});
    if(uploaded.error){setSaving(false);setError("تعذر رفع الصورة: "+uploaded.error.message);return;}
    imageUrls=[supabase.storage.from("partner-catalog").getPublicUrl(storagePath).data.publicUrl];
   }
@@ -58,6 +65,7 @@ export function PartnerCatalogManager({profileId,partnerType,businessVertical="s
   </div>
   <button type="button" disabled={saving} onClick={()=>void add()} className="w-full rounded-xl bg-primary p-3 text-sm font-black text-primary-foreground disabled:opacity-50"><Plus className="ml-1 inline h-4 w-4"/>{saving?"جارٍ الإضافة...":"إضافة إلى الكتالوج"}</button>
   {error&&<p role="alert" className="rounded-lg bg-red-500/10 p-2 text-xs text-red-700">{error}</p>}
-  {loading?<p className="text-center text-xs text-muted-foreground">جارٍ تحميل العناصر...</p>:items.length===0?<p className="py-3 text-center text-xs text-muted-foreground">ماكو عناصر مضافة لحد الآن.</p>:<div className="space-y-2">{items.map(item=><article key={item.id} className="flex items-center gap-2 rounded-xl border border-border p-3"><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{item.name}</p><p className="text-xs text-muted-foreground">{categoryName(item.category_key)} · {Number(item.price_amount).toLocaleString("en-US")} {item.currency}</p></div><button type="button" onClick={async()=>{const {error}=await (supabase as any).from("partner_catalog_items").update({is_active:!item.is_active,updated_at:new Date().toISOString()}).eq("id",item.id);if(error)setError(error.message);else await load();}} className="rounded-lg border px-2 py-2 text-[11px] font-bold">{item.is_active?"إيقاف":"تفعيل"}</button><button type="button" onClick={()=>void remove(item)} aria-label="حذف العنصر" className="p-2 text-red-600"><Trash2 className="h-4 w-4"/></button></article>)}</div>}
+  {loading?<div className="space-y-2" aria-label="جارٍ تحميل العناصر">{[0,1,2].map(i=><div key={i} className="animate-pulse rounded-xl border border-border p-4 space-y-2"><div className="h-3 w-1/2 rounded bg-muted"/><div className="h-2.5 w-3/4 rounded bg-muted"/></div>)}</div>:items.length===0?<p className="py-3 text-center text-xs text-muted-foreground">ماكو عناصر مضافة لحد الآن.</p>:<div className="space-y-2">{items.map(item=><article key={item.id} className="flex items-center gap-2 rounded-xl border border-border p-3"><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{item.name}</p><p className="text-xs text-muted-foreground">{categoryName(item.category_key)} · {Number(item.price_amount).toLocaleString("en-US")} {item.currency}</p></div><button type="button" onClick={async()=>{const {error}=await (supabase as any).from("partner_catalog_items").update({is_active:!item.is_active,updated_at:new Date().toISOString()}).eq("id",item.id);if(error)setError(error.message);else await load();}} className="rounded-lg border px-2 py-2 text-[11px] font-bold">{item.is_active?"إيقاف":"تفعيل"}</button><button type="button" onClick={()=>void remove(item)} aria-label="حذف العنصر" className="p-2 text-red-600"><Trash2 className="h-4 w-4"/></button></article>)}</div>}
+  {hasMore&&<button type="button" disabled={loadingMore} onClick={()=>void load(items.length,true)} className="w-full rounded-xl border border-primary p-3 text-xs font-black text-primary disabled:opacity-50">{loadingMore?"جارٍ تحميل المزيد...":"تحميل 20 منتجاً إضافياً"}</button>}
  </section>;
 }

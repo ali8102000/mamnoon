@@ -25,39 +25,56 @@ export default function FriendsScreen() {
   const [searchPhone, setSearchPhone] = useState("");
   const [searchResults, setSearchResults] = useState<SearchProfile[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [hasMoreFriends, setHasMoreFriends] = useState(false);
+  const [loadingMoreFriends, setLoadingMoreFriends] = useState(false);
+  const [hasMorePending, setHasMorePending] = useState(false);
+  const [loadingMorePending, setLoadingMorePending] = useState(false);
 
-  const loadFriends = useCallback(async () => {
-    const { data, error } = await supabase.rpc("list_my_friends");
+  const loadFriends = useCallback(async (offset = 0, append = false) => {
+    if (append) setLoadingMoreFriends(true);
+    const { data, error } = await supabase.rpc("list_my_friends_page", { p_limit: 20, p_offset: offset });
     if (error) {
       Alert.alert("تعذر تحميل الأصدقاء", error.message);
+      setLoadingMoreFriends(false);
       return;
     }
-    setFriends(data ?? []);
+    const rows = data ?? [];
+    const page = rows.map(({ total_count: _total, ...friend }: any) => friend) as FriendProfile[];
+    const total = Number(rows[0]?.total_count ?? offset + page.length);
+    setFriends(current => append ? [...current, ...page] : page);
+    setHasMoreFriends(offset + page.length < total);
+    setLoadingMoreFriends(false);
   }, []);
 
-  const loadPending = useCallback(async () => {
-    const { data, error } = await supabase.rpc("list_pending_friend_requests");
+  const loadMoreFriends = () => {
+    if (hasMoreFriends && !loadingMoreFriends) void loadFriends(friends.length, true);
+  };
+
+  const loadPending = useCallback(async (offset = 0, append = false) => {
+    if (append) setLoadingMorePending(true);
+    const { data, error } = await supabase.rpc("list_pending_friend_requests_page", { p_limit: 20, p_offset: offset });
     if (error) {
       Alert.alert("تعذر تحميل طلبات الصداقة", error.message);
+      setLoadingMorePending(false);
       return;
     }
-    setPendingRequests(
-      (data ?? []).map((request: {
-        id: string;
-        sender_id: string;
-        sender_full_name: string | null;
-        sender_phone: string;
-      }) => ({
-        id: request.id,
-        sender_id: request.sender_id,
-        sender: {
-          id: request.sender_id,
-          full_name: request.sender_full_name,
-          phone: request.sender_phone,
-        },
-      })),
-    );
+    const rows = data ?? [];
+    const page = rows.map((request: {
+      id: string; sender_id: string; sender_full_name: string | null; sender_phone: string; total_count: number | string;
+    }) => ({
+      id: request.id,
+      sender_id: request.sender_id,
+      sender: { id: request.sender_id, full_name: request.sender_full_name, phone: request.sender_phone },
+    }));
+    const total = Number(rows[0]?.total_count ?? offset + page.length);
+    setPendingRequests(current => append ? [...current, ...page] : page);
+    setHasMorePending(offset + page.length < total);
+    setLoadingMorePending(false);
   }, []);
+
+  const loadMorePending = () => {
+    if (hasMorePending && !loadingMorePending) void loadPending(pendingRequests.length, true);
+  };
 
   const loadAll = useCallback(async () => {
     await Promise.all([loadFriends(), loadPending()]);
@@ -173,6 +190,7 @@ export default function FriendsScreen() {
                 </TouchableOpacity>
               </View>
             ))}
+            {hasMorePending && <TouchableOpacity style={styles.addBtn} disabled={loadingMorePending} onPress={loadMorePending}><Text style={styles.addBtnText}>{loadingMorePending ? "جارٍ التحميل..." : "تحميل 20 طلباً إضافياً"}</Text></TouchableOpacity>}
           </>
         )}
         <Text style={styles.sectionTitle}>إضافة صديق برقم الهاتف</Text>
@@ -222,6 +240,7 @@ export default function FriendsScreen() {
             </View>
           ))
         )}
+        {hasMoreFriends && <TouchableOpacity style={styles.addBtn} disabled={loadingMoreFriends} onPress={loadMoreFriends}><Text style={styles.addBtnText}>{loadingMoreFriends ? "جارٍ التحميل..." : "تحميل 20 صديقاً إضافياً"}</Text></TouchableOpacity>}
       </ScrollView>
     </View>
   );

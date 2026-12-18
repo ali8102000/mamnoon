@@ -28,9 +28,13 @@ export default function AdminGovernanceScreen() {
   const [canReadAudit, setCanReadAudit] = useState(false);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState("");
+  const [hasMoreAudit, setHasMoreAudit] = useState(false);
+  const [loadingMoreAudit, setLoadingMoreAudit] = useState(false);
   const [staffActivity, setStaffActivity] = useState<StaffActivityRow[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState("");
+  const [hasMoreActivity, setHasMoreActivity] = useState(false);
+  const [loadingMoreActivity, setLoadingMoreActivity] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -89,11 +93,20 @@ export default function AdminGovernanceScreen() {
     void (supabase as any).from("staff_activity_log")
       .select("id,activity,created_at,staff_user_id,actor_user_id,message_id")
       .order("created_at", { ascending: false })
-      .limit(100)
-      .then(({ data, error: queryError }: { data: StaffActivityRow[] | null; error: any }) => {
+      .range(0, 19)
+      .then(async ({ data, error: queryError }: { data: StaffActivityRow[] | null; error: any }) => {
         if (!active) return;
         if (queryError) throw queryError;
-        setStaffActivity(data ?? []);
+        const page = (data ?? []) as StaffActivityRow[];
+        const ids = [...new Set(page.flatMap(row => [row.staff_user_id, row.actor_user_id]))];
+        const { data: profiles } = ids.length
+          ? await (supabase as any).from("profiles").select("id,full_name,email").in("id", ids)
+          : { data: [] };
+        const byId = new Map<string, { full_name?: string | null; email?: string | null }>((profiles ?? []).map((profile: any) => [String(profile.id), { full_name: profile.full_name ?? null, email: profile.email ?? null }]));
+        setStaffActivity(page.map(row => ({
+          ...row, staff: byId.get(row.staff_user_id), actor: byId.get(row.actor_user_id),
+        })));
+        setHasMoreActivity(page.length === 20);
       })
       .catch((e: any) => {
         if (active) setActivityError(String(e?.message || "تعذر تحميل نشاط الموظفين"));
@@ -107,14 +120,48 @@ export default function AdminGovernanceScreen() {
     let active = true;
     setAuditLoading(true);
     setAuditError("");
-    void invoke({ action: "audit_logs", limit: 100 })
-      .then((result) => { if (active) setLogs(result.logs ?? []); })
+    void invoke({ action: "audit_logs", limit: 20, offset: 0 })
+      .then((result) => { if (active) { setLogs(result.logs ?? []); setHasMoreAudit(result.hasMore === true); } })
       .catch((e: any) => {
         if (active) setAuditError(String(e?.message || "تعذر تحميل سجل العمليات"));
       })
       .finally(() => { if (active) setAuditLoading(false); });
     return () => { active = false; };
   }, [tab, canReadAudit, invoke]);
+
+  const loadMoreAudit = async () => {
+    if (!hasMoreAudit || loadingMoreAudit) return;
+    setLoadingMoreAudit(true);
+    try {
+      const result = await invoke({ action: "audit_logs", limit: 20, offset: logs.length });
+      setLogs(current => [...current, ...(result.logs ?? [])]);
+      setHasMoreAudit(result.hasMore === true);
+    } catch (e: any) { setAuditError(String(e?.message || "تعذر تحميل المزيد")); }
+    finally { setLoadingMoreAudit(false); }
+  };
+
+  const loadMoreActivity = async () => {
+    if (!hasMoreActivity || loadingMoreActivity) return;
+    setLoadingMoreActivity(true);
+    try {
+      const { data, error: queryError } = await (supabase as any).from("staff_activity_log")
+        .select("id,activity,created_at,staff_user_id,actor_user_id,message_id")
+        .order("created_at", { ascending: false })
+        .range(staffActivity.length, staffActivity.length + 19);
+      if (queryError) throw queryError;
+      const page = (data ?? []) as StaffActivityRow[];
+      const ids = [...new Set(page.flatMap(row => [row.staff_user_id, row.actor_user_id]))];
+      const { data: profiles } = ids.length
+        ? await (supabase as any).from("profiles").select("id,full_name,email").in("id", ids)
+        : { data: [] };
+      const byId = new Map<string, { full_name?: string | null; email?: string | null }>((profiles ?? []).map((profile: any) => [String(profile.id), { full_name: profile.full_name ?? null, email: profile.email ?? null }]));
+      setStaffActivity(current => [...current, ...page.map(row => ({
+        ...row, staff: byId.get(row.staff_user_id), actor: byId.get(row.actor_user_id),
+      }))]);
+      setHasMoreActivity(page.length === 20);
+    } catch (e: any) { setActivityError(String(e?.message || "تعذر تحميل المزيد")); }
+    finally { setLoadingMoreActivity(false); }
+  };
 
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
   const search = async () => {
@@ -150,7 +197,7 @@ export default function AdminGovernanceScreen() {
     ]);
   };
 
-  if (authLoading || loading) return <View style={s.center}><ActivityIndicator color={palette.brand}/><Text style={s.muted}>جاري تحميل الحماية الإدارية...</Text></View>;
+  if (authLoading || loading) return <View style={s.center}><View style={{width:"78%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2].map(i=><View key={i} style={{width:"100%",height:92,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
   if (!allowed) return <View style={s.center}><Text style={s.title}>غير مصرّح</Text><Text style={s.muted}>هذه الصفحة للموظفين المخوّلين فقط.</Text></View>;
 
   return <View style={s.page}>
@@ -187,7 +234,7 @@ export default function AdminGovernanceScreen() {
       {tab==="activity" && superAdmin && <>
         <Text style={s.title}>سجل نشاط الموظفين</Text>
         {!!activityError && <View style={s.error}><Text style={s.errorText}>{activityError}</Text></View>}
-        {activityLoading && <ActivityIndicator color={palette.brand} />}
+        {activityLoading && <View style={{height:72,borderRadius:12,backgroundColor:palette.surfaceSoft}} />}
         <Text style={s.muted}>آخر {staffActivity.length.toLocaleString("ar-IQ")} نشاط مسجل لخدمة العملاء وتغييرات الرتب، للمدير الأعلى فقط.</Text>
         {staffActivity.map((entry) => <View key={entry.id} style={s.card}>
           <Text style={s.cardTitle}>{({ view_support_message: "شاهد رسالة دعم", reply_support_message: "رد على رسالة دعم", rank_changed: "تغيير رتبة", department_changed: "تغيير قسم", staff_activated: "تفعيل موظف", staff_deactivated: "إيقاف موظف" } as Record<string, string>)[entry.activity] ?? entry.activity}</Text>
@@ -195,12 +242,13 @@ export default function AdminGovernanceScreen() {
           {!!entry.message_id && <Text style={s.muted}>رقم الرسالة: {entry.message_id}</Text>}
           <Text style={s.muted}>{new Date(entry.created_at).toLocaleString("ar-IQ")}</Text>
         </View>)}
+        {hasMoreActivity && <Action label={loadingMoreActivity ? "جارٍ التحميل..." : "تحميل 20 نشاطاً إضافياً"} disabled={loadingMoreActivity} onPress={() => void loadMoreActivity()} />}
         {!staffActivity.length && <Text style={s.muted}>ماكو أنشطة موظفين مسجلة بعد.</Text>}
       </>}
       {tab==="audit" && <>
         <Text style={s.title}>سجل العمليات الإدارية</Text>
         {!!auditError && <View style={s.error}><Text style={s.errorText}>{auditError}</Text></View>}
-        {auditLoading && <ActivityIndicator color={palette.brand} />}
+        {auditLoading && <View style={{height:72,borderRadius:12,backgroundColor:palette.surfaceSoft}} />}
         <Text style={s.muted}>آخر {logs.length} عملية مسجلة. السجل للقراءة فقط من التطبيق.</Text>
         {logs.map((log,i)=><View key={String(log.id||i)} style={s.card}>
           <Text style={s.cardTitle}>{log.action||log.table_name||"عملية إدارية"}</Text>
@@ -210,6 +258,7 @@ export default function AdminGovernanceScreen() {
           {!!log.created_at&&<Text style={s.muted}>{new Date(log.created_at).toLocaleString("ar-IQ")}</Text>}
           {!!log.details&&<Text style={s.detail}>{typeof log.details==="string"?log.details:JSON.stringify(log.details)}</Text>}
         </View>)}
+        {hasMoreAudit && <Action label={loadingMoreAudit ? "جارٍ التحميل..." : "تحميل 20 عملية إضافية"} disabled={loadingMoreAudit} onPress={() => void loadMoreAudit()} />}
         {!logs.length&&<Text style={s.muted}>ماكو عمليات مسجلة أو ما عندك صلاحية عرض السجل.</Text>}
       </>}
     </ScrollView>
@@ -280,15 +329,16 @@ function HierarchicalGovernancePanel() {
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [panelTab,setPanelTab] = useState<"staff"|"permissions"|"delegations"|"approvals"|"pricing">("staff");
+  const [hasMoreGrants,setHasMoreGrants]=useState(false),[hasMoreDelegations,setHasMoreDelegations]=useState(false),[hasMoreApprovals,setHasMoreApprovals]=useState(false),[loadingMorePanel,setLoadingMorePanel]=useState("");
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
       const [staffRes,grantRes,delegationRes,approvalRes] = await Promise.all([
         (supabase as any).rpc("admin_list_managed_staff"),
-        (supabase as any).from("admin_staff_permission_grants").select("id,user_id,permission_key,scope_type,scope_governorate,expires_at,granted_by").is("revoked_at",null).order("created_at",{ascending:false}).limit(100),
+        (supabase as any).from("admin_staff_permission_grants").select("id,user_id,permission_key,scope_type,scope_governorate,expires_at,granted_by").is("revoked_at",null).order("created_at",{ascending:false}).range(0,19),
         (supabase as any).from("admin_staff_delegations").select("id,delegate_id,permission_key,scope_type,scope_governorate,expires_at,delegator_id").is("revoked_at",null).order("created_at",{ascending:false}).limit(100),
-        (supabase as any).from("admin_approval_requests").select("id,requester_id,request_type,target_user_id,scope_type,scope_governorate,payload,status,created_at").eq("status","pending").order("created_at",{ascending:false}).limit(50),
+        (supabase as any).from("admin_approval_requests").select("id,requester_id,request_type,target_user_id,scope_type,scope_governorate,payload,status,created_at").eq("status","pending").order("created_at",{ascending:false}).range(0,19),
       ]);
       if(staffRes.error) throw staffRes.error;
       if(grantRes.error) throw grantRes.error;
@@ -296,10 +346,32 @@ function HierarchicalGovernancePanel() {
       if(approvalRes.error) throw approvalRes.error;
       setStaff(staffRes.data??[]); setGrants(grantRes.data??[]);
       setDelegations(delegationRes.data??[]); setApprovals(approvalRes.data??[]);
+      setHasMoreGrants((grantRes.data??[]).length===20);setHasMoreDelegations((delegationRes.data??[]).length===20);setHasMoreApprovals((approvalRes.data??[]).length===20);
     } catch(e:any) { setError(e?.message||"تعذر تحميل إدارة الموظفين"); }
     finally { setLoading(false); }
   },[]);
   useEffect(()=>{ if(user?.id) void load(); },[user?.id,load]);
+
+  const loadMorePanel = async (kind:"grants"|"delegations"|"approvals") => {
+    if(loadingMorePanel)return;
+    setLoadingMorePanel(kind);
+    try {
+      const offset=kind==="grants"?grants.length:kind==="delegations"?delegations.length:approvals.length;
+      const table=kind==="grants"?"admin_staff_permission_grants":kind==="delegations"?"admin_staff_delegations":"admin_approval_requests";
+      let query=(supabase as any).from(table)
+        .select(kind==="grants"?"id,user_id,permission_key,scope_type,scope_governorate,expires_at,granted_by":kind==="delegations"?"id,delegate_id,permission_key,scope_type,scope_governorate,expires_at,delegator_id":"id,requester_id,request_type,target_user_id,scope_type,scope_governorate,payload,status,created_at")
+        .order("created_at",{ascending:false}).range(offset,offset+19);
+      if(kind==="grants"||kind==="delegations")query=query.is("revoked_at",null);
+      else query=query.eq("status","pending");
+      const {data,error}=await query;
+      if(error)throw error;
+      const page=data??[];
+      if(kind==="grants"){setGrants(current=>[...current,...page]);setHasMoreGrants(page.length===20);}
+      else if(kind==="delegations"){setDelegations(current=>[...current,...page]);setHasMoreDelegations(page.length===20);}
+      else{setApprovals(current=>[...current,...page]);setHasMoreApprovals(page.length===20);}
+    }catch(e:any){Alert.alert("تعذر تحميل المزيد",e?.message||"حاول مرة ثانية");}
+    finally{setLoadingMorePanel("");}
+  };
 
   async function run(action:()=>Promise<any>,success:string) {
     setBusy(true);
@@ -457,7 +529,7 @@ function HierarchicalGovernancePanel() {
           <View style={{flex:1}}><Text style={muted}>{PERMISSIONS.find(x=>x[0]===g.permission_key)?.[1]||g.permission_key} · {g.scope_type==="global"?"كل المحافظات":g.scope_governorate}</Text><Text style={muted}>{g.user_id}</Text></View>
           <TouchableOpacity disabled={busy} onPress={()=>void revokeGrant(g.id)} style={[button,{backgroundColor:palette.danger}]}><Text style={s.buttonText}>سحب</Text></TouchableOpacity>
         </View>)}
-        {!grants.length&&<Text style={muted}>لا توجد صلاحيات إضافية ممنوحة.</Text>}
+        {!grants.length&&<Text style={muted}>لا توجد صلاحيات إضافية ممنوحة.</Text>}{hasMoreGrants&&<TouchableOpacity style={button} disabled={loadingMorePanel!==""} onPress={()=>void loadMorePanel("grants")}><Text style={s.buttonText}>{loadingMorePanel==="grants"?"جارٍ التحميل...":"تحميل 20 صلاحية إضافية"}</Text></TouchableOpacity>}
       </View>
     </>}
 
@@ -468,7 +540,7 @@ function HierarchicalGovernancePanel() {
         <View style={{flex:1}}><Text style={muted}>{PERMISSIONS.find(x=>x[0]===d.permission_key)?.[1]||d.permission_key} · إلى {d.delegate_id}</Text><Text style={muted}>{d.scope_type==="global"?"كل المحافظات":d.scope_governorate} · {d.expires_at?new Date(d.expires_at).toLocaleDateString("ar-IQ"):"بدون انتهاء"}</Text></View>
         <TouchableOpacity disabled={busy} onPress={()=>void revokeDelegation(d.id)} style={[button,{backgroundColor:palette.danger}]}><Text style={s.buttonText}>إلغاء</Text></TouchableOpacity>
       </View>)}
-      {!delegations.length&&<Text style={muted}>لا توجد تفويضات فعّالة.</Text>}
+      {!delegations.length&&<Text style={muted}>لا توجد تفويضات فعّالة.</Text>}{hasMoreDelegations&&<TouchableOpacity style={button} disabled={loadingMorePanel!==""} onPress={()=>void loadMorePanel("delegations")}><Text style={s.buttonText}>{loadingMorePanel==="delegations"?"جارٍ التحميل...":"تحميل 20 تفويضاً إضافياً"}</Text></TouchableOpacity>}
     </View>}
 
     {panelTab==="approvals"&&<View style={card}>
@@ -477,7 +549,7 @@ function HierarchicalGovernancePanel() {
         <Text style={title}>{a.request_type} · {a.scope_type==="global"?"كل المحافظات":a.scope_governorate}</Text><Text style={muted}>مقدم الطلب: {a.requester_id} · {new Date(a.created_at).toLocaleString("ar-IQ")}</Text>
         <View style={{flexDirection:"row",gap:8}}><TouchableOpacity disabled={busy} onPress={()=>void review(a.id,"approved")} style={[button,{flex:1}]}><Text style={s.buttonText}>موافقة</Text></TouchableOpacity><TouchableOpacity disabled={busy} onPress={()=>void review(a.id,"rejected")} style={[button,{flex:1,backgroundColor:palette.danger}]}><Text style={s.buttonText}>رفض</Text></TouchableOpacity></View>
       </View>)}
-      {!approvals.length&&<Text style={muted}>لا توجد طلبات معلقة ضمن صلاحيتك.</Text>}
+      {!approvals.length&&<Text style={muted}>لا توجد طلبات معلقة ضمن صلاحيتك.</Text>}{hasMoreApprovals&&<TouchableOpacity style={button} disabled={loadingMorePanel!==""} onPress={()=>void loadMorePanel("approvals")}><Text style={s.buttonText}>{loadingMorePanel==="approvals"?"جارٍ التحميل...":"تحميل 20 طلب موافقة إضافياً"}</Text></TouchableOpacity>}
     </View>}
 
     {panelTab==="pricing"&&<TaxiPricingPanel />}

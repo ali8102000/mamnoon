@@ -26,6 +26,9 @@ export function NotificationsBell() {
   const { session } = useAuth();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Notif[]>([]);
+  const [notificationOffset, setNotificationOffset] = useState(0);
+  const [hasMoreNotifications, setHasMoreNotifications] = useState(false);
+  const [loadingMoreNotifications, setLoadingMoreNotifications] = useState(false);
   const uid = session?.user.id;
   const [now, setNow] = useState(Date.now());
   const [featured, setFeatured] = useState<Notif | null>(null);
@@ -33,16 +36,37 @@ export function NotificationsBell() {
     if (!uid) return;
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const [{ data, error }, { data: pendingGrant }] = await Promise.all([
-      (supabase as any).from("notifications").select("*").eq("user_id", uid).gte("created_at", since).order("created_at", { ascending: false }).limit(50),
-      (supabase as any).from("notifications").select("*").eq("user_id", uid).eq("type","subscription_granted").is("read_at",null).order("created_at",{ascending:false}).limit(5),
+      (supabase as any).from("notifications").select("id,type,title,body,link,read_at,created_at").eq("user_id", uid).gte("created_at", since).order("created_at", { ascending: false }).range(0, 19),
+      (supabase as any).from("notifications").select("id,type,title,body,link,read_at,created_at").eq("user_id", uid).eq("type","subscription_granted").is("read_at",null).order("created_at",{ascending:false}).limit(5),
     ]);
     if (error) console.warn("[notifications] fetch error:", error.message);
     else {
       const merged = [...(pendingGrant ?? []), ...(data ?? [])].filter((n: Notif, i: number, all: Notif[]) => all.findIndex(x => x.id === n.id) === i).filter((n: Notif) => isImportantNotificationType(n.type));
       setItems(merged);
+      setNotificationOffset((data ?? []).length);
+      setHasMoreNotifications((data ?? []).length === 20);
       setFeatured(current => current && !current.read_at ? current : merged.find((n: Notif) => !n.read_at && (n.type === "subscription_granted" || n.type === "company_announcement")) ?? null);
     }
   }, [uid]);
+
+  async function loadMoreNotifications() {
+    if (!uid || !hasMoreNotifications || loadingMoreNotifications) return;
+    setLoadingMoreNotifications(true);
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { data, error } = await (supabase as any).from("notifications")
+      .select("id,type,title,body,link,read_at,created_at")
+      .eq("user_id", uid).gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .range(notificationOffset, notificationOffset + 19);
+    if (error) toast.error("تعذر تحميل المزيد من الإشعارات: " + error.message);
+    else {
+      const page = (data ?? []).filter((n: Notif) => isImportantNotificationType(n.type));
+      setItems(current => [...current, ...page.filter((n: Notif) => !current.some(existing => existing.id === n.id))]);
+      setNotificationOffset(current => current + (data ?? []).length);
+      setHasMoreNotifications((data ?? []).length === 20);
+    }
+    setLoadingMoreNotifications(false);
+  }
 
   useEffect(() => {
     if (!uid) return;
@@ -177,6 +201,7 @@ export function NotificationsBell() {
                 })}
               </ul>
             )}
+            {hasMoreNotifications && <button type="button" disabled={loadingMoreNotifications} onClick={() => void loadMoreNotifications()} className="mt-3 w-full rounded-xl border border-primary p-3 text-xs font-bold text-primary disabled:opacity-50">{loadingMoreNotifications ? "جارٍ تحميل المزيد..." : "تحميل 20 إشعاراً إضافياً"}</button>}
           </div>
         </div>,
         document.body

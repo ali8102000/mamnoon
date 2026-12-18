@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eye, ImagePlus, LayoutTemplate, Plus, Save, Smartphone, Table2, Trophy, Vote, X, Check, ChevronUp, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { compressImage } from "@/lib/image-compression";
 
 type UiElement = {
   element_key: string; label: string; screen_key: string; placement_key: string;
@@ -32,6 +33,8 @@ const tabs = [
 export default function AdminVisualBuilder() {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("visual");
   const [elements, setElements] = useState<UiElement[]>([]);
+  const [hasMoreElements, setHasMoreElements] = useState(false);
+  const [loadingMoreElements, setLoadingMoreElements] = useState(false);
   const [sections, setSections] = useState<ContentSection[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [legalPages, setLegalPages] = useState<any[]>([]);
@@ -63,16 +66,19 @@ export default function AdminVisualBuilder() {
   const dragState = useRef<{ key: string; pointerX: number; pointerY: number; originX: number; originY: number; moved: boolean } | null>(null);
   const suppressPreviewClick = useRef(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (offset = 0, append = false) => {
+    if (append) setLoadingMoreElements(true); else { setLoading(true); setHasMoreElements(false); }
     const [ui, content, campaign, legal] = await Promise.all([
-      (supabase as any).from("app_ui_elements").select("*").order("sort_order"),
-      (supabase as any).from("app_content_sections").select("*").order("sort_order"),
-      (supabase as any).from("app_campaigns").select("*, app_campaign_options(id,label,sort_order)").order("sort_order").order("created_at", { ascending: false }),
+      (supabase as any).from("app_ui_elements").select("element_key,label,screen_key,placement_key,element_type,action_key,title,subtitle,image_url,icon_name,width_px,height_px,sort_order,is_enabled,is_published,config,published_config").order("sort_order").range(offset, offset + 19),
+      (supabase as any).from("app_content_sections").select("id,title,section_type,placement_key,sort_order,is_enabled,is_published,config,published_config").order("sort_order"),
+      (supabase as any).from("app_campaigns").select("id,campaign_type,title,description,placement_key,starts_at,ends_at,status,result_visibility,sort_order,app_campaign_options(id,label,sort_order)").order("sort_order").order("created_at", { ascending: false }),
       (supabase as any).from("app_legal_pages").select("slug,title,body,is_published").order("slug"),
     ]);
     if (ui.error) setMessage("تعذر تحميل عناصر الواجهة: " + ui.error.message);
-    else setElements((ui.data ?? []) as UiElement[]);
+    const uiPage = (ui.data ?? []) as UiElement[];
+    setElements(current => append ? [...current, ...uiPage] : uiPage);
+    setHasMoreElements(uiPage.length === 20);
+    setLoadingMoreElements(false);
     if (!content.error) setSections((content.data ?? []) as ContentSection[]);
     if (!campaign.error) setCampaigns((campaign.data ?? []) as Campaign[]);
     if (!legal.error) {
@@ -214,9 +220,10 @@ export default function AdminVisualBuilder() {
     if (!file.type.startsWith("image/")) { setMessage("اختار ملف صورة فقط."); return; }
     if (file.size > 8 * 1024 * 1024) { setMessage("حجم الصورة لازم يكون أقل من 8 ميغابايت."); return; }
     setUploading(true);
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+    const optimizedFile = await compressImage(file);
+    const safeName = optimizedFile.name.replace(/[^a-zA-Z0-9._-]/g, "-");
     const path = `${selected.element_key}/${Date.now()}-${safeName}`;
-    const { error } = await supabase.storage.from("app-visuals").upload(path, file, { upsert: true, contentType: file.type });
+    const { error } = await supabase.storage.from("app-visuals").upload(path, optimizedFile, { upsert: true, contentType: optimizedFile.type });
     if (error) setMessage("فشل رفع الصورة: " + error.message);
     else {
       const { data } = supabase.storage.from("app-visuals").getPublicUrl(path);
@@ -258,8 +265,9 @@ export default function AdminVisualBuilder() {
     let campaignImagePath: string | null = null;
     if (campaignImageFile) {
       if (!campaignImageFile.type.startsWith("image/") || campaignImageFile.size > 8 * 1024 * 1024) { setMessage("صورة الاستطلاع لازم تكون صورة وحجمها أقل من 8 ميغابايت."); setSaving(false); return; }
-      campaignImagePath = `campaign-popups/${Date.now()}-${campaignImageFile.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
-      const upload = await supabase.storage.from("app-visuals").upload(campaignImagePath, campaignImageFile, { upsert: false, contentType: campaignImageFile.type });
+      const optimizedCampaignImage = await compressImage(campaignImageFile);
+      campaignImagePath = `campaign-popups/${Date.now()}-${optimizedCampaignImage.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+      const upload = await supabase.storage.from("app-visuals").upload(campaignImagePath, optimizedCampaignImage, { upsert: false, contentType: optimizedCampaignImage.type });
       if (upload.error) { setMessage("تعذر رفع صورة الاستطلاع: " + upload.error.message); setSaving(false); return; }
       campaignImageUrl = supabase.storage.from("app-visuals").getPublicUrl(campaignImagePath).data.publicUrl;
     }
@@ -315,7 +323,7 @@ export default function AdminVisualBuilder() {
 
   const selectedPublished = useMemo(() => Boolean(selected?.is_published), [selected]);
 
-  if (loading) return <div className="grid min-h-72 place-items-center text-sm text-muted-foreground">جاري تحميل محرر التطبيق...</div>;
+  if (loading) return <div className="space-y-4" aria-label="جارٍ تحميل محرر التطبيق"><div className="h-8 w-1/3 animate-pulse rounded-lg bg-muted"/><div className="flex gap-2">{[0,1,2,3].map(i=><div key={i} className="h-10 w-28 animate-pulse rounded-xl bg-muted"/>)}</div><div className="grid gap-3 md:grid-cols-2">{[0,1,2,3].map(i=><div key={i} className="animate-pulse space-y-3 rounded-2xl border border-border p-4"><div className="h-24 rounded-xl bg-muted"/><div className="h-4 w-2/3 rounded bg-muted"/><div className="h-3 w-full rounded bg-muted"/></div>)}</div></div>;
 
   return (
     <div dir="rtl" className="space-y-5">
@@ -413,6 +421,7 @@ export default function AdminVisualBuilder() {
                     <span className="text-primary">تعديل ←</span>
                   </button>)}
                 </div>
+                {hasMoreElements && <button type="button" disabled={loadingMoreElements} onClick={() => void load(elements.length, true)} className="mt-3 w-full rounded-xl border border-primary p-3 text-xs font-black text-primary disabled:opacity-50">{loadingMoreElements ? "جارٍ تحميل المزيد..." : "تحميل 20 عنصراً إضافياً"}</button>}
               </div>
             </div>
           </section>
