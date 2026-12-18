@@ -25,6 +25,7 @@ import { NativeBottomNavigation } from "@/components/native-bottom-navigation";
 import { palette } from "@/styles/theme";
 import { loadNotificationPreferences, setNotificationPreferences } from "@/lib/notification-sound";
 import { AppErrorBoundary } from "@/components/app-error-boundary";
+import { StartupSkeleton, StartupLoadingOverlay } from "@/components/startup-skeleton";
 import { APP_VARIANT } from "@/lib/app-variant";
 
 I18nManager.forceRTL(true);
@@ -236,7 +237,7 @@ function ApplicationBackdrop() {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [fontsLoaded, fontError] = useFonts({ Tajawal_400Regular, Tajawal_500Medium, Tajawal_700Bold, Tajawal_800ExtraBold, Tajawal_900Black });
-  if (!fontsLoaded && !fontError) return null;
+  if (!fontsLoaded && !fontError) return <StartupSkeleton />;
   if (fontsLoaded) {
     (Text as any).defaultProps = { ...(Text as any).defaultProps, style: [{ fontFamily: "Tajawal_400Regular" }, (Text as any).defaultProps?.style] };
     (TextInput as any).defaultProps = { ...(TextInput as any).defaultProps, style: [{ fontFamily: "Tajawal_400Regular" }, (TextInput as any).defaultProps?.style] };
@@ -283,6 +284,7 @@ export default function RootLayout() {
             <Stack.Screen name="forgot-password" />
             <Stack.Screen name="reset-password" />
           </Stack>
+          <StartupLoadingOverlay />
           <NativeBottomNavigation />
           <IncomingRequestModal />
           <RegionalServiceBanner />
