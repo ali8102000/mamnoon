@@ -18,6 +18,7 @@ import {
 import MapView, { Circle, Marker, Polyline, type MapViewHandle } from "@/components/mamnoon-map";
 import { LinearGradient } from "expo-linear-gradient";
 import { SvgUri } from "react-native-svg";
+import Svg, { Circle as SvgCircle, Defs as SvgDefs, Ellipse as SvgEllipse, LinearGradient as SvgLinearGradient, Path as SvgPath, Rect as SvgRect, Stop as SvgStop } from "react-native-svg";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
@@ -109,6 +110,56 @@ const SERVICE_IMAGES: Record<string, number> = {
   general: service_general,
 }
 
+function SearchingMapArtwork() {
+  const rotation = useSharedValue(-18);
+  useEffect(() => {
+    rotation.value = withRepeat(withTiming(18, { duration: 1250, easing: Easing.inOut(Easing.ease) }), -1, true);
+    return () => { rotation.value = 0; };
+  }, [rotation]);
+  const lensStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotation.value}deg` }],
+  }));
+  return (
+    <View style={{ width: "100%", height: 218, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={286} height={206} viewBox="0 0 286 206">
+        <SvgDefs>
+          <SvgLinearGradient id="searchMapPaper" x1="0%" y1="0%" x2="100%" y2="100%">
+            <SvgStop offset="0%" stopColor="#F7F8F8" /><SvgStop offset="100%" stopColor="#B9C0C2" />
+          </SvgLinearGradient>
+          <SvgLinearGradient id="searchMapRoad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <SvgStop offset="0%" stopColor="#FFFFFF" /><SvgStop offset="100%" stopColor="#D6DDDE" />
+          </SvgLinearGradient>
+          <SvgLinearGradient id="searchMapLens" x1="0%" y1="0%" x2="100%" y2="100%">
+            <SvgStop offset="0%" stopColor="#B5F4E5" stopOpacity="0.86" /><SvgStop offset="100%" stopColor="#2CA9A0" stopOpacity="0.58" />
+          </SvgLinearGradient>
+        </SvgDefs>
+        <SvgEllipse cx="143" cy="188" rx="106" ry="10" fill="#64748B" opacity={0.18} />
+        <SvgPath d="M28 53L216 17L260 148L69 187Z" fill="#7A8588" opacity={0.25} />
+        <SvgPath d="M20 43L210 8L255 137L65 176Z" fill="url(#searchMapPaper)" stroke="#9AA5A8" strokeWidth={2} />
+        <SvgPath d="M28 67L218 31M39 100L229 64M50 133L240 97M82 36L124 165M145 24L187 153M193 15L235 143" stroke="#FFFFFF" strokeWidth={7} strokeLinecap="round" opacity={0.96} />
+        <SvgPath d="M32 116L223 80M56 151L247 115" stroke="#CBD3D5" strokeWidth={2.5} />
+        <SvgPath d="M76 50L111 44L122 75L87 82ZM158 95L190 89L201 120L169 127Z" fill="#AEB8BA" stroke="#EEF1F1" strokeWidth={2} />
+        <SvgPath d="M103 112L136 106L148 139L115 145Z" fill="#20B68C" opacity={0.95} />
+        <SvgPath d="M177 43L202 38L211 62L186 67Z" fill="#42B8D7" opacity={0.9} />
+        <SvgCircle cx="145" cy="89" r="6" fill="#0B7658" stroke="#FFFFFF" strokeWidth={3} />
+        <SvgPath d="M145 82L145 68" stroke="#0B7658" strokeWidth={2.5} strokeLinecap="round" />
+        <SvgRect x="12" y="28" width="10" height="133" rx="5" fill="#899497" opacity={0.8} transform="rotate(-10 12 28)" />
+        <SvgRect x="250" y="17" width="10" height="133" rx="5" fill="#899497" opacity={0.8} transform="rotate(-10 250 17)" />
+      </Svg>
+      <Animated.View style={[{ position: "absolute", width: 126, height: 126, top: 30, left: "51%", marginLeft: -8, alignItems: "center", justifyContent: "center" }, lensStyle]}>
+        <Svg width={126} height={126} viewBox="0 0 126 126">
+          <SvgEllipse cx="59" cy="57" rx="43" ry="43" fill="#0F172A" opacity={0.16} />
+          <SvgCircle cx="55" cy="52" r="39" fill="url(#searchMapLens)" stroke="#65777B" strokeWidth={8} />
+          <SvgCircle cx="55" cy="52" r="33" fill="none" stroke="#F8FAFC" strokeWidth={2.5} opacity={0.9} />
+          <SvgPath d="M83 81L113 111" stroke="#475569" strokeWidth={15} strokeLinecap="round" />
+          <SvgPath d="M80 78L109 107" stroke="#CBD5E1" strokeWidth={8} strokeLinecap="round" />
+          <SvgPath d="M30 31C39 19 54 15 68 20" stroke="#FFFFFF" strokeWidth={4} strokeLinecap="round" opacity={0.8} />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+}
+
 type Coordinates = { latitude: number; longitude: number; heading?: number | null; updatedAt?: string };
 type RequestRecord = {
   id: string;
@@ -132,6 +183,7 @@ type RequestRecord = {
   work_description: string | null;
   workers_count: number | null;
   services: { name_ar: string; slug: string } | null;
+  service_id?: string | null;
   pickup_lat: number | null;
   pickup_lng: number | null;
   dest_lat: number | null;
@@ -147,6 +199,8 @@ type RequestRecord = {
   distance_km?: number | null;
   taxi_urgency_enabled?: boolean;
   taxi_urgency_percent?: number | null;
+  service_urgency_enabled?: boolean;
+  large_vehicle_urgency_enabled?: boolean;
 };
 type ChatMessage = {
   id: string;
@@ -205,11 +259,55 @@ function TaxiCarMarker({ coordinate, heading, imageSource, imageUri }: { coordin
 }
 
 
-function LocationTargetMarker({ coordinate, title }: { coordinate: Coordinates; title: string }) {
+function NearbyProviderGlyph({ modelType, id }: { modelType: string; id: string }) {
+  const gradientId = `nearby-car-${id.replace(/[^a-zA-Z0-9]/g, "")}`;
+  if (modelType === "worker") {
+    return (
+      <Svg width={42} height={42} viewBox="0 0 42 42">
+        <SvgDefs><SvgLinearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%"><SvgStop offset="0%" stopColor="#63D6B0" /><SvgStop offset="100%" stopColor="#087653" /></SvgLinearGradient></SvgDefs>
+        <SvgEllipse cx="21" cy="38" rx="13" ry="3" fill="#0F172A" opacity={0.2} />
+        <SvgCircle cx="21" cy="21" r="18" fill={`url(#${gradientId})`} stroke="#FFFFFF" strokeWidth={3} />
+        <SvgCircle cx="21" cy="14" r="5" fill="#FFFFFF" />
+        <SvgPath d="M11 31C12 24 16 21 21 21C26 21 30 24 31 31" fill="#FFFFFF" />
+      </Svg>
+    );
+  }
   return (
-    <Marker coordinate={coordinate} title={title} anchor={{ x: 0.5, y: 1 }}>
-      <View style={styles.endpointPin}>
-        <View style={styles.endpointPinCore}><View style={styles.endpointPinDot} /></View>
+    <Svg width={46} height={42} viewBox="0 0 46 42">
+      <SvgDefs><SvgLinearGradient id={gradientId} x1="0%" y1="0%" x2="0%" y2="100%"><SvgStop offset="0%" stopColor="#FFFFFF" /><SvgStop offset="45%" stopColor="#C9D8D6" /><SvgStop offset="100%" stopColor="#637C78" /></SvgLinearGradient></SvgDefs>
+      <SvgEllipse cx="23" cy="37" rx="18" ry="4" fill="#0F172A" opacity={0.24} />
+      <SvgRect x="6" y="9" width="5" height="10" rx="2" fill="#24333A" />
+      <SvgRect x="35" y="9" width="5" height="10" rx="2" fill="#24333A" />
+      <SvgRect x="6" y="24" width="5" height="9" rx="2" fill="#24333A" />
+      <SvgRect x="35" y="24" width="5" height="9" rx="2" fill="#24333A" />
+      <SvgPath d="M13 5Q23 1 33 5L38 13L39 28Q23 36 7 28L8 13Z" fill={`url(#${gradientId})`} stroke="#526A66" strokeWidth={1.2} />
+      <SvgPath d="M14 8Q23 5 32 8L34 16H12Z" fill="#274B55" stroke="#E8F7F4" strokeWidth={1} />
+      <SvgPath d="M12 18H34L35 26Q23 31 11 26Z" fill="#DCE8E6" stroke="#829A95" strokeWidth={0.8} />
+      <SvgPath d="M14 19H32L31 24H15Z" fill="#41656A" />
+      <SvgPath d="M11 11L14 7M35 11L32 7" stroke="#FFFFFF" strokeWidth={1.5} strokeLinecap="round" opacity={0.9} />
+      <SvgRect x="9" y="12" width="3" height="4" rx="1" fill="#FDE68A" />
+      <SvgRect x="34" y="12" width="3" height="4" rx="1" fill="#FDE68A" />
+    </Svg>
+  );
+}
+
+function LocationTargetMarker({ coordinate, title, kind = "customer" }: { coordinate: Coordinates; title: string; kind?: "customer" | "provider" }) {
+  const isProvider = kind === "provider";
+  const main = isProvider ? "#087653" : "#2563EB";
+  const light = isProvider ? "#8BE3C2" : "#93C5FD";
+  return (
+    <Marker coordinate={coordinate} title={title} anchor={{ x: 0.5, y: 0.88 }} tracksViewChanges>
+      <View style={{ width: 54, height: 62, alignItems: "center", justifyContent: "flex-start" }}>
+        <View style={{ position: "absolute", top: 42, width: 27, height: 8, borderRadius: 14, backgroundColor: "#0F172A", opacity: 0.2 }} />
+        <View style={{ width: 46, height: 46, borderRadius: 18, backgroundColor: main, borderWidth: 2.5, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 10, shadowColor: "#0F172A", shadowOpacity: 0.28, shadowRadius: 5, shadowOffset: { width: 0, height: 3 } }}>
+          <View style={{ position: "absolute", top: 3, left: 5, right: 5, height: 14, borderRadius: 12, backgroundColor: light, opacity: 0.75 }} />
+          <Svg width={31} height={31} viewBox="0 0 31 31">
+            <SvgCircle cx="15.5" cy="10" r="5.2" fill="#FFFFFF" />
+            <SvgPath d="M5.5 26C6.2 18.8 10 15.5 15.5 15.5C21 15.5 24.8 18.8 25.5 26Z" fill="#FFFFFF" />
+            <SvgPath d="M10.5 7.5C11.5 3.4 19.5 3.4 20.5 7.5" fill="none" stroke={light} strokeWidth="1.8" strokeLinecap="round" />
+          </Svg>
+        </View>
+        <View style={{ width: 10, height: 10, marginTop: -3, backgroundColor: main, borderRightWidth: 2, borderBottomWidth: 2, borderColor: "#FFFFFF", transform: [{ rotate: "45deg" }] }} />
       </View>
     </Marker>
   );
@@ -307,6 +405,7 @@ export default function RequestDetail() {
   const [cancelReason, setCancelReason] = useState("");
   const [cancelOtherReason, setCancelOtherReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
+  const [urgentSearchBusy, setUrgentSearchBusy] = useState(false);
   const [cancelError, setCancelError] = useState("");
   const [showReportForm, setShowReportForm] = useState(false);
   const [reportReason, setReportReason] = useState("مشكلة أثناء الرحلة أو الخدمة");
@@ -319,6 +418,7 @@ export default function RequestDetail() {
   const [paymentGatewayEnabled, setPaymentGatewayEnabled] = useState(false);
   const [dispatchClock, setDispatchClock] = useState(Date.now());
   const [searchSweepRadius, setSearchSweepRadius] = useState(180);
+  const [nearbyProviderPins, setNearbyProviderPins] = useState<Array<{ pin_id: string; lat: number; lng: number; heading: number | null; model_type: string }>>([]);
   const [urgencyAllowed, setUrgencyAllowed] = useState(false);
   const [urgencyBusy, setUrgencyBusy] = useState(false);
 
@@ -347,11 +447,55 @@ export default function RequestDetail() {
     (request.type === "taxi" || request.type === "service")
   );
   const showRequestMap = acceptedMapMode || searchingMapMode;
+  const customerSearchScreen = Boolean(searchingMapMode && isCustomer);
   useEffect(() => {
     if (!searchingMapMode) return;
     const timer = setInterval(() => setSearchSweepRadius((radius) => radius >= 2200 ? 180 : radius + 140), 180);
     return () => clearInterval(timer);
   }, [searchingMapMode, request?.id]);
+
+  // Anonymous nearby-provider map pins: the RPC returns hashed pin IDs only.
+  // Polling is used because provider_presence_roles is not in supabase_realtime.
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const loadNearbyPins = async () => {
+      if (!searchingMapMode || !isCustomer || request?.pickup_lat == null || request?.pickup_lng == null) {
+        if (active) setNearbyProviderPins([]);
+        return;
+      }
+      const category = request.type === "taxi" ? request.vehicle_category ?? null : null;
+      const radius = request.type === "taxi" && category !== "large" ? 5 : 25;
+      const { data, error } = await (supabase as any).rpc("find_nearby_provider_map_pins", {
+        _lat: request.pickup_lat,
+        _lng: request.pickup_lng,
+        _type: request.type === "taxi" ? "taxi" : "service",
+        _category: category,
+        _service_id: request.type === "service" ? request.service_id ?? null : null,
+        _radius_km: radius,
+        _limit: 30,
+      });
+      if (!active) return;
+      if (error) {
+        console.warn("[nearby provider map pins] load failed:", error.message);
+        setNearbyProviderPins([]);
+        return;
+      }
+      const pins = Array.isArray(data) ? data.filter((pin: any) =>
+        Number.isFinite(Number(pin.lat)) && Number.isFinite(Number(pin.lng))
+      ).map((pin: any) => ({
+        pin_id: String(pin.pin_id),
+        lat: Number(pin.lat),
+        lng: Number(pin.lng),
+        heading: Number.isFinite(Number(pin.heading)) ? Number(pin.heading) : null,
+        model_type: String(pin.model_type ?? "taxi"),
+      })) : [];
+      setNearbyProviderPins(pins);
+    };
+    void loadNearbyPins();
+    if (searchingMapMode && isCustomer) timer = setInterval(() => { void loadNearbyPins(); }, 15000);
+    return () => { active = false; if (timer) clearInterval(timer); };
+  }, [searchingMapMode, isCustomer, request?.id, request?.pickup_lat, request?.pickup_lng, request?.type, request?.vehicle_category, request?.service_id]);
   const providerLiveLocation = isCustomer ? otherLocation : myLocation;
   useEffect(() => {
     setTrackingSheetExpanded(false);
@@ -438,7 +582,7 @@ export default function RequestDetail() {
     const { data, error } = await (supabase as any)
       .from("service_requests")
       .select(
-        "id, provider_id, provider_role, customer_id, status, type, pickup_text, dest_text, price_estimate, customer_payable, payment_method, customer_price, pricing_mode, work_hours, work_description, workers_count, taxi_urgency_enabled, taxi_urgency_percent, services(name_ar, slug), pickup_lat, pickup_lng, dest_lat, dest_lng, vehicle_category, vehicle_type, notes, attachment_path, created_at, searching_started_at, provider_arrived_at, cancellation_reason, distance_km, urgency_base_price, urgency_multiplier, urgency_percent, urgency_amount, staffing_search_paused_at, cash_change_iqd, coupon_discount",
+        "id, provider_id, provider_role, customer_id, status, type, pickup_text, dest_text, price_estimate, customer_payable, payment_method, customer_price, pricing_mode, work_hours, work_description, workers_count, taxi_urgency_enabled, taxi_urgency_percent, service_urgency_enabled, large_vehicle_urgency_enabled, services(name_ar, slug), service_id, pickup_lat, pickup_lng, dest_lat, dest_lng, vehicle_category, vehicle_type, notes, attachment_path, created_at, searching_started_at, provider_arrived_at, cancellation_reason, distance_km, urgency_base_price, urgency_multiplier, urgency_percent, urgency_amount, staffing_search_paused_at, cash_change_iqd, coupon_discount",
       )
       .eq("id", id)
       .maybeSingle();
@@ -1871,6 +2015,17 @@ export default function RequestDetail() {
               </>
             )}
             
+            {customerSearchScreen && nearbyProviderPins.map((pin) => (
+              <Marker
+                key={pin.pin_id}
+                coordinate={{ latitude: pin.lat, longitude: pin.lng }}
+                rotation={pin.heading ?? 0}
+                flat
+                anchor={{ x: 0.5, y: 0.5 }}
+              >
+                <NearbyProviderGlyph modelType={pin.model_type} id={pin.pin_id} />
+              </Marker>
+            ))}
             {request.type === "taxi" ? (
               <>
                 {request.pickup_lat != null && request.pickup_lng != null && (
@@ -1892,7 +2047,7 @@ export default function RequestDetail() {
                   />
                 )}
                 {(isProvider ? otherLocation : myLocation) && (
-                  <LocationTargetMarker coordinate={(isProvider ? otherLocation : myLocation)!} title={isProvider ? "موقع الزبون" : "موقعك"} />
+                  <LocationTargetMarker coordinate={(isProvider ? otherLocation : myLocation)!} title={isProvider ? "موقع الزبون" : "موقعك"} kind={isProvider ? "customer" : "provider"} />
                 )}
               </>
             ) : (
@@ -1920,6 +2075,52 @@ export default function RequestDetail() {
             )}
           </MapView>
         )}
+        {customerSearchScreen && (
+          <View style={styles.customerSearchPanel}>
+            <View style={styles.customerSearchHandle} />
+            <SearchingMapArtwork />
+            <Text style={styles.customerSearchTitle}>
+              {request.type === "taxi" ? "البحث عن أقرب سائق" : `البحث عن أقرب ${request.services?.name_ar || "مقدم خدمة"}`}
+            </Text>
+            <Text style={styles.customerSearchSubtitle}>
+              نبحث عن مزوّد متاح بالقرب من موقعك، وسنخبرك فور وصول أول عرض.
+            </Text>
+            <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
+            <Text style={styles.customerSearchHint}>جاري البحث ضمن محيط موقعك…</Text>
+            <TouchableOpacity
+              activeOpacity={0.88}
+              disabled={urgentSearchBusy || Boolean(request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled)}
+              onPress={async () => {
+                if (!request || urgentSearchBusy) return;
+                setUrgentSearchBusy(true);
+                const urgencyField = request.type === "taxi"
+                  ? request.vehicle_category === "large" ? "large_vehicle_urgency_enabled" : "taxi_urgency_enabled"
+                  : "service_urgency_enabled";
+                try {
+                  const { error } = await (supabase as any).from("service_requests")
+                    .update({ [urgencyField]: true })
+                    .eq("id", request.id)
+                    .eq("customer_id", user?.id);
+                  if (error) throw error;
+                  await loadRequest();
+                  Alert.alert("تم تفعيل الاستعجال", "تم تحديث طلبك بعلامة الاستعجال.");
+                } catch (error: any) {
+                  Alert.alert("تعذر تفعيل الاستعجال", error?.message || "حاول مرة ثانية.");
+                } finally {
+                  setUrgentSearchBusy(false);
+                }
+              }}
+              style={[styles.customerUrgentButton, (urgentSearchBusy || request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) && { opacity: 0.58 }]}
+            >
+              <Text style={styles.customerUrgentButtonText}>
+                {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setShowCancelSheet(true)} style={styles.customerCancelSearch}>
+              <Text style={styles.customerCancelSearchText}>إلغاء البحث</Text>
+            </TouchableOpacity>
+          </View>
+        )}
         {acceptedMapMode && (
           <TouchableOpacity
             onPress={() => setMapFollowEnabled(true)}
@@ -1929,18 +2130,18 @@ export default function RequestDetail() {
             <Text style={{ color: "#0B63CE", fontSize: 26, fontWeight: "900" }}>◎</Text>
           </TouchableOpacity>
         )}
-        <View style={[styles.header, acceptedMapMode && styles.headerOnMap]}>
+        {!customerSearchScreen && (<View style={[styles.header, acceptedMapMode && styles.headerOnMap]}>
 
           <TouchableOpacity onPress={() => router.back()}>
             <Text style={styles.backBtn}>→</Text>
           </TouchableOpacity>
           <View style={{ alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, flex: 1 }}><Text style={styles.headerTitle}>{request.type === "service" && request.status === "accepted" && remainingPeopleCount > 0 ? "اكتفى الزبون بالعدد المتوفر" : statusLabel[request.status] || request.status}</Text>{request.type === "taxi" && isCustomer && request.status === "accepted" && <Text style={styles.acceptedHint}>{otherLocation && request.pickup_lat != null && request.pickup_lng != null && (() => { const rad = (value: number) => value * Math.PI / 180; const dLat = rad(otherLocation.latitude - request.pickup_lat!); const dLng = rad(otherLocation.longitude - request.pickup_lng!); const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(request.pickup_lat!)) * Math.cos(rad(otherLocation.latitude)) * Math.sin(dLng / 2) ** 2; const meters = 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)); return !driverLocationFresh ? "بانتظار تحديث موقع السائق" : meters <= 50 ? "انا في نقطة الانطلاق" : driverEtaMinutes != null && driverEtaMinutes <= 2 ? "دقيقتين واوصل" : driverEtaMinutes != null ? `باقي ${driverEtaMinutes} دقيقة واوصل` : "الكابتن متجه إليك"; })()}</Text>}</View>
           <View style={{ width: 30 }} />
-        </View>
-        <View style={{ paddingHorizontal: 16, paddingVertical: 7, backgroundColor: acceptedMapMode ? "rgba(7,21,37,0.88)" : palette.surface, borderBottomWidth: 1, borderBottomColor: palette.line }}>
+        </View>)}
+        {!customerSearchScreen && (<View style={{ paddingHorizontal: 16, paddingVertical: 7, backgroundColor: acceptedMapMode ? "rgba(7,21,37,0.88)" : palette.surface, borderBottomWidth: 1, borderBottomColor: palette.line }}>
           <Text style={{ color: acceptedMapMode ? "#FFFFFF" : palette.ink, fontSize: 11, fontWeight: "900", textAlign: "center", writingDirection: "ltr" }}>رقم الطلب: {request.request_code || request.id.slice(0, 8).toUpperCase()}</Text>
-        </View>
-        {(!acceptedMapMode || trackingSheetExpanded) && (
+        </View>)}
+        {!customerSearchScreen && (!acceptedMapMode || trackingSheetExpanded) && (
         <ScrollView
           ref={scrollRef}
           style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll]}
@@ -2770,6 +2971,17 @@ const styles = StyleSheet.create({
   chatToggleText: { color: palette.ink, fontWeight: "900", fontSize: 12 },
   soundToggleButton: { width: 48, height: 48, minHeight: 48, borderWidth: 1, borderColor: palette.line, borderRadius: 16, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center" },
   soundToggleText: { fontSize: 18 },
+  customerSearchPanel: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: "54%", backgroundColor: "#FFFFFF", borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 10, paddingBottom: Platform.OS === "android" ? 28 : 34, alignItems: "center", zIndex: 40, elevation: 24, shadowColor: "#0F172A", shadowOpacity: 0.12, shadowRadius: 16 },
+  customerSearchHandle: { width: 42, height: 5, borderRadius: 5, backgroundColor: "#CBD5E1", marginBottom: 4 },
+  customerSearchTitle: { color: "#111827", fontSize: 25, fontWeight: "900", textAlign: "center", marginTop: 2 },
+  customerSearchSubtitle: { color: "#64748B", fontSize: 13, lineHeight: 20, textAlign: "center", marginTop: 7, paddingHorizontal: 8 },
+  customerSearchProgressTrack: { width: "72%", height: 5, backgroundColor: "#E8F2EE", borderRadius: 8, marginTop: 18, overflow: "hidden" },
+  customerSearchProgress: { width: "42%", height: 5, backgroundColor: "#0D9B70", borderRadius: 8 },
+  customerSearchHint: { color: "#0D8060", fontSize: 12, fontWeight: "700", marginTop: 8 },
+  customerUrgentButton: { width: "100%", backgroundColor: "#063D32", borderRadius: 15, paddingVertical: 16, alignItems: "center", justifyContent: "center", marginTop: 18 },
+  customerUrgentButtonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "900" },
+  customerCancelSearch: { paddingVertical: 12, paddingHorizontal: 24, marginTop: 2 },
+  customerCancelSearchText: { color: "#64748B", fontSize: 13, fontWeight: "700" },
   largeOffersCard: { backgroundColor: palette.surface, borderRadius: radius.lg, padding: 15, marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderColor: palette.gold },
   largeOffersTitle: { fontSize: 16, fontWeight: "900", color: palette.brand, marginBottom: 10, textAlign: "right" },
   largeOffersEmpty: { fontSize: 12, color: palette.muted, textAlign: "right", marginBottom: 8 },
