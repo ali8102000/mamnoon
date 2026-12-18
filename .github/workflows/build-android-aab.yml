@@ -153,6 +153,16 @@ jobs:
           test -s assets/mamnoon-launch.png
           file assets/mamnoon-launch.png
 
+      - name: Prepare configured Android splash image
+        run: |
+          set -euo pipefail
+          mkdir -p assets/brand
+          if [ ! -s assets/brand/mamnoon-splash.png ]; then
+            cp assets/mamnoon-launch.png assets/brand/mamnoon-splash.png
+          fi
+          test -s assets/brand/mamnoon-splash.png
+          file assets/brand/mamnoon-splash.png
+
       - name: Apply requested versionCode
         if: ${{ inputs.version_code != '' }}
         run: |
