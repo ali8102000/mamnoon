@@ -18,6 +18,7 @@ import {
 import MapView, { Circle, Marker, Polyline, type MapViewHandle } from "@/components/mamnoon-map";
 import { LinearGradient } from "expo-linear-gradient";
 import { SvgUri } from "react-native-svg";
+import Svg, { Circle as SvgCircle, Defs as SvgDefs, Ellipse as SvgEllipse, LinearGradient as SvgLinearGradient, Path as SvgPath, Rect as SvgRect, Stop as SvgStop } from "react-native-svg";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
@@ -109,6 +110,56 @@ const SERVICE_IMAGES: Record<string, number> = {
   general: service_general,
 }
 
+function SearchingMapArtwork() {
+  const rotation = useSharedValue(-18);
+  useEffect(() => {
+    rotation.value = withRepeat(withTiming(18, { duration: 1250, easing: Easing.inOut(Easing.ease) }), -1, true);
+    return () => { rotation.value = 0; };
+  }, [rotation]);
+  const lensStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotation.value}deg` }],
+  }));
+  return (
+    <View style={{ width: "100%", height: 218, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={286} height={206} viewBox="0 0 286 206">
+        <SvgDefs>
+          <SvgLinearGradient id="searchMapPaper" x1="0%" y1="0%" x2="100%" y2="100%">
+            <SvgStop offset="0%" stopColor="#F7F8F8" /><SvgStop offset="100%" stopColor="#B9C0C2" />
+          </SvgLinearGradient>
+          <SvgLinearGradient id="searchMapRoad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <SvgStop offset="0%" stopColor="#FFFFFF" /><SvgStop offset="100%" stopColor="#D6DDDE" />
+          </SvgLinearGradient>
+          <SvgLinearGradient id="searchMapLens" x1="0%" y1="0%" x2="100%" y2="100%">
+            <SvgStop offset="0%" stopColor="#B5F4E5" stopOpacity="0.86" /><SvgStop offset="100%" stopColor="#2CA9A0" stopOpacity="0.58" />
+          </SvgLinearGradient>
+        </SvgDefs>
+        <SvgEllipse cx="143" cy="188" rx="106" ry="10" fill="#64748B" opacity={0.18} />
+        <SvgPath d="M28 53L216 17L260 148L69 187Z" fill="#7A8588" opacity={0.25} />
+        <SvgPath d="M20 43L210 8L255 137L65 176Z" fill="url(#searchMapPaper)" stroke="#9AA5A8" strokeWidth={2} />
+        <SvgPath d="M28 67L218 31M39 100L229 64M50 133L240 97M82 36L124 165M145 24L187 153M193 15L235 143" stroke="#FFFFFF" strokeWidth={7} strokeLinecap="round" opacity={0.96} />
+        <SvgPath d="M32 116L223 80M56 151L247 115" stroke="#CBD3D5" strokeWidth={2.5} />
+        <SvgPath d="M76 50L111 44L122 75L87 82ZM158 95L190 89L201 120L169 127Z" fill="#AEB8BA" stroke="#EEF1F1" strokeWidth={2} />
+        <SvgPath d="M103 112L136 106L148 139L115 145Z" fill="#20B68C" opacity={0.95} />
+        <SvgPath d="M177 43L202 38L211 62L186 67Z" fill="#42B8D7" opacity={0.9} />
+        <SvgCircle cx="145" cy="89" r="6" fill="#0B7658" stroke="#FFFFFF" strokeWidth={3} />
+        <SvgPath d="M145 82L145 68" stroke="#0B7658" strokeWidth={2.5} strokeLinecap="round" />
+        <SvgRect x="12" y="28" width="10" height="133" rx="5" fill="#899497" opacity={0.8} transform="rotate(-10 12 28)" />
+        <SvgRect x="250" y="17" width="10" height="133" rx="5" fill="#899497" opacity={0.8} transform="rotate(-10 250 17)" />
+      </Svg>
+      <Animated.View style={[{ position: "absolute", width: 126, height: 126, top: 30, left: "51%", marginLeft: -8, alignItems: "center", justifyContent: "center" }, lensStyle]}>
+        <Svg width={126} height={126} viewBox="0 0 126 126">
+          <SvgEllipse cx="59" cy="57" rx="43" ry="43" fill="#0F172A" opacity={0.16} />
+          <SvgCircle cx="55" cy="52" r="39" fill="url(#searchMapLens)" stroke="#65777B" strokeWidth={8} />
+          <SvgCircle cx="55" cy="52" r="33" fill="none" stroke="#F8FAFC" strokeWidth={2.5} opacity={0.9} />
+          <SvgPath d="M83 81L113 111" stroke="#475569" strokeWidth={15} strokeLinecap="round" />
+          <SvgPath d="M80 78L109 107" stroke="#CBD5E1" strokeWidth={8} strokeLinecap="round" />
+          <SvgPath d="M30 31C39 19 54 15 68 20" stroke="#FFFFFF" strokeWidth={4} strokeLinecap="round" opacity={0.8} />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+}
+
 type Coordinates = { latitude: number; longitude: number; heading?: number | null; updatedAt?: string };
 type RequestRecord = {
   id: string;
@@ -147,6 +198,8 @@ type RequestRecord = {
   distance_km?: number | null;
   taxi_urgency_enabled?: boolean;
   taxi_urgency_percent?: number | null;
+  service_urgency_enabled?: boolean;
+  large_vehicle_urgency_enabled?: boolean;
 };
 type ChatMessage = {
   id: string;
@@ -307,6 +360,7 @@ export default function RequestDetail() {
   const [cancelReason, setCancelReason] = useState("");
   const [cancelOtherReason, setCancelOtherReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
+  const [urgentSearchBusy, setUrgentSearchBusy] = useState(false);
   const [cancelError, setCancelError] = useState("");
   const [showReportForm, setShowReportForm] = useState(false);
   const [reportReason, setReportReason] = useState("مشكلة أثناء الرحلة أو الخدمة");
@@ -347,6 +401,7 @@ export default function RequestDetail() {
     (request.type === "taxi" || request.type === "service")
   );
   const showRequestMap = acceptedMapMode || searchingMapMode;
+  const customerSearchScreen = Boolean(searchingMapMode && isCustomer);
   useEffect(() => {
     if (!searchingMapMode) return;
     const timer = setInterval(() => setSearchSweepRadius((radius) => radius >= 2200 ? 180 : radius + 140), 180);
@@ -438,7 +493,7 @@ export default function RequestDetail() {
     const { data, error } = await (supabase as any)
       .from("service_requests")
       .select(
-        "id, provider_id, provider_role, customer_id, status, type, pickup_text, dest_text, price_estimate, customer_payable, payment_method, customer_price, pricing_mode, work_hours, work_description, workers_count, taxi_urgency_enabled, taxi_urgency_percent, services(name_ar, slug), pickup_lat, pickup_lng, dest_lat, dest_lng, vehicle_category, vehicle_type, notes, attachment_path, created_at, searching_started_at, provider_arrived_at, cancellation_reason, distance_km, urgency_base_price, urgency_multiplier, urgency_percent, urgency_amount, staffing_search_paused_at, cash_change_iqd, coupon_discount",
+        "id, provider_id, provider_role, customer_id, status, type, pickup_text, dest_text, price_estimate, customer_payable, payment_method, customer_price, pricing_mode, work_hours, work_description, workers_count, taxi_urgency_enabled, taxi_urgency_percent, service_urgency_enabled, large_vehicle_urgency_enabled, services(name_ar, slug), pickup_lat, pickup_lng, dest_lat, dest_lng, vehicle_category, vehicle_type, notes, attachment_path, created_at, searching_started_at, provider_arrived_at, cancellation_reason, distance_km, urgency_base_price, urgency_multiplier, urgency_percent, urgency_amount, staffing_search_paused_at, cash_change_iqd, coupon_discount",
       )
       .eq("id", id)
       .maybeSingle();
@@ -1920,6 +1975,52 @@ export default function RequestDetail() {
             )}
           </MapView>
         )}
+        {customerSearchScreen && (
+          <View style={styles.customerSearchPanel}>
+            <View style={styles.customerSearchHandle} />
+            <SearchingMapArtwork />
+            <Text style={styles.customerSearchTitle}>
+              {request.type === "taxi" ? "البحث عن أقرب سائق" : `البحث عن أقرب ${request.services?.name_ar || "مقدم خدمة"}`}
+            </Text>
+            <Text style={styles.customerSearchSubtitle}>
+              نبحث عن مزوّد متاح بالقرب من موقعك، وسنخبرك فور وصول أول عرض.
+            </Text>
+            <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
+            <Text style={styles.customerSearchHint}>جاري البحث ضمن محيط موقعك…</Text>
+            <TouchableOpacity
+              activeOpacity={0.88}
+              disabled={urgentSearchBusy || Boolean(request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled)}
+              onPress={async () => {
+                if (!request || urgentSearchBusy) return;
+                setUrgentSearchBusy(true);
+                const urgencyField = request.type === "taxi"
+                  ? request.vehicle_category === "large" ? "large_vehicle_urgency_enabled" : "taxi_urgency_enabled"
+                  : "service_urgency_enabled";
+                try {
+                  const { error } = await (supabase as any).from("service_requests")
+                    .update({ [urgencyField]: true })
+                    .eq("id", request.id)
+                    .eq("customer_id", user?.id);
+                  if (error) throw error;
+                  await loadRequest();
+                  Alert.alert("تم تفعيل الاستعجال", "تم تحديث طلبك بعلامة الاستعجال.");
+                } catch (error: any) {
+                  Alert.alert("تعذر تفعيل الاستعجال", error?.message || "حاول مرة ثانية.");
+                } finally {
+                  setUrgentSearchBusy(false);
+                }
+              }}
+              style={[styles.customerUrgentButton, (urgentSearchBusy || request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) && { opacity: 0.58 }]}
+            >
+              <Text style={styles.customerUrgentButtonText}>
+                {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setShowCancelSheet(true)} style={styles.customerCancelSearch}>
+              <Text style={styles.customerCancelSearchText}>إلغاء البحث</Text>
+            </TouchableOpacity>
+          </View>
+        )}
         {acceptedMapMode && (
           <TouchableOpacity
             onPress={() => setMapFollowEnabled(true)}
@@ -1929,7 +2030,7 @@ export default function RequestDetail() {
             <Text style={{ color: "#0B63CE", fontSize: 26, fontWeight: "900" }}>◎</Text>
           </TouchableOpacity>
         )}
-        <View style={[styles.header, acceptedMapMode && styles.headerOnMap]}>
+        {!customerSearchScreen && <View style={[styles.header, acceptedMapMode && styles.headerOnMap]}>
 
           <TouchableOpacity onPress={() => router.back()}>
             <Text style={styles.backBtn}>→</Text>
@@ -1937,10 +2038,10 @@ export default function RequestDetail() {
           <View style={{ alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, flex: 1 }}><Text style={styles.headerTitle}>{request.type === "service" && request.status === "accepted" && remainingPeopleCount > 0 ? "اكتفى الزبون بالعدد المتوفر" : statusLabel[request.status] || request.status}</Text>{request.type === "taxi" && isCustomer && request.status === "accepted" && <Text style={styles.acceptedHint}>{otherLocation && request.pickup_lat != null && request.pickup_lng != null && (() => { const rad = (value: number) => value * Math.PI / 180; const dLat = rad(otherLocation.latitude - request.pickup_lat!); const dLng = rad(otherLocation.longitude - request.pickup_lng!); const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(request.pickup_lat!)) * Math.cos(rad(otherLocation.latitude)) * Math.sin(dLng / 2) ** 2; const meters = 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)); return !driverLocationFresh ? "بانتظار تحديث موقع السائق" : meters <= 50 ? "انا في نقطة الانطلاق" : driverEtaMinutes != null && driverEtaMinutes <= 2 ? "دقيقتين واوصل" : driverEtaMinutes != null ? `باقي ${driverEtaMinutes} دقيقة واوصل` : "الكابتن متجه إليك"; })()}</Text>}</View>
           <View style={{ width: 30 }} />
         </View>
-        <View style={{ paddingHorizontal: 16, paddingVertical: 7, backgroundColor: acceptedMapMode ? "rgba(7,21,37,0.88)" : palette.surface, borderBottomWidth: 1, borderBottomColor: palette.line }}>
+        {!customerSearchScreen && <View style={{ paddingHorizontal: 16, paddingVertical: 7, backgroundColor: acceptedMapMode ? "rgba(7,21,37,0.88)" : palette.surface, borderBottomWidth: 1, borderBottomColor: palette.line }}>
           <Text style={{ color: acceptedMapMode ? "#FFFFFF" : palette.ink, fontSize: 11, fontWeight: "900", textAlign: "center", writingDirection: "ltr" }}>رقم الطلب: {request.request_code || request.id.slice(0, 8).toUpperCase()}</Text>
         </View>
-        {(!acceptedMapMode || trackingSheetExpanded) && (
+        {!customerSearchScreen && {(!acceptedMapMode || trackingSheetExpanded) && (
         <ScrollView
           ref={scrollRef}
           style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll]}
@@ -2770,6 +2871,17 @@ const styles = StyleSheet.create({
   chatToggleText: { color: palette.ink, fontWeight: "900", fontSize: 12 },
   soundToggleButton: { width: 48, height: 48, minHeight: 48, borderWidth: 1, borderColor: palette.line, borderRadius: 16, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center" },
   soundToggleText: { fontSize: 18 },
+  customerSearchPanel: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: "54%", backgroundColor: "#FFFFFF", borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 10, paddingBottom: Platform.OS === "android" ? 28 : 34, alignItems: "center", zIndex: 40, elevation: 24, shadowColor: "#0F172A", shadowOpacity: 0.12, shadowRadius: 16 },
+  customerSearchHandle: { width: 42, height: 5, borderRadius: 5, backgroundColor: "#CBD5E1", marginBottom: 4 },
+  customerSearchTitle: { color: "#111827", fontSize: 25, fontWeight: "900", textAlign: "center", marginTop: 2 },
+  customerSearchSubtitle: { color: "#64748B", fontSize: 13, lineHeight: 20, textAlign: "center", marginTop: 7, paddingHorizontal: 8 },
+  customerSearchProgressTrack: { width: "72%", height: 5, backgroundColor: "#E8F2EE", borderRadius: 8, marginTop: 18, overflow: "hidden" },
+  customerSearchProgress: { width: "42%", height: 5, backgroundColor: "#0D9B70", borderRadius: 8 },
+  customerSearchHint: { color: "#0D8060", fontSize: 12, fontWeight: "700", marginTop: 8 },
+  customerUrgentButton: { width: "100%", backgroundColor: "#063D32", borderRadius: 15, paddingVertical: 16, alignItems: "center", justifyContent: "center", marginTop: 18 },
+  customerUrgentButtonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "900" },
+  customerCancelSearch: { paddingVertical: 12, paddingHorizontal: 24, marginTop: 2 },
+  customerCancelSearchText: { color: "#64748B", fontSize: 13, fontWeight: "700" },
   largeOffersCard: { backgroundColor: palette.surface, borderRadius: radius.lg, padding: 15, marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderColor: palette.gold },
   largeOffersTitle: { fontSize: 16, fontWeight: "900", color: palette.brand, marginBottom: 10, textAlign: "right" },
   largeOffersEmpty: { fontSize: 12, color: palette.muted, textAlign: "right", marginBottom: 8 },
