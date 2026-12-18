@@ -373,6 +373,7 @@ export default function RequestDetail() {
   const [paymentGatewayEnabled, setPaymentGatewayEnabled] = useState(false);
   const [dispatchClock, setDispatchClock] = useState(Date.now());
   const [searchSweepRadius, setSearchSweepRadius] = useState(180);
+  const [nearbyProviderPins, setNearbyProviderPins] = useState<Array<{ pin_id: string; lat: number; lng: number; heading: number | null; model_type: string }>>([]);
   const [urgencyAllowed, setUrgencyAllowed] = useState(false);
   const [urgencyBusy, setUrgencyBusy] = useState(false);
 
@@ -407,6 +408,49 @@ export default function RequestDetail() {
     const timer = setInterval(() => setSearchSweepRadius((radius) => radius >= 2200 ? 180 : radius + 140), 180);
     return () => clearInterval(timer);
   }, [searchingMapMode, request?.id]);
+
+  // Anonymous nearby-provider map pins: the RPC returns hashed pin IDs only.
+  // Polling is used because provider_presence_roles is not in supabase_realtime.
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const loadNearbyPins = async () => {
+      if (!searchingMapMode || !isCustomer || request?.pickup_lat == null || request?.pickup_lng == null) {
+        if (active) setNearbyProviderPins([]);
+        return;
+      }
+      const category = request.type === "taxi" ? request.vehicle_category ?? null : null;
+      const radius = request.type === "taxi" && category !== "large" ? 5 : 25;
+      const { data, error } = await (supabase as any).rpc("find_nearby_provider_map_pins", {
+        _lat: request.pickup_lat,
+        _lng: request.pickup_lng,
+        _type: request.type === "taxi" ? "taxi" : "service",
+        _category: category,
+        _service_id: null,
+        _radius_km: radius,
+        _limit: 30,
+      });
+      if (!active) return;
+      if (error) {
+        console.warn("[nearby provider map pins] load failed:", error.message);
+        setNearbyProviderPins([]);
+        return;
+      }
+      const pins = Array.isArray(data) ? data.filter((pin: any) =>
+        Number.isFinite(Number(pin.lat)) && Number.isFinite(Number(pin.lng))
+      ).map((pin: any) => ({
+        pin_id: String(pin.pin_id),
+        lat: Number(pin.lat),
+        lng: Number(pin.lng),
+        heading: Number.isFinite(Number(pin.heading)) ? Number(pin.heading) : null,
+        model_type: String(pin.model_type ?? "taxi"),
+      })) : [];
+      setNearbyProviderPins(pins);
+    };
+    void loadNearbyPins();
+    if (searchingMapMode && isCustomer) timer = setInterval(() => { void loadNearbyPins(); }, 15000);
+    return () => { active = false; if (timer) clearInterval(timer); };
+  }, [searchingMapMode, isCustomer, request?.id, request?.pickup_lat, request?.pickup_lng, request?.type, request?.vehicle_category]);
   const providerLiveLocation = isCustomer ? otherLocation : myLocation;
   useEffect(() => {
     setTrackingSheetExpanded(false);
@@ -1926,6 +1970,19 @@ export default function RequestDetail() {
               </>
             )}
             
+            {customerSearchScreen && nearbyProviderPins.map((pin) => (
+              <Marker
+                key={pin.pin_id}
+                coordinate={{ latitude: pin.lat, longitude: pin.lng }}
+                rotation={pin.heading ?? 0}
+                flat
+                anchor={{ x: 0.5, y: 0.5 }}
+              >
+                <View style={{ minWidth: 38, height: 38, paddingHorizontal: 5, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: "#0B7658", elevation: 8, shadowColor: "#000000", shadowOpacity: 0.22, shadowRadius: 5, shadowOffset: { width: 0, height: 3 } }}>
+                  <Text style={{ fontSize: 22 }}>{pin.model_type === "worker" ? "🧰" : pin.model_type === "large_vehicle" || pin.model_type === "kia_cargo" || pin.model_type === "kia_passenger" ? "🚚" : "🚕"}</Text>
+                </View>
+              </Marker>
+            ))}
             {request.type === "taxi" ? (
               <>
                 {request.pickup_lat != null && request.pickup_lng != null && (
