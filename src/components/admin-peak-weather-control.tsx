@@ -30,10 +30,10 @@ export default function AdminPeakWeatherControl() {
     setLoading(true);
     const scopeType = key === "all" ? "global" : "governorate";
     const scope = key === "all" ? null : key;
-    const weatherQuery = (supabase as any).from("taxi_peak_weather_observations").select("*");
+    const weatherQuery = (supabase as any).from("taxi_peak_weather_observations").select("governorate_key,temperature_c,rain_mm,condition_text,observed_at,fetched_at,provider,is_fresh,error,alerts").order("fetched_at",{ascending:false}).limit(20);
     const [permission, config, observation, history] = await Promise.all([
       (supabase as any).rpc("admin_has_permission", { p_permission_key: "pricing.peak.edit", p_scope_type: scopeType, p_scope_governorate: scope }),
-      (supabase as any).from("taxi_peak_weather_settings").select("*").eq("governorate_key", key).maybeSingle(),
+      (supabase as any).from("taxi_peak_weather_settings").select("governorate_key,mode,enabled,rain_threshold_mm,heat_threshold_c,max_surcharge_percent,min_pending_requests,max_active_drivers,weather_max_age_minutes,gps_max_age_minutes,cooldown_minutes,last_decision,last_reason,last_checked_at,updated_by,updated_at,weather_monitor_ready").eq("governorate_key", key).maybeSingle(),
       key === "all" ? weatherQuery : weatherQuery.eq("governorate_key", key).maybeSingle(),
       (supabase as any).from("taxi_peak_weather_decisions").select("id,mode,decision,reason,surcharge_percent,created_at").eq("governorate_key", key).order("created_at", { ascending: false }).limit(8),
     ]);

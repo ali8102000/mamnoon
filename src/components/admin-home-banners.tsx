@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, RefreshCw, Trash2, Upload, Power } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { compressImage } from "@/lib/image-compression";
 
 type BannerKind = "category" | "poll" | "contest" | "ad" | "top_square"; // top_square retained only for legacy rows
 type Category = "restaurant" | "hotel" | "store";
@@ -18,6 +19,8 @@ export default function AdminHomeBanners() {
   const [newCampaignPlacement, setNewCampaignPlacement] = useState<"home.customer.content" | "home.restaurant.content">("home.customer.content");
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [entries, setEntries] = useState<ContestEntry[]>([]);
+  const [hasMoreEntries, setHasMoreEntries] = useState(false);
+  const [loadingMoreEntries, setLoadingMoreEntries] = useState(false);
   const [newCampaignType,setNewCampaignType]=useState<"poll"|"contest">("contest");
   const [newCampaignTitle,setNewCampaignTitle]=useState("");
   const [newCampaignDescription,setNewCampaignDescription]=useState("");
@@ -45,15 +48,40 @@ export default function AdminHomeBanners() {
     setFilePreview(previewUrl);
     return () => URL.revokeObjectURL(previewUrl);
   }, [file]);
+  const loadEntries = useCallback(async (offset = 0, append = false) => {
+    if (append) setLoadingMoreEntries(true);
+    const { data: entryRows, error: entryError } = await (supabase as any).from("app_campaign_entries")
+      .select("id,campaign_id,user_id,text_content,storage_path,status,created_at")
+      .order("created_at", { ascending: false })
+      .range(offset, offset + 19);
+    if (entryError) {
+      setMessage("تعذر تحميل المشاركات: " + entryError.message);
+      setLoadingMoreEntries(false);
+      return;
+    }
+    const paths = [...new Set<string>((entryRows ?? []).map((entry: any) => entry.storage_path).filter(Boolean))];
+    const { data: signedRows, error: signedError } = paths.length
+      ? await supabase.storage.from("campaign-entries").createSignedUrls(paths, 3600)
+      : { data: [], error: null };
+    if (signedError) setMessage("تعذر تجهيز صور المشاركات: " + signedError.message);
+    const signedByPath = new Map((signedRows ?? []).map(item => [item.path, item.signedUrl]));
+    const page = (entryRows ?? []).map((entry: any) => ({
+      ...entry,
+      image_url: entry.storage_path ? signedByPath.get(entry.storage_path) ?? null : null,
+    })) as ContestEntry[];
+    setEntries(current => append ? [...current, ...page] : page);
+    setHasMoreEntries(page.length === 20);
+    setLoadingMoreEntries(false);
+  }, []);
+
   const load = useCallback(async () => {
-    const { data, error } = await (supabase as any).from("home_carousel_banners").select("*").order("display_order").order("created_at");
+    const { data, error } = await (supabase as any).from("home_carousel_banners").select("id,display_location,image_url,storage_path,target_category,banner_type,target_campaign_id,is_active,scroll_speed,display_order,badge_text,banner_title,banner_description,motion_axis,motion_direction,motion_style,display_config").order("display_order").order("created_at");
     if (error) setMessage("تعذر تحميل البانرات: " + error.message);
     else setRows((data ?? []).filter((row: Banner) => row.banner_type !== "top_square"));
     const { data: campaignRows } = await (supabase as any).from("app_campaigns").select("id,title,placement_key,campaign_type,status,starts_at,ends_at,result_visibility,participation_mode,rules,prize_description,app_campaign_options(id,label,sort_order),app_campaign_option_results(option_id,vote_count)").order("sort_order").order("created_at",{ascending:false});
     setCampaigns((campaignRows ?? []) as Campaign[]);
-    const { data: entryRows, error: entryError } = await (supabase as any).from("app_campaign_entries").select("id,campaign_id,user_id,text_content,storage_path,status,created_at").order("created_at",{ascending:false});
-    if (!entryError) { const withImages = await Promise.all((entryRows ?? []).map(async (entry: any) => { let image_url: string|null = null; if (entry.storage_path) { const signed = await supabase.storage.from("campaign-entries").createSignedUrl(entry.storage_path,3600); image_url = signed.data?.signedUrl ?? null; } return { ...entry, image_url }; })); setEntries(withImages as ContestEntry[]); }
-  }, []);
+    await loadEntries(0, false);
+  }, [loadEntries]);
   useEffect(() => {
     void load();
     const channel = supabase.channel("admin-home-banners")
@@ -67,8 +95,9 @@ export default function AdminHomeBanners() {
     if ((bannerType === "poll" || bannerType === "contest") && !campaigns.some(c => c.id === campaignId && c.campaign_type === bannerType)) { setMessage("نوع الحملة المختارة لا يطابق نوع البانر."); return; }
     if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) { setMessage("الصورة لازم تكون بصيغة صورة وحجمها أقل من 8 ميغابايت."); return; }
     setBusy(true); setMessage("");
-    const path = `home-banners/${category}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
-    const stored = await supabase.storage.from("app-visuals").upload(path, file, { upsert: false, contentType: file.type });
+    const optimizedFile = await compressImage(file);
+    const path = `home-banners/${category}/${Date.now()}-${optimizedFile.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+    const stored = await supabase.storage.from("app-visuals").upload(path, optimizedFile, { upsert: false, contentType: optimizedFile.type });
     if (stored.error) { setMessage("فشل رفع الصورة: " + stored.error.message); setBusy(false); return; }
     const { data } = supabase.storage.from("app-visuals").getPublicUrl(path);
     const { error } = await (supabase as any).from("home_carousel_banners").insert({
@@ -107,8 +136,9 @@ export default function AdminHomeBanners() {
       setMessage("الصورة لازم تكون بصيغة صورة وحجمها أقل من 8 ميغابايت."); return;
     }
     setBusy(true);
-    const path = `home-banners/${row.target_category}/${Date.now()}-${nextFile.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
-    const stored = await supabase.storage.from("app-visuals").upload(path, nextFile, { upsert: false, contentType: nextFile.type });
+    const optimizedFile = await compressImage(nextFile);
+    const path = `home-banners/${row.target_category}/${Date.now()}-${optimizedFile.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+    const stored = await supabase.storage.from("app-visuals").upload(path, optimizedFile, { upsert: false, contentType: optimizedFile.type });
     if (stored.error) { setMessage("فشل رفع الصورة: " + stored.error.message); setBusy(false); return; }
     const url = supabase.storage.from("app-visuals").getPublicUrl(path).data.publicUrl;
     const { error } = await (supabase as any).from("home_carousel_banners")
@@ -259,6 +289,7 @@ export default function AdminHomeBanners() {
           <p className="text-[10px] text-muted-foreground">النتائج التفصيلية محمية وتُعرض هنا للمدير فقط.</p>
         </article>;
       })}
+      {hasMoreEntries && <button type="button" disabled={loadingMoreEntries} onClick={() => void loadEntries(entries.length, true)} className="w-full rounded-xl border border-primary p-3 text-xs font-black text-primary disabled:opacity-50">{loadingMoreEntries ? "جارٍ تحميل المشاركات..." : "تحميل 20 مشاركة إضافية"}</button>}
     </section>
   </div>;
 }

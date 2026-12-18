@@ -586,22 +586,14 @@ Deno.serve(async (req: Request) => {
     if (body.action === "provider_change_requests") {
       const { scopeType, scopeGovernorate } = await getStaffScope();
       await requireScopedReadPermission("providers.read", "has_provider_ops_access", scopeType, scopeGovernorate);
-
-      let scopedUserIds: string[] | null = null;
-      if (scopeType === "governorate" && scopeGovernorate) {
-        const { data: scopedProfiles, error: scopedProfilesError } = await admin.from("profiles")
-          .select("id").eq("governorate_key", scopeGovernorate);
-        if (scopedProfilesError) return json({ error: "provider_change_requests_load_failed" }, 500);
-        scopedUserIds = (scopedProfiles ?? []).map((profile: any) => profile.id).filter(isUuid);
-        if (!scopedUserIds.length) return json({ requests: [] });
-      }
-
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
       let query = admin.from("provider_change_requests")
-        .select("*, profiles!provider_change_requests_user_id_fkey(full_name,phone)")
+        .select("id,user_id,provider_type,requested_data,reason,status,rejection_reason,reviewed_by,reviewed_at,created_at,updated_at,profiles!provider_change_requests_user_id_fkey!inner(full_name,phone,governorate_key)", { count: "exact" })
         .eq("status", "pending")
         .order("created_at", { ascending: true });
-      if (scopedUserIds) query = query.in("user_id", scopedUserIds);
-      const { data, error } = await query;
+      if (scopeType === "governorate" && scopeGovernorate) query = query.eq("profiles.governorate_key", scopeGovernorate);
+      const { data, count, error } = await query.range(offset, offset + limit - 1);
       if (error) return json({ error: "provider_change_requests_load_failed" }, 500);
       const serviceIds = [...new Set((data ?? []).flatMap((row: any) =>
         row.provider_type === "worker" && Array.isArray(row.requested_data?.service_ids)
@@ -618,7 +610,7 @@ Deno.serve(async (req: Request) => {
           serviceNames.get(id) ?? "اختصاص غير معروف"
         ),
       }));
-      return json({ requests });
+      return json({ requests, total: count ?? 0, hasMore: requests.length === limit, offset, limit });
     }
 
     if (body.action === "dashboard_stats") {
@@ -677,7 +669,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: "query_too_short" }, 400);
       }
       const page = Number.isInteger(body.page) ? Math.max(1, Math.min(100000, body.page)) : 1;
-      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(100, body.limit)) : 50;
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
       let query = admin.from("profiles")
         .select("id,phone,full_name,email,created_at,avatar_url", { count: "exact" })
         .order("created_at", { ascending: false });
@@ -718,31 +710,32 @@ Deno.serve(async (req: Request) => {
       const staffScope = await getStaffScope();
       if (staffScope.scopeType === "governorate" && staffScope.scopeGovernorate !== governorate) throw new Error("permission_required:users.read");
       await requireScopedReadPermission("users.read", "has_user_moderation_access", staffScope.scopeType, staffScope.scopeGovernorate);
-      const [profile, roles, block, driver, naqil, worker, transactions, requests, ratings, verifications, partnerBusinesses, partnerApplications, workerServices, availableServices] = await Promise.all([
+      const [profile, roles, block, driver, naqil, worker, transactions, requests, ratings, verifications, partnerBusinesses, partnerApplications, workerServices, availableServices, availableServicesSecond] = await Promise.all([
         admin.from("profiles").select("*").eq("id", id).maybeSingle(),
         admin.from("user_roles").select("role,created_at").eq("user_id", id),
         admin.from("user_blocks").select("*").eq("user_id", id).maybeSingle(),
         admin.from("driver_profiles").select("*").eq("user_id", id).maybeSingle(),
         admin.from("naqil_profiles").select("*").eq("user_id", id).maybeSingle(),
         admin.from("worker_profiles").select("*").eq("user_id", id).maybeSingle(),
-        admin.from("transactions").select("*").eq("user_id", id).order("created_at", { ascending: false }).limit(20),
+        admin.from("transactions").select("id,user_id,request_id,type,amount,balance_after,currency,note,created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(20),
         admin.from("service_requests").select("id,type,status,created_at,price_estimate")
           .or(`customer_id.eq.${id},provider_id.eq.${id}`).order("created_at", { ascending: false }).limit(20),
         admin.from("ratings").select("id,stars,professionalism,punctuality,quality,comment,created_at,rater:profiles!ratings_rater_id_fkey(full_name,avatar_url)")
-          .eq("ratee_id", id).order("created_at", { ascending: false }).limit(100),
+          .eq("ratee_id", id).order("created_at", { ascending: false }).limit(20),
         admin.from("provider_verifications").select("provider_type,legal_name,phone,email,document_type,id_number,status,rejection_reason,metadata,face_photo_path,id_card_photo_path,id_card_back_photo_path,vehicle_document_path,submitted_at,reviewed_at,updated_at")
           .eq("user_id", id),
-        admin.from("partner_business_profiles").select("*").eq("user_id", id),
-        admin.from("partner_applications").select("*").eq("user_id", id).order("created_at", { ascending: false }),
+        admin.from("partner_business_profiles").select("id,application_id,user_id,partner_type,business_name,phone,email,governorate_key,city,address,description,opening_hours,social_links,is_published,created_at,updated_at,business_vertical,promotion_governorates,promotion_radius_km,promotion_latitude,promotion_longitude,latitude,longitude").eq("user_id", id).limit(20),
+        admin.from("partner_applications").select("id,user_id,partner_type,business_name,contact_name,phone,email,governorate_key,city,address,description,mall_unit_type,status,admin_note,reviewed_by,reviewed_at,created_at,updated_at,license_number,license_document_path,id_front_path,id_back_path,business_latitude,business_longitude").eq("user_id", id).order("created_at", { ascending: false }).limit(20),
         admin.from("worker_services").select("service_id").eq("worker_id", id),
-        admin.from("services").select("id,name_ar").order("sort_order", { ascending: true }).limit(200),
+        admin.from("services").select("id,name_ar").order("sort_order", { ascending: true }).range(0, 19),
+        admin.from("services").select("id,name_ar").order("sort_order", { ascending: true }).range(20, 39),
       ]);
       const detailResults = [
         ["profile", profile], ["roles", roles], ["block", block], ["driver_profile", driver],
         ["naqil_profile", naqil], ["worker_profile", worker], ["transactions", transactions],
         ["requests", requests], ["verifications", verifications], ["partner_business_profiles", partnerBusinesses],
         ["partner_applications", partnerApplications], ["worker_services", workerServices],
-        ["available_services", availableServices],
+        ["available_services_first", availableServices], ["available_services_second", availableServicesSecond],
       ] as const;
       const failedDetails = detailResults.filter(([, result]: any) => result?.error);
       if (failedDetails.length) {
@@ -751,35 +744,31 @@ Deno.serve(async (req: Request) => {
         })));
         return json({ error: "user_detail_load_failed", failed: failedDetails.map(([name]) => name) }, 500);
       }
-      const signedVerifications = await Promise.all((verifications.data ?? []).map(async (row: any) => {
-        const sign = async (path: string | null) => {
-          if (!path) return null;
-          try {
-            const { data, error } = await admin.storage.from("provider-verification").createSignedUrl(path, 3600);
-            if (error) {
-              console.error("[admin-users:detail] verification image signing failed", error.message);
-              return null;
-            }
-            return data?.signedUrl ?? null;
-          } catch (error) {
-            console.error("[admin-users:detail] verification image signing threw", String(error));
-            return null;
-          }
-        };
+      const verificationRows = verifications.data ?? [];
+      const verificationPaths = [...new Set(verificationRows.flatMap((row: any) => [
+        row.face_photo_path, row.id_card_photo_path, row.id_card_back_photo_path, row.vehicle_document_path,
+        typeof row.metadata?.vehicleVideoPath === "string" ? row.metadata.vehicleVideoPath : null,
+      ]).filter((value): value is string => typeof value === "string" && value.length > 0))];
+      const { data: signedVerificationFiles, error: signingError } = verificationPaths.length
+        ? await admin.storage.from("provider-verification").createSignedUrls(verificationPaths, 3600)
+        : { data: [], error: null };
+      if (signingError) console.error("[admin-users:detail] verification image batch signing failed", signingError.message);
+      const signedVerificationByPath = new Map<string, string>((signedVerificationFiles ?? []).map((file: any) => [file.path, file.signedUrl]));
+      const signVerification = (path: string | null) => path ? signedVerificationByPath.get(path) ?? null : null;
+      const signedVerifications = verificationRows.map((row: any) => {
         const vehicleVideoPath = typeof row.metadata?.vehicleVideoPath === "string" ? row.metadata.vehicleVideoPath : null;
-        const [face, front, back, vehicle, vehicleVideo] = await Promise.all([
-          sign(row.face_photo_path), sign(row.id_card_photo_path),
-          sign(row.id_card_back_photo_path), sign(row.vehicle_document_path), sign(vehicleVideoPath),
-        ]);
         return {
           provider_type: row.provider_type, legal_name: row.legal_name, phone: row.phone, email: row.email,
           document_type: row.document_type, id_number: row.id_number, status: row.status,
           rejection_reason: row.rejection_reason, metadata: row.metadata,
-          face_photo_url: face, id_card_photo_url: front, id_card_back_photo_url: back,
-          vehicle_document_url: vehicle, vehicle_video_url: vehicleVideo, submitted_at: row.submitted_at,
+          face_photo_url: signVerification(row.face_photo_path),
+          id_card_photo_url: signVerification(row.id_card_photo_path),
+          id_card_back_photo_url: signVerification(row.id_card_back_photo_path),
+          vehicle_document_url: signVerification(row.vehicle_document_path),
+          vehicle_video_url: signVerification(vehicleVideoPath), submitted_at: row.submitted_at,
           reviewed_at: row.reviewed_at, updated_at: row.updated_at,
         };
-      }));
+      });
       return json({
         profile: profile.data, roles: roles.data ?? [], block: block.data,
         driverProfile: driver.data, naqilProfile: naqil.data, workerProfile: worker.data,
@@ -788,7 +777,7 @@ Deno.serve(async (req: Request) => {
         partnerBusinessProfiles: partnerBusinesses.data ?? [],
         partnerApplications: partnerApplications.data ?? [],
         workerServices: (workerServices.data ?? []).map((row: any) => row.service_id),
-        availableServices: availableServices.data ?? [],
+        availableServices: [...(availableServices.data ?? []), ...(availableServicesSecond.data ?? [])],
         ratings: ratings.error ? [] : ratings.data ?? [],
         ratings_error: !!ratings.error,
       });
@@ -800,63 +789,70 @@ Deno.serve(async (req: Request) => {
       const type = ["driver", "large_driver", "worker"].includes(body.type) ? body.type : "driver";
       const status = ["all", "approved", "pending", "suspended", "rejected"].includes(body.status) ? body.status : "all";
       const category = typeof body.category === "string" ? body.category.slice(0, 80) : "all";
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
       const table = type === "worker" ? "worker_profiles" : type === "large_driver" ? "naqil_profiles" : "driver_profiles";
-      let providerQuery = admin.from(table)
-        .select("*, profiles!inner(full_name,phone,email,avatar_url)", { count: "exact" });
+      const profileFields = type === "worker"
+        ? "user_id,status,available,level,vehicle_make,vehicle_model,vehicle_year,vehicle_color,created_at,profiles!inner(full_name,phone,email,avatar_url)"
+        : "user_id,status,available,vehicle_make,vehicle_model,vehicle_year,vehicle_color,vehicle_category,vehicle_type,created_at,profiles!inner(full_name,phone,email,avatar_url)";
+      let providerQuery = admin.from(table).select(profileFields, { count: "exact" });
       if (scopeType === "governorate" && scopeGovernorate) providerQuery = providerQuery.eq("profiles.governorate_key", scopeGovernorate);
-      // Each provider role has its own profile table; the category checks
-      // below are defensive validation within that role's table.
-      if (type === "large_driver") {
-        providerQuery = providerQuery.eq("vehicle_category", "large");
-      } else if (type === "driver") {
-        providerQuery = providerQuery.in("vehicle_category", ["economy", "premium", "luxury"]);
-      }
+      if (type === "large_driver") providerQuery = providerQuery.eq("vehicle_category", "large");
+      else if (type === "driver") providerQuery = providerQuery.in("vehicle_category", ["economy", "premium", "luxury"]);
       if (status !== "all") providerQuery = providerQuery.eq("status", status);
       if (category !== "all") providerQuery = providerQuery.eq(type === "worker" ? "level" : "vehicle_category", category);
       const { data: providers, count, error } = await providerQuery
-        .order("created_at", { ascending: false }).limit(200);
+        .order("created_at", { ascending: false })
+        .range(offset, offset + limit - 1);
       if (error) return json({ error: "providers_load_failed" }, 500);
-      const userIds = (providers ?? []).map((provider: any) => provider.user_id).filter(isUuid);
-      if (!userIds.length) return json({ providers: [], total: count ?? 0 });
+      const userIds = [...new Set((providers ?? []).map((provider: any) => provider.user_id).filter(isUuid))];
+      if (!userIds.length) return json({ providers: [], total: count ?? 0, hasMore: false, offset, limit });
       const { data: verifications, error: verificationError } = await admin.from("provider_verifications")
-        .select("*").eq("provider_type", type).in("user_id", userIds);
+        .select("user_id,provider_type,legal_name,status,rejection_reason,face_photo_path,id_card_photo_path,id_card_back_photo_path,vehicle_document_path,metadata")
+        .in("user_id", userIds);
       if (verificationError) return json({ error: "provider_verifications_load_failed" }, 500);
-      const verificationByUser = new Map((verifications ?? []).map((row: any) => [row.user_id, row]));
-      const enriched = await Promise.all((providers ?? []).map(async (provider: any) => {
+      const verificationByUser = new Map((verifications ?? []).filter((row: any) => row.provider_type === type).map((row: any) => [row.user_id, row]));
+      const storagePaths = [...new Set((verifications ?? []).flatMap((row: any) => [
+        row.face_photo_path, row.id_card_photo_path, row.id_card_back_photo_path, row.vehicle_document_path,
+        typeof row.metadata?.vehicleVideoPath === "string" ? row.metadata.vehicleVideoPath : null,
+      ]).filter((value): value is string => typeof value === "string" && value.length > 0))];
+      const { data: signedFiles, error: signedError } = storagePaths.length
+        ? await admin.storage.from("provider-verification").createSignedUrls(storagePaths, 3600)
+        : { data: [], error: null };
+      if (signedError) console.warn("[admin-users] provider verification signing failed:", signedError.message);
+      const signedByPath = new Map<string, string>((signedFiles ?? []).map((file: any) => [file.path, file.signedUrl]));
+      const sign = (storagePath: string | null | undefined) => storagePath ? signedByPath.get(storagePath) ?? null : null;
+      const enriched = (providers ?? []).map((provider: any) => {
         const verification: any = verificationByUser.get(provider.user_id);
         if (!verification) return { ...provider, verification: null };
-        const sign = async (path: string | null | undefined) => {
-          if (!path) return null;
-          const { data, error } = await admin.storage.from("provider-verification").createSignedUrl(path, 3600);
-          return error ? null : data?.signedUrl ?? null;
-        };
         const vehicleVideoPath = typeof verification.metadata?.vehicleVideoPath === "string" ? verification.metadata.vehicleVideoPath : null;
-        const [face, front, back, vehicle, vehicleVideo] = await Promise.all([
-          sign(verification.face_photo_path), sign(verification.id_card_photo_path),
-          sign(verification.id_card_back_photo_path), sign(verification.vehicle_document_path), sign(vehicleVideoPath),
-        ]);
         return { ...provider, verification: {
           ...verification,
-          face_photo_url: face, id_card_photo_url: front,
-          id_card_back_photo_url: back, vehicle_document_url: vehicle, vehicle_video_url: vehicleVideo,
+          face_photo_url: sign(verification.face_photo_path),
+          id_card_photo_url: sign(verification.id_card_photo_path),
+          id_card_back_photo_url: sign(verification.id_card_back_photo_path),
+          vehicle_document_url: sign(verification.vehicle_document_path),
+          vehicle_video_url: sign(vehicleVideoPath),
         } };
-      }));
-      return json({ providers: enriched, total: count ?? enriched.length });
+      });
+      return json({ providers: enriched, total: count ?? 0, hasMore: (providers ?? []).length === limit, offset, limit });
     }
 
     if (body.action === "requests") {
       const { scopeType, scopeGovernorate } = await getStaffScope();
       await requireScopedReadPermission("orders.read", "has_provider_ops_access", scopeType, scopeGovernorate);
       const status = typeof body.status === "string" ? body.status.slice(0, 40) : "all";
-      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(200, body.limit)) : 100;
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
       let requestQuery = admin.from("service_requests")
-        .select("id,request_code,type,status,price_estimate,created_at,completed_at,started_at,accepted_at,provider_arrived_at,pickup_text,dest_text,pickup_lat,pickup_lng,dest_lat,dest_lng,customer_id,provider_id,attachment_path,work_description,notes,distance_km,duration_min,commission,payment_method,customer_price,customer_payable,vehicle_category,vehicle_type,workers_count,work_hours,cancellation_reason,cancelled_by,admin_notes,governorate_key")
-        .order("created_at", { ascending: false }).limit(limit);
+        .select("id,request_code,type,status,price_estimate,created_at,completed_at,started_at,accepted_at,provider_arrived_at,pickup_text,dest_text,pickup_lat,pickup_lng,dest_lat,dest_lng,customer_id,provider_id,attachment_path,work_description,notes,distance_km,duration_min,commission,payment_method,customer_price,customer_payable,vehicle_category,vehicle_type,workers_count,work_hours,cancellation_reason,cancelled_by,admin_notes,governorate_key", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(offset, offset + limit - 1);
       if (scopeType === "governorate" && scopeGovernorate) requestQuery = requestQuery.eq("governorate_key", scopeGovernorate);
       if (status !== "all") requestQuery = requestQuery.eq("status", status);
-      const { data: requests, error } = await requestQuery;
+      const { data: requests, count, error } = await requestQuery;
       if (error) return json({ error: "requests_load_failed" }, 500);
-      return json({ requests: requests ?? [] });
+      return json({ requests: requests ?? [], total: count ?? 0, hasMore: (requests ?? []).length === limit, offset, limit });
     }
 
     if (body.action === "request_detail") {
@@ -1025,7 +1021,7 @@ Deno.serve(async (req: Request) => {
         // avoid sending the same approval twice. Keep direct Expo delivery only
         // as a fallback if the outbox trigger is unavailable.
         let useDirectPushFallback = !!notificationError || !notificationRow?.id;
-        if (!useDirectPushFallback) {
+        if (!useDirectPushFallback && notificationRow?.id) {
           const { count: outboxCount, error: outboxError } = await admin
             .from("push_delivery_outbox")
             .select("id", { count: "exact", head: true })
@@ -1156,7 +1152,7 @@ Deno.serve(async (req: Request) => {
         return json({ locations: [], requests: [] });
       }
       const locationQuery = admin.from("live_locations")
-        .select("*, profile:profiles!live_locations_user_id_fkey(full_name,phone)")
+        .select("request_id,user_id,role,lat,lng,heading,updated_at,location,provider_role,profile:profiles!live_locations_user_id_fkey(full_name,phone)")
         .in("request_id", requestIds)
         .order("updated_at", { ascending: false }).limit(500);
       const { data: locations, error: locationsError } = await locationQuery;
@@ -1249,15 +1245,15 @@ Deno.serve(async (req: Request) => {
 
       const [reports, blocks, tickets] = await Promise.all([
         canReadReports
-          ? admin.from("user_reports").select("*").eq("status", "pending")
+          ? admin.from("user_reports").select("id,reporter_id,reported_id,request_id,reason,details,status,resolution_note,resolved_by,resolved_at,created_at").eq("status", "pending")
               .order("created_at", { ascending: false }).limit(20)
           : Promise.resolve({ data: [], error: null }),
         canReadBlocks
-          ? admin.from("user_blocks").select("*, profiles!user_blocks_user_id_fkey(full_name)")
+          ? admin.from("user_blocks").select("user_id,blocked_by,reason,expires_at,blocked_at,profiles!user_blocks_user_id_fkey(full_name)")
               .order("blocked_at", { ascending: false }).limit(20)
           : Promise.resolve({ data: [], error: null }),
         canReadTickets
-          ? admin.from("support_tickets").select("*").eq("status", "open")
+          ? admin.from("support_tickets").select("id,user_id,subject,description,category,status,created_at").eq("status", "open")
               .order("created_at", { ascending: false }).limit(20)
           : Promise.resolve({ data: [], error: null }),
       ]);
@@ -1309,25 +1305,27 @@ Deno.serve(async (req: Request) => {
     if (body.action === "chats") {
       await requireGlobalStaffScope();
       await requireFullChatModeration();
-      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(200, body.limit)) : 100;
-      const { data: chats, error } = await admin.from("chats")
-        .select("*, participant1:profiles!chats_customer_id_fkey(full_name,phone), participant2:profiles!chats_provider_id_fkey(full_name,phone)")
-        .order("updated_at", { ascending: false }).limit(limit);
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
+      const { data: chats, count, error } = await admin.from("chats")
+        .select("id,request_id,customer_id,provider_id,created_at,updated_at,participant1:profiles!chats_customer_id_fkey(full_name,phone),participant2:profiles!chats_provider_id_fkey(full_name,phone)", { count: "exact" })
+        .order("updated_at", { ascending: false }).range(offset, offset + limit - 1);
       if (error) return json({ error: "chats_load_failed" }, 500);
-      return json({ chats: chats ?? [] });
+      return json({ chats: chats ?? [], total: count ?? 0, hasMore: (chats ?? []).length === limit, offset, limit });
     }
 
     if (body.action === "messages") {
       await requireGlobalStaffScope();
       await requireFullChatModeration();
-      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(200, body.limit)) : 100;
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
       let query = admin.from("messages")
-        .select("*, sender:profiles!messages_sender_id_fkey(full_name,phone), chat:chats(id)")
-        .order("created_at", { ascending: false }).limit(limit);
+        .select("id,chat_id,sender_id,content,read_at,created_at,sender:profiles!messages_sender_id_fkey(full_name,phone),chat:chats(id)", { count: "exact" })
+        .order("created_at", { ascending: false }).range(offset, offset + limit - 1);
       if (typeof body.chat_id === "string" && isUuid(body.chat_id)) query = query.eq("chat_id", body.chat_id);
-      const { data: messages, error } = await query;
+      const { data: messages, count, error } = await query;
       if (error) return json({ error: "messages_load_failed" }, 500);
-      return json({ messages: messages ?? [] });
+      return json({ messages: messages ?? [], total: count ?? 0, hasMore: (messages ?? []).length === limit, offset, limit });
     }
 
     if (body.action === "delete_message") {
@@ -1345,19 +1343,20 @@ Deno.serve(async (req: Request) => {
         "friends.manage", "has_friend_admin_access",
         globalScope.scopeType, "global", null,
       );
-      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(200, body.limit)) : 100;
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
       if (body.action === "friends") {
-        const { data, error } = await admin.from("friends")
-          .select("*, user:profiles!friends_user_id_fkey(full_name,phone), friend:profiles!friends_friend_id_fkey(full_name,phone)")
-          .order("created_at", { ascending: false }).limit(limit);
+        const { data, count, error } = await admin.from("friends")
+          .select("id,user_id,friend_id,created_at,user:profiles!friends_user_id_fkey(full_name,phone),friend:profiles!friends_friend_id_fkey(full_name,phone)", { count: "exact" })
+          .order("created_at", { ascending: false }).range(offset, offset + limit - 1);
         if (error) return json({ error: "friends_load_failed" }, 500);
-        return json({ friends: data ?? [] });
+        return json({ friends: data ?? [], total: count ?? 0, hasMore: (data ?? []).length === limit, offset, limit });
       }
-      const { data, error } = await admin.from("friend_requests")
-        .select("*, sender:profiles!friend_requests_sender_id_fkey(full_name,phone), receiver:profiles!friend_requests_receiver_id_fkey(full_name,phone)")
-        .order("created_at", { ascending: false }).limit(limit);
+      const { data, count, error } = await admin.from("friend_requests")
+        .select("id,sender_id,receiver_id,created_at,sender:profiles!friend_requests_sender_id_fkey(full_name,phone),receiver:profiles!friend_requests_receiver_id_fkey(full_name,phone)", { count: "exact" })
+        .order("created_at", { ascending: false }).range(offset, offset + limit - 1);
       if (error) return json({ error: "friend_requests_load_failed" }, 500);
-      return json({ requests: data ?? [] });
+      return json({ requests: data ?? [], total: count ?? 0, hasMore: (data ?? []).length === limit, offset, limit });
     }
 
     if (body.action === "delete_friendship") {

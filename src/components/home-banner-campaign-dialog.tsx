@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "@/lib/toast";
+import { compressImage } from "@/lib/image-compression";
 
 type CampaignOption = { id: string; label: string; sort_order: number };
 type Entry = { id: string; text_content: string | null; image_url: string | null; storage_path: string | null; status: string };
@@ -74,9 +75,10 @@ export function HomeBannerCampaignDialog({ campaignId, onClose }: { campaignId: 
     let imageUrl: string | null = null;
     try {
       if (needsImage && entryFile) {
-        const ext = (entryFile.name.split(".").pop() || "jpg").replace(/[^a-z0-9]/gi, "").toLowerCase() || "jpg";
+        const optimizedEntry = await compressImage(entryFile);
+        const ext = (optimizedEntry.name.split(".").pop() || "webp").replace(/[^a-z0-9]/gi, "").toLowerCase() || "webp";
         storagePath = campaign.id + "/" + session.user.id + "/" + Date.now() + "-" + Math.random().toString(36).slice(2) + "." + ext;
-        const { error: uploadError } = await supabase.storage.from("campaign-entries").upload(storagePath, entryFile, { upsert: false, contentType: entryFile.type });
+        const { error: uploadError } = await supabase.storage.from("campaign-entries").upload(storagePath, optimizedEntry, { upsert: false, contentType: optimizedEntry.type });
         if (uploadError) throw uploadError;
         const { data: signed, error: signedError } = await supabase.storage.from("campaign-entries").createSignedUrl(storagePath, 60 * 60);
         if (signedError) throw signedError;

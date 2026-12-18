@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Stack } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { compressPickedImage } from "@/lib/image-compression";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import mamnoonLogo from "../../assets/mamnoon-logo.png";
@@ -118,46 +119,47 @@ export default function CompanySettingsScreen() {
       let nextLogoUrl = logoUrl;
       if (logoAsset) {
         if (!logoAsset.mimeType?.startsWith("image/") || (logoAsset.fileSize != null && logoAsset.fileSize > 8 * 1024 * 1024)) throw new Error("اختار صورة شعار حجمها 8 ميغابايت أو أقل.");
-        const response = await fetch(logoAsset.uri);
+        const optimized = await compressPickedImage(logoAsset, { maxDimension: 1200, quality: 0.82 });
+        const response = await fetch(optimized.uri);
         if (!response.ok) throw new Error("تعذر قراءة الصورة المختارة.");
         const bytes = await response.arrayBuffer();
-        const ext = (logoAsset.mimeType?.split("/")[1] || "jpeg").replace(/[^a-z0-9]/gi,"").toLowerCase() || "jpg";
-        const path = `company-branding/logo-${Date.now()}.${ext}`;
-        const { error: uploadError } = await supabase.storage.from("app-visuals").upload(path, bytes, { upsert: false, contentType: logoAsset.mimeType || "image/jpeg" });
+        const path = `company-branding/logo-${Date.now()}.${optimized.extension}`;
+        const { error: uploadError } = await supabase.storage.from("app-visuals").upload(path, bytes, { upsert: false, contentType: optimized.mimeType });
         if (uploadError) throw uploadError;
         nextLogoUrl = supabase.storage.from("app-visuals").getPublicUrl(path).data.publicUrl;
       }
       let nextWelcomeVisualUrl = removeWelcomeVisual ? null : welcomeVisualUrl;
       if (welcomeVisualAsset) {
         if (!welcomeVisualAsset.mimeType?.startsWith("image/") || (welcomeVisualAsset.fileSize != null && welcomeVisualAsset.fileSize > 12 * 1024 * 1024)) throw new Error("اختار صورة بداية حجمها 12 ميغابايت أو أقل.");
-        const visualResponse = await fetch(welcomeVisualAsset.uri);
+        const optimized = await compressPickedImage(welcomeVisualAsset, { maxDimension: 1800, quality: 0.84 });
+        const visualResponse = await fetch(optimized.uri);
         if (!visualResponse.ok) throw new Error("تعذر قراءة صورة البداية المختارة.");
         const visualBytes = await visualResponse.arrayBuffer();
-        const visualExt = (welcomeVisualAsset.mimeType?.split("/")[1] || "jpeg").replace(/[^a-z0-9]/gi,"").toLowerCase() || "jpg";
-        const visualPath = `company-branding/welcome-${Date.now()}.${visualExt}`;
-        const { error: visualUploadError } = await supabase.storage.from("app-visuals").upload(visualPath, visualBytes, { upsert: false, contentType: welcomeVisualAsset.mimeType || "image/jpeg" });
+        const visualPath = `company-branding/welcome-${Date.now()}.${optimized.extension}`;
+        const { error: visualUploadError } = await supabase.storage.from("app-visuals").upload(visualPath, visualBytes, { upsert: false, contentType: optimized.mimeType });
         if (visualUploadError) throw visualUploadError;
         nextWelcomeVisualUrl = supabase.storage.from("app-visuals").getPublicUrl(visualPath).data.publicUrl;
       }
       let nextSplashScreenUrl = removeSplashScreen ? null : splashScreenUrl;
       if (splashScreenAsset) {
         if (!splashScreenAsset.mimeType?.startsWith("image/") || (splashScreenAsset.fileSize != null && splashScreenAsset.fileSize > 12 * 1024 * 1024)) throw new Error("اختار صورة افتتاح حجمها 12 ميغابايت أو أقل.");
-        const splashResponse = await fetch(splashScreenAsset.uri);
+        const optimized = await compressPickedImage(splashScreenAsset, { maxDimension: 1800, quality: 0.84 });
+        const splashResponse = await fetch(optimized.uri);
         if (!splashResponse.ok) throw new Error("تعذر قراءة صورة الافتتاح المختارة.");
         const splashBytes = await splashResponse.arrayBuffer();
-        const splashExt = (splashScreenAsset.mimeType?.split("/")[1] || "jpeg").replace(/[^a-z0-9]/gi,"").toLowerCase() || "jpg";
-        const splashPath = `company-branding/splash-${Date.now()}.${splashExt}`;
-        const { error: splashUploadError } = await supabase.storage.from("app-visuals").upload(splashPath, splashBytes, { upsert: false, contentType: splashScreenAsset.mimeType || "image/jpeg" });
+        const splashPath = `company-branding/splash-${Date.now()}.${optimized.extension}`;
+        const { error: splashUploadError } = await supabase.storage.from("app-visuals").upload(splashPath, splashBytes, { upsert: false, contentType: optimized.mimeType });
         if (splashUploadError) throw splashUploadError;
         nextSplashScreenUrl = supabase.storage.from("app-visuals").getPublicUrl(splashPath).data.publicUrl;
       }
       let nextHomeVisualUrl = removeHomeVisual ? null : homeVisualUrl;
       if (homeVisualAsset) {
         if (!homeVisualAsset.mimeType?.startsWith("image/") || (homeVisualAsset.fileSize != null && homeVisualAsset.fileSize > 12 * 1024 * 1024)) throw new Error("اختار GIF أو صورة للصفحة الرئيسية بحجم 12 ميغابايت أو أقل.");
-        const response = await fetch(homeVisualAsset.uri); if (!response.ok) throw new Error("تعذر قراءة صورة الصفحة الرئيسية المختارة.");
-        const bytes = await response.arrayBuffer(); const ext = (homeVisualAsset.mimeType?.split("/")[1] || "jpeg").replace(/[^a-z0-9]/gi,"").toLowerCase() || "jpg";
-        const path = `company-branding/home-${Date.now()}.${ext}`;
-        const { error: uploadError } = await supabase.storage.from("app-visuals").upload(path, bytes, { upsert: false, contentType: homeVisualAsset.mimeType || "image/jpeg" }); if (uploadError) throw uploadError;
+        const optimized = await compressPickedImage(homeVisualAsset, { maxDimension: 1800, quality: 0.82 });
+        const response = await fetch(optimized.uri); if (!response.ok) throw new Error("تعذر قراءة صورة الصفحة الرئيسية المختارة.");
+        const bytes = await response.arrayBuffer();
+        const path = `company-branding/home-${Date.now()}.${optimized.extension}`;
+        const { error: uploadError } = await supabase.storage.from("app-visuals").upload(path, bytes, { upsert: false, contentType: optimized.mimeType }); if (uploadError) throw uploadError;
         nextHomeVisualUrl = supabase.storage.from("app-visuals").getPublicUrl(path).data.publicUrl;
       }
       const { error } = await (supabase as any).from("company_settings").upsert({
@@ -185,7 +187,7 @@ export default function CompanySettingsScreen() {
     } finally { setSaving(false); }
   }
 
-  if (loading) return <View style={s.center}><ActivityIndicator color={palette.brand}/><Text style={s.muted}>تحميل إعدادات الشركة...</Text></View>;
+  if (loading) return <View style={s.center}><View style={{width:"75%",height:24,borderRadius:8,backgroundColor:palette.surfaceSoft}}/>{[0,1,2,3].map(i=><View key={i} style={{width:"100%",height:72,borderRadius:14,backgroundColor:palette.surfaceSoft}}/>)}</View>;
   if (!allowed) return <View style={s.center}><Text style={s.title}>غير مصرّح</Text><Text style={s.muted}>تعديل هوية الشركة متاح للمدير الأعلى فقط.</Text></View>;
 
   return <View style={s.page}>

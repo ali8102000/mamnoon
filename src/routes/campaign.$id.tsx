@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { compressImage } from "@/lib/image-compression";
 import { useAuth } from "@/lib/auth-context";
 import { MobileShell } from "@/components/mobile-shell";
 
@@ -50,9 +51,10 @@ function CampaignPage() {
     setBusy(true);setError("");let storagePath:string|null=null;
     try{
       if(needsImage&&entryFile){
-        const ext=(entryFile.name.split(".").pop()||"jpg").replace(/[^a-z0-9]/gi,"").toLowerCase()||"jpg";
+        const optimizedEntry=await compressImage(entryFile,1600,1600,0.78);
+        const ext=(optimizedEntry.type==="image/png"?"png":optimizedEntry.type==="image/webp"?"webp":"jpg");
         storagePath=campaign.id+"/"+session.user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
-        const uploaded=await supabase.storage.from("campaign-entries").upload(storagePath,entryFile,{upsert:false,contentType:entryFile.type});
+        const uploaded=await supabase.storage.from("campaign-entries").upload(storagePath,optimizedEntry,{upsert:false,contentType:optimizedEntry.type});
         if(uploaded.error)throw uploaded.error;
       }
       const {data,error:saveError}=await (supabase as any).from("app_campaign_entries").insert({campaign_id:campaign.id,user_id:session.user.id,text_content:needsText?entryText.trim():null,image_url:storagePath?"private://"+storagePath:null,storage_path:storagePath}).select("id,text_content,storage_path,status").single();

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BellRing, Check, Globe2, ImagePlus, MapPin, Save, ShieldCheck, ToggleLeft, ToggleRight } from "lucide-react";
 import { GOVERNORATES } from "@/lib/governorates";
 import { supabase } from "@/integrations/supabase/client";
+import { compressImage } from "@/lib/image-compression";
 import { toast } from "@/lib/toast";
 
 type ControlRow = {

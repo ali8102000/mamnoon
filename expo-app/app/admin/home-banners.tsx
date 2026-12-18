@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { Stack } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { compressPickedImage } from "@/lib/image-compression";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { palette, radius, space } from "@/styles/theme";
@@ -58,6 +59,8 @@ export default function AdminHomeBannersScreen() {
   const [bannerType, setBannerType] = useState<BannerKind>("category");
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [entries,setEntries]=useState<ContestEntry[]>([]);
+  const [hasMoreEntries,setHasMoreEntries]=useState(false);
+  const [loadingMoreEntries,setLoadingMoreEntries]=useState(false);
   const [editingRules,setEditingRules]=useState<Record<string,string>>({});
   const [editingPrize,setEditingPrize]=useState<Record<string,string>>({});
   const [newCampaignType,setNewCampaignType]=useState<"poll"|"contest">("contest");
@@ -82,6 +85,32 @@ export default function AdminHomeBannersScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
+
+  const loadEntries = useCallback(async (offset = 0, append = false) => {
+    if (append) setLoadingMoreEntries(true);
+    const { data, error } = await (supabase as any).from("app_campaign_entries")
+      .select("id,campaign_id,user_id,text_content,storage_path,status,created_at")
+      .order("created_at", { ascending: false })
+      .range(offset, offset + 19);
+    if (error) {
+      setMessage("تعذر تحميل المشاركات: " + error.message);
+      setLoadingMoreEntries(false);
+      return;
+    }
+    const paths = [...new Set<string>((data ?? []).map((entry: any) => entry.storage_path).filter(Boolean))];
+    const { data: signedRows, error: signedError } = paths.length
+      ? await supabase.storage.from("campaign-entries").createSignedUrls(paths, 3600)
+      : { data: [], error: null };
+    if (signedError) setMessage("تعذر تجهيز صور المشاركات: " + signedError.message);
+    const signedByPath = new Map((signedRows ?? []).map(item => [item.path, item.signedUrl]));
+    const page = (data ?? []).map((entry: any) => ({
+      ...entry,
+      image_url: entry.storage_path ? signedByPath.get(entry.storage_path) ?? null : null,
+    })) as ContestEntry[];
+    setEntries(current => append ? [...current, ...page] : page);
+    setHasMoreEntries(page.length === 20);
+    setLoadingMoreEntries(false);
+  }, []);
 
   const load = useCallback(async () => {
     if (!user?.id) {
@@ -112,11 +141,10 @@ export default function AdminHomeBannersScreen() {
     }
     const { data: campaignRows } = await (supabase as any).from("app_campaigns").select("id,title,campaign_type,status,starts_at,ends_at,result_visibility,participation_mode,rules,prize_description,app_campaign_options(id,label,sort_order),app_campaign_option_results(option_id,vote_count)").order("sort_order").order("created_at",{ascending:false});
     setCampaigns((campaignRows ?? []) as Campaign[]);
-    const {data:entryRows,error:entryError}=await (supabase as any).from("app_campaign_entries").select("id,campaign_id,user_id,text_content,storage_path,status,created_at").order("created_at",{ascending:false});
-    if(!entryError){const withImages=await Promise.all((entryRows??[]).map(async(entry:any)=>{let image_url:string|null=null;if(entry.storage_path){const signed=await supabase.storage.from("campaign-entries").createSignedUrl(entry.storage_path,3600);image_url=signed.data?.signedUrl??null;}return {...entry,image_url};}));setEntries(withImages as ContestEntry[]);}
+    await loadEntries(0, false);
     setLoading(false);
     setRefreshing(false);
-  }, [user?.id]);
+  }, [user?.id, loadEntries]);
 
   useEffect(() => {
     void load();
@@ -175,16 +203,15 @@ export default function AdminHomeBannersScreen() {
     const numericOrder = Number.isFinite(Number(order)) ? Number(order) : 0;
     setBusy(true);
     setMessage("");
-    const extension = (asset.fileName?.split(".").pop() || "jpg")
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "") || "jpg";
-    const path = `home-banners/${category}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    let path = "";
     let uploaded = false;
     try {
-      const response = await fetch(asset.uri);
+      const optimized = await compressPickedImage(asset, { maxDimension: 1800, quality: 0.82 });
+      path = `home-banners/${category}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${optimized.extension}`;
+      const response = await fetch(optimized.uri);
       if (!response.ok) throw new Error("image_read_failed");
       const bytes = await response.arrayBuffer();
-      const contentType = asset.mimeType || (extension === "jpg" ? "image/jpeg" : `image/${extension}`);
+      const contentType = optimized.mimeType;
       const { error: uploadError } = await supabase.storage
         .from("app-visuals")
         .upload(path, bytes, { upsert: false, contentType });
@@ -294,11 +321,12 @@ export default function AdminHomeBannersScreen() {
     }
     setBusy(true);
     try {
-      const response = await fetch(asset.uri);
+      const optimized = await compressPickedImage(asset, { maxDimension: 1800, quality: 0.82 });
+      const response = await fetch(optimized.uri);
+      if (!response.ok) throw new Error("image_read_failed");
       const bytes = await response.arrayBuffer();
-      const extension = (asset.fileName?.split(".").pop() || "jpg").replace(/[^a-z0-9]/gi, "");
-      const path = `home-banners/${banner.target_category}/${Date.now()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from("app-visuals").upload(path, bytes, { upsert: false, contentType: asset.mimeType });
+      const path = `home-banners/${banner.target_category}/${Date.now()}.${optimized.extension}`;
+      const { error: uploadError } = await supabase.storage.from("app-visuals").upload(path, bytes, { upsert: false, contentType: optimized.mimeType });
       if (uploadError) throw uploadError;
       const url = supabase.storage.from("app-visuals").getPublicUrl(path).data.publicUrl;
       const { error } = await (supabase as any).from("home_carousel_banners").update({ image_url: url, storage_path: path, updated_at: new Date().toISOString() }).eq("id", banner.id);
@@ -603,6 +631,7 @@ export default function AdminHomeBannersScreen() {
                   <Text style={styles.muted}>الحالة: {entry.status==="approved"?"مقبولة":entry.status==="rejected"?"مرفوضة":"قيد المراجعة"}</Text>
                   {entry.status==="pending"?<View style={styles.categoryRow}><TouchableOpacity onPress={()=>void reviewEntry(entry,"approved")} disabled={busy} style={[styles.secondaryButton,{flex:1}]}><Text style={styles.secondaryButtonText}>قبول</Text></TouchableOpacity><TouchableOpacity onPress={()=>void reviewEntry(entry,"rejected")} disabled={busy} style={[styles.deleteButton,{flex:1}]}><Text style={styles.deleteButtonText}>رفض</Text></TouchableOpacity></View>:null}
                 </View>)}
+                {hasMoreEntries && campaign.id === campaigns[0]?.id && <TouchableOpacity disabled={loadingMoreEntries} onPress={() => void loadEntries(entries.length, true)} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{loadingMoreEntries ? "جارٍ تحميل المشاركات..." : "تحميل 20 مشاركة إضافية"}</Text></TouchableOpacity>}
               </View>:null}
               <TouchableOpacity onPress={() => void toggleCampaignStatus(campaign)} disabled={busy} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{campaign.status === "published" ? "إيقاف نشر الحملة" : "نشر الحملة"}</Text></TouchableOpacity>
             </View>;

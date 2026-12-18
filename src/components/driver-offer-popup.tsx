@@ -84,7 +84,7 @@ export function DriverOfferPopup() {
       // 1. Look for targeted offers in request_offers
       const { data: fetchedOffers } = await supabase
         .from("request_offers")
-        .select("*")
+        .select("id,request_id,distance_km,expires_at,status,proposed_price")
         .eq("provider_id", uid ?? "")
         .eq("status", "pending")
         .gt("expires_at", new Date().toISOString())
@@ -96,7 +96,7 @@ export function DriverOfferPopup() {
       if ((!offers || offers.length === 0) && canReceiveRegularTaxi) {
         const { data: pendingReqs } = await supabase
           .from("service_requests")
-          .select("*")
+          .select("id,distance_km,status,vehicle_category,created_at")
           .eq("type", "taxi")
           .neq("vehicle_category", "large")
           .in("status", ["pending", "searching"])
@@ -105,39 +105,40 @@ export function DriverOfferPopup() {
           .limit(5);
 
         if (pendingReqs && pendingReqs.length > 0) {
-          for (const req of pendingReqs) {
-            // Check if driver has already rejected this request
-            const { data: existingOffer } = await (supabase as any)
-              .from("request_offers")
-              .select("id, status")
-              .eq("request_id", req.id)
-              .eq("provider_id", uid)
-              .maybeSingle();
-
-            if (!existingOffer || existingOffer.status === "pending") {
-              const offerId =
-                existingOffer?.id || `offer_${req.id.slice(0, 8)}_${(uid ?? "").slice(0, 8)}`;
-              const syntheticOffer: Offer = {
+          const requestIds = pendingReqs.map((req: any) => req.id);
+          const { data: existingRows } = await (supabase as any)
+            .from("request_offers")
+            .select("id,request_id,status")
+            .eq("provider_id", uid)
+            .in("request_id", requestIds);
+          const existingByRequest = new Map((existingRows ?? []).map((row: any) => [row.request_id, row]));
+          const candidate = pendingReqs.find((req: any) => {
+            const existing = existingByRequest.get(req.id) as any;
+            return !existing || existing.status === "pending";
+          });
+          if (candidate) {
+            const existing = existingByRequest.get(candidate.id) as any;
+            const offerId = existing?.id || `offer_${candidate.id.slice(0, 8)}_${(uid ?? "").slice(0, 8)}`;
+            const syntheticOffer: Offer = {
+              id: offerId,
+              request_id: candidate.id,
+              distance_km: candidate.distance_km || 1.8,
+              expires_at: new Date(Date.now() + 60000).toISOString(),
+              status: "pending",
+            };
+            if (!existing) {
+              const { error: upsertError } = await (supabase as any).from("request_offers").upsert({
                 id: offerId,
-                request_id: req.id,
-                distance_km: req.distance_km || 1.8,
-                expires_at: new Date(Date.now() + 60000).toISOString(),
+                request_id: candidate.id,
+                provider_id: uid,
+                distance_km: syntheticOffer.distance_km,
                 status: "pending",
-              };
-              try {
-                await (supabase as any).from("request_offers").upsert({
-                  id: offerId,
-                  request_id: req.id,
-                  provider_id: uid,
-                  distance_km: syntheticOffer.distance_km,
-                  status: "pending",
-                  sent_at: new Date().toISOString(),
-                  expires_at: syntheticOffer.expires_at,
-                });
-              } catch {}
-              offers = [syntheticOffer];
-              break;
+                sent_at: new Date().toISOString(),
+                expires_at: syntheticOffer.expires_at,
+              });
+              if (upsertError) console.warn("[driver-offer] synthetic offer upsert failed:", upsertError.message);
             }
+            offers = [syntheticOffer];
           }
         }
       }
@@ -149,14 +150,17 @@ export function DriverOfferPopup() {
       setOffer(null);
       setRequest(null);
 
+      const offerRequestIds = [...new Set((offers ?? []).map(item => item.request_id))];
+      if (offerRequestIds.length === 0) return;
+      const { data: requestRows, error: requestError } = await (supabase as any)
+        .from("service_requests")
+        .select("id,status,attachment_path,vehicle_category,pickup_text,dest_text,vehicle_type,customer_price,price_estimate,distance_km")
+        .in("id", offerRequestIds);
+      if (requestError) console.warn("[driver-offer] request batch fetch failed:", requestError.message);
+      const requestsById = new Map((requestRows ?? []).map((row: any) => [row.id, row]));
       for (const o of offers ?? []) {
-        const { data: r } = await supabase
-          .from("service_requests")
-          .select("*")
-          .eq("id", o.request_id)
-          .maybeSingle();
-
         if (stopped) return;
+        const r = requestsById.get(o.request_id) as any;
         if (!r || !["pending", "searching"].includes(r.status)) continue;
         offerRef.current = o;
         setRequest(r);

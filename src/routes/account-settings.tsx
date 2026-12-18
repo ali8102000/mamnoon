@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { compressImage } from "@/lib/image-compression";
 import { useAuth } from "@/lib/auth-context";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 import { toast } from "@/lib/toast";
@@ -149,9 +150,10 @@ function AccountSettingsPage() {
     setPartnerBusy(true);
     try {
       const uploadPartnerDoc = async (file: File, key: string) => {
-        const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
+        const optimizedFile = await compressImage(file, 2200, 2200, 0.88);
+        const extension = optimizedFile.type === "image/png" ? "png" : optimizedFile.type === "image/webp" ? "webp" : "jpg";
         const path = session.user.id + "/partner-applications/" + key + "-" + Date.now() + "-" + Math.random().toString(36).slice(2,8) + "." + extension;
-        const { data, error } = await supabase.storage.from("provider-verification").upload(path, file, { contentType: file.type, upsert: false });
+        const { data, error } = await supabase.storage.from("provider-verification").upload(path, optimizedFile, { contentType: optimizedFile.type, upsert: false });
         if (error) throw error; return data.path;
       };
       const [license_document_path, id_front_path, id_back_path] = await Promise.all([uploadPartnerDoc(partnerLicenseFile!, "license"), uploadPartnerDoc(partnerIdFrontFile!, "id-front"), uploadPartnerDoc(partnerIdBackFile!, "id-back")]);

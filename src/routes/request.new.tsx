@@ -11,6 +11,7 @@ import { z } from "zod";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/integrations/supabase/client";
+import { compressImage } from "@/lib/image-compression";
 import { toast } from "@/lib/toast";
 import { arabicWarning } from "@/lib/arabic-errors";
 import {
@@ -747,12 +748,13 @@ function NewRequest() {
       }
       if (error) throw error;
       if (attachmentFile) {
-        const extension = attachmentFile.type === "image/png" ? "png" : attachmentFile.type === "image/webp" ? "webp" : "jpg";
+        const optimizedAttachment = await compressImage(attachmentFile, 1600, 1600, 0.78);
+        const extension = optimizedAttachment.type === "image/png" ? "png" : optimizedAttachment.type === "image/webp" ? "webp" : "jpg";
         const attachmentPath = `${data.id}/${session.user.id}/${Date.now()}.${extension}`;
         const { error: uploadError } = await supabase.storage
           .from("request-attachments")
-          .upload(attachmentPath, attachmentFile, {
-            contentType: attachmentFile.type,
+          .upload(attachmentPath, optimizedAttachment, {
+            contentType: optimizedAttachment.type,
             cacheControl: "3600",
             upsert: false,
           });

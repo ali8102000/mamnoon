@@ -211,7 +211,7 @@ Deno.serve(async (req: Request) => {
         profileSearch = profileSearch.eq("governorate_key", scopeGovernorate);
       }
       const { data: profiles, error: profileError } = await profileSearch
-        .order("created_at", { ascending: false }).limit(30);
+        .order("created_at", { ascending: false }).limit(20);
       if (profileError) return json({ error: "provider_search_failed" }, 500);
       const ids = (profiles ?? []).map((profile: any) => profile.id);
       if (!ids.length) return json({ providers: [] });
@@ -353,7 +353,7 @@ Deno.serve(async (req: Request) => {
       const { data: profiles, error: profileError } = await admin.from("profiles")
         .select("id,full_name,phone,email")
         .or("phone.ilike.%" + safe + "%,full_name.ilike.%" + safe + "%,email.ilike.%" + safe + "%")
-        .order("created_at", { ascending: false }).limit(50);
+        .order("created_at", { ascending: false }).limit(20);
       if (profileError) return json({ error: "coupon_user_search_failed" }, 500);
       const ids = (profiles ?? []).map((profile: any) => profile.id);
       if (!ids.length) return json({ users: [] });
@@ -394,46 +394,26 @@ Deno.serve(async (req: Request) => {
     // Keep the combined payload consumed by the native admin finance screen.
     if (body.action === "list") {
       await requirePermission("finance.read");
-      await requirePermission("promotions.read");
-      const [transactions, coupons] = await Promise.all([
-        admin.from("account_wallet_transactions").select("*")
-          .order("created_at", { ascending: false }).limit(200),
-        admin.from("coupons").select("*").eq("distribution_template", true).order("created_at", { ascending: false }).limit(200),
-      ]);
-      if (transactions.error || coupons.error) return json({ error: "finance_data_load_failed" }, 500);
-      const templateRows = coupons.data ?? [];
-      const templateIds = templateRows.map((row: any) => row.id);
-      const { data: couponSteps, error: couponStepsError } = templateIds.length
-        ? await admin.from("coupon_usage_steps").select("coupon_id,usage_number,discount_percent").in("coupon_id", templateIds)
-        : { data: [], error: null };
-      if (couponStepsError) return json({ error: "coupon_steps_load_failed" }, 500);
-      const stepsByCoupon = new Map<string, any[]>();
-      for (const step of couponSteps ?? []) {
-        const list = stepsByCoupon.get(step.coupon_id) ?? [];
-        list.push({ use: step.usage_number, percent: Number(step.discount_percent) });
-        stepsByCoupon.set(step.coupon_id, list);
-      }
-      const couponTemplates = templateRows.map((row: any) => ({
-        ...row,
-        usage_steps: (stepsByCoupon.get(row.id) ?? []).sort((a: any, b: any) => a.use - b.use),
-      }));
-      const transactionRows = transactions.data ?? [];
-      const userIds = [...new Set(transactionRows.map((row: any) => row.user_id).filter(Boolean))];
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
+      const { data: transactionRows, count, error } = await admin.from("account_wallet_transactions")
+        .select("id,user_id,transaction_type,amount_iqd,balance_after_iqd,description,created_at,status", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(offset, offset + limit - 1);
+      if (error) return json({ error: "finance_data_load_failed" }, 500);
+      const userIds = [...new Set((transactionRows ?? []).map((row: any) => row.user_id).filter(Boolean))];
       const { data: profiles, error: profilesError } = userIds.length
         ? await admin.from("profiles").select("id,full_name,phone").in("id", userIds)
         : { data: [], error: null };
       if (profilesError) return json({ error: "finance_profiles_load_failed" }, 500);
       const profileMap = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
-      const walletTransactions = transactionRows.map((row: any) => ({
-        ...row,
-        type: row.transaction_type,
-        amount: row.amount_iqd,
-        balance_after: row.balance_after_iqd,
-        note: row.description,
-        currency: "IQD",
-        profiles: profileMap.get(row.user_id) ?? null,
+      const walletTransactions = (transactionRows ?? []).map((row: any) => ({
+        id: row.id, user_id: row.user_id, type: row.transaction_type,
+        amount: row.amount_iqd, balance_after: row.balance_after_iqd,
+        note: row.description, currency: "IQD", status: row.status,
+        created_at: row.created_at, profiles: profileMap.get(row.user_id) ?? null,
       }));
-      return json({ transactions: walletTransactions, coupons: couponTemplates });
+      return json({ transactions: walletTransactions, total: count ?? 0, hasMore: offset + walletTransactions.length < (count ?? 0), offset, limit });
     }
 
     if (body.action === "list_transactions") {
@@ -565,9 +545,13 @@ Deno.serve(async (req: Request) => {
 
     if (body.action === "list_coupon_templates") {
       await requirePermission("promotions.read");
-      const { data: templates, error: templatesError } = await admin.from("coupons")
-        .select("*").eq("distribution_template", true)
-        .order("created_at", { ascending: false }).limit(200);
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
+      const { data: templates, count, error: templatesError } = await admin.from("coupons")
+        .select("id,code,type,value,max_uses,max_recipients,used_count,active,expires_at,min_amount,max_discount_iqd,category_key,distribution_template,created_at,multi_use_personal", { count: "exact" })
+        .eq("distribution_template", true)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + limit - 1);
       if (templatesError) return json({ error: "coupon_templates_load_failed" }, 500);
       const ids = (templates ?? []).map((row: any) => row.id);
       const { data: steps, error: stepsError } = ids.length
@@ -580,22 +564,29 @@ Deno.serve(async (req: Request) => {
         rows.push({ use: step.usage_number, percent: Number(step.discount_percent) });
         byCoupon.set(step.coupon_id, rows);
       }
-      return json({ coupons: (templates ?? []).map((row: any) => {
+      const coupons = (templates ?? []).map((row: any) => {
         const stepsForCoupon = (byCoupon.get(row.id) ?? []).sort((a: any, b: any) => a.use - b.use);
         const isMultiUse = row.multi_use_personal === true;
         return { ...row, max_uses: isMultiUse ? row.max_uses : 1,
           max_recipients: isMultiUse ? row.max_recipients : row.max_uses,
           usage_steps: stepsForCoupon.length ? stepsForCoupon : (row.type === "percentage" ? [{ use: 1, percent: Number(row.value) }] : []) };
-      }) });
+      });
+      return json({ coupons, total: count ?? 0, hasMore: offset + coupons.length < (count ?? 0), offset, limit });
     }
 
     if (body.action === "list_coupon_issued") {
       await requirePermission("promotions.read");
       const templateId = body.coupon_id === undefined || body.coupon_id === null ? null : uuid(body.coupon_id) ? body.coupon_id : undefined;
       if (templateId === undefined) return json({ error: "invalid_coupon_id" }, 400);
-      const { data, error } = await caller.rpc("admin_list_coupon_issued_codes_v2", { p_template_id: templateId });
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(20, body.limit)) : 20;
+      const offset = Number.isInteger(body.offset) ? Math.max(0, body.offset) : 0;
+      const { data, error } = await caller.rpc("admin_list_coupon_issued_codes_v3", {
+        p_template_id: templateId, p_limit: limit, p_offset: offset,
+      });
       if (error) return json({ error: error.message }, 400);
-      return json({ codes: data ?? [] });
+      const codes = data ?? [];
+      const total = Number(codes[0]?.total_count ?? offset + codes.length);
+      return json({ codes, total, hasMore: offset + codes.length < total, offset, limit });
     }
 
     if (body.action === "distribute_coupon") {

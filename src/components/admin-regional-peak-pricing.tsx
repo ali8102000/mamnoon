@@ -49,17 +49,22 @@ export default function AdminRegionalPeakPricing() {
 
   const load=useCallback(async()=>{
     setLoading(true);
-    const [permission,z,r,s]=await Promise.all([
+    const [permission,zFirst,zSecond,rFirst,rSecond,sFirst,sSecond]=await Promise.all([
       (supabase as any).rpc("admin_has_any_pricing_permission"),
-      (supabase as any).from("regional_peak_pricing_settings").select("*").order("governorate_key").order("city_name").order("neighborhood_name"),
-      (supabase as any).from("regional_peak_recommendations").select("*").eq("status","pending").order("created_at",{ascending:false}).limit(30),
-      (supabase as any).from("services").select("slug,name_ar").order("sort_order"),
+      (supabase as any).from("regional_peak_pricing_settings").select("id,governorate_key,city_name,neighborhood_name,category_key,center_lat,center_lng,radius_km,min_surcharge_percent,max_surcharge_percent,mode,enabled,active_percent,manual_override_until,observed_providers,active_providers,pending_requests,demand_per_provider,last_reason,last_calculated_at,updated_by,created_at,updated_at").order("governorate_key").order("city_name").order("neighborhood_name").range(0,19),
+      (supabase as any).from("regional_peak_pricing_settings").select("id,governorate_key,city_name,neighborhood_name,category_key,center_lat,center_lng,radius_km,min_surcharge_percent,max_surcharge_percent,mode,enabled,active_percent,manual_override_until,observed_providers,active_providers,pending_requests,demand_per_provider,last_reason,last_calculated_at,updated_by,created_at,updated_at").order("governorate_key").order("city_name").order("neighborhood_name").range(20,39),
+      (supabase as any).from("regional_peak_recommendations").select("id,setting_id,governorate_key,city_name,neighborhood_name,category_key,center_lat,center_lng,radius_km,suggested_percent,observed_providers,active_providers,pending_requests,demand_per_provider,weather,reason,status,decided_by,decided_at,created_at").eq("status","pending").order("created_at",{ascending:false}).range(0,19),
+      (supabase as any).from("regional_peak_recommendations").select("id,setting_id,governorate_key,city_name,neighborhood_name,category_key,center_lat,center_lng,radius_km,suggested_percent,observed_providers,active_providers,pending_requests,demand_per_provider,weather,reason,status,decided_by,decided_at,created_at").eq("status","pending").order("created_at",{ascending:false}).range(20,39),
+      (supabase as any).from("services").select("slug,name_ar").order("sort_order").range(0,19),
+      (supabase as any).from("services").select("slug,name_ar").order("sort_order").range(20,39),
     ]);
     setAllowed(!permission.error && permission.data===true);
-    if(z.error) toast.error("تعذر تحميل إعدادات المناطق: "+z.error.message);
-    if(r.error) toast.error("تعذر تحميل التوصيات: "+r.error.message);
-    if(s.error) toast.error("تعذر تحميل فئات الخدمات: "+s.error.message);
-    setZones((z.data??[]) as Zone[]); setRecommendations((r.data??[]) as Recommendation[]); setServices(s.data??[]);
+    if(zFirst.error||zSecond.error) toast.error("تعذر تحميل إعدادات المناطق: "+(zFirst.error||zSecond.error).message);
+    if(rFirst.error||rSecond.error) toast.error("تعذر تحميل التوصيات: "+(rFirst.error||rSecond.error).message);
+    if(sFirst.error||sSecond.error) toast.error("تعذر تحميل فئات الخدمات: "+(sFirst.error||sSecond.error).message);
+    setZones([...((zFirst.data??[]) as Zone[]),...((zSecond.data??[]) as Zone[])]);
+    setRecommendations([...((rFirst.data??[]) as Recommendation[]),...((rSecond.data??[]) as Recommendation[])]);
+    setServices([...(sFirst.data??[]),...(sSecond.data??[])]);
     setLoading(false);
   },[]);
   useEffect(()=>{void load();},[load]);

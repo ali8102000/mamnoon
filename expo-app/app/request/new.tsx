@@ -23,6 +23,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { SvgXml } from "react-native-svg";
 import * as Location from "expo-location";
 import * as ImagePicker from "expo-image-picker";
+import { compressPickedImage } from "@/lib/image-compression";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { Image as ExpoImage } from "expo-image";
@@ -958,9 +959,10 @@ export default function NewRequest() {
 
   async function uploadRequestPhoto(requestId: string) {
     if (!requestPhoto || !user) return;
-    const mimeType = requestPhoto.mimeType ?? "image/jpeg";
-    const extension = mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : "jpg";
-    const response = await fetch(requestPhoto.uri);
+    const optimized = await compressPickedImage(requestPhoto, { maxDimension: 1600, quality: 0.78 });
+    const mimeType = optimized.mimeType;
+    const extension = optimized.extension;
+    const response = await fetch(optimized.uri);
     if (!response.ok) throw new Error("تعذر قراءة الصورة من الجهاز.");
     const fileBuffer = await response.arrayBuffer();
     if (fileBuffer.byteLength > 8 * 1024 * 1024) throw new Error("حجم الصورة أكبر من 8 ميغابايت.");
