@@ -392,6 +392,10 @@ export default function AccountSettingsScreen() {
       <View style={{ height: 12 }} />
       <Button title="تأكيد الرقم الجديد" onPress={verifyPhone} loading={busy} />
     </>}
+    <TouchableOpacity activeOpacity={0.85} onPress={() => router.push("/delete-account")} style={[styles.supportCard,{borderColor:palette.danger,marginTop:12}]}>
+      <View style={{ flex: 1 }}><Text style={styles.supportTitle}>{language === "en" ? "Request account deletion" : language === "ku" ? "داواکاری سڕینەوەی هەژمار" : "طلب حذف الحساب"}</Text><Text style={styles.supportHint}>{language === "en" ? "Submit a formal request for review by Mamnoon" : language === "ku" ? "داواکاری فەرمی بنێرە بۆ پێداچوونەوەی ممنون" : "تقديم طلب رسمي ومتابعة مراجعته من الإدارة"}</Text></View>
+      <Text style={[styles.supportAction,{backgroundColor:palette.danger}]}>{language === "en" ? "Request" : language === "ku" ? "داواکاری" : "طلب الحذف"}</Text>
+    </TouchableOpacity>
     <TouchableOpacity activeOpacity={0.85} onPress={() => router.push("/support-chat")} style={styles.supportCard}>
       <View style={{ flex: 1 }}><Text style={styles.supportTitle}>مراسلة دعم ممنون</Text><Text style={styles.supportHint}>راسل الإدارة وتابع الردود من نفس الحساب</Text></View>
       <Text style={styles.supportAction}>مراسلة الدعم</Text>
