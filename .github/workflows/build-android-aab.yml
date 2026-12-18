@@ -157,9 +157,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assets/brand
-          if [ ! -s assets/brand/mamnoon-splash.png ]; then
-            cp assets/mamnoon-launch.png assets/brand/mamnoon-splash.png
-          fi
+          # app.json points to this exact PNG path. The committed artwork is JPEG,
+          # so convert the actual branded splash instead of substituting the launch logo.
+          ffmpeg -hide_banner -loglevel error -y -i assets/brand/mamnoon-splash.jpg -frames:v 1 -vf format=rgb24 assets/brand/mamnoon-splash.png
           test -s assets/brand/mamnoon-splash.png
           file assets/brand/mamnoon-splash.png
 
