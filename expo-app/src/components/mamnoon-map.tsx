@@ -59,6 +59,7 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
   const [position, setPosition] = useState({ x: 24, y: 180 });
   const [center, setCenter] = useState(initialCenter);
+  const positionRef = useRef(position);
   const magnifierCamera = useRef<CameraRef>(null);
   const dragOrigin = useRef(position);
   const size = 156;
@@ -80,18 +81,19 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
     onStartShouldSetPanResponderCapture: () => true,
     onMoveShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponderCapture: () => true,
-    onPanResponderGrant: () => { dragOrigin.current = position; },
+    onPanResponderGrant: () => { dragOrigin.current = positionRef.current; },
     onPanResponderMove: async (_event, gesture) => {
       const maxX = Math.max(0, bounds.width - size);
       const maxY = Math.max(0, bounds.height - size);
       const x = Math.max(0, Math.min(maxX, dragOrigin.current.x + gesture.dx));
       const y = Math.max(0, Math.min(maxY, dragOrigin.current.y + gesture.dy));
+      positionRef.current = { x, y };
       setPosition({ x, y });
       const coordinate = await pointLookup.current({ x: x + size / 2, y: y + size / 2 });
       if (coordinate) setCenter(coordinate);
     },
     onPanResponderTerminationRequest: () => false,
-  }), [bounds.height, bounds.width, position]);
+  }), [bounds.height, bounds.width]);
 
   return (
     <View
@@ -100,9 +102,12 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
         setBounds({ width, height });
-        setPosition((current) => current.x === 24 && current.y === 180
-          ? { x: Math.max(0, width - size - 22), y: Math.max(80, height * 0.34) }
-          : current);
+        setPosition((current) => {
+          if (current.x !== 24 || current.y !== 180) return current;
+          const next = { x: Math.max(0, width - size - 22), y: Math.max(80, height * 0.34) };
+          positionRef.current = next;
+          return next;
+        });
       }}
     >
       <Pressable
