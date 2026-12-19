@@ -63,9 +63,12 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
   const magnifierCamera = useRef<CameraRef>(null);
   const dragOrigin = useRef(position);
   const size = 156;
-  const inset = 9;
   const pointLookup = useRef(onCoordinateAtPoint);
   pointLookup.current = onCoordinateAtPoint;
+
+  useEffect(() => {
+    setCenter(initialCenter);
+  }, [initialCenter.latitude, initialCenter.longitude]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -104,7 +107,7 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
         setBounds({ width, height });
         setPosition((current) => {
           if (current.x !== 24 || current.y !== 180) return current;
-          const next = { x: Math.max(0, width - size - 22), y: Math.max(80, height * 0.34) };
+          const next = { x: Math.max(0, (width - size) / 2), y: Math.max(0, (height - size) / 2) };
           positionRef.current = next;
           return next;
         });
@@ -127,6 +130,7 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
           <View style={magnifierStyles.glass}>
             <NativeMap
               style={StyleSheet.absoluteFillObject}
+              androidView="texture"
               mapStyle="https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"
               attribution={false}
               logo={false}
@@ -230,6 +234,7 @@ const MapView = forwardRef<MapViewHandle, MapViewProps>(function MamnoonMapView(
   const start = initialRegion ?? region ?? {
     latitude: 33.3152, longitude: 44.3661, latitudeDelta: 0.08, longitudeDelta: 0.08,
   };
+  const [mapCenter, setMapCenter] = useState({ latitude: start.latitude, longitude: start.longitude });
 
   useImperativeHandle(forwardedRef, () => ({
     animateToRegion(next, duration = 500) {
@@ -298,6 +303,7 @@ const MapView = forwardRef<MapViewHandle, MapViewProps>(function MamnoonMapView(
       onRegionDidChange={(event) => {
         const state = event.nativeEvent;
         setMapZoom(state.zoom);
+        setMapCenter({ latitude: state.center[1], longitude: state.center[0] });
         if (state.userInteraction) onPanDrag?.();
         if (onRegionChangeComplete) {
           const longitudeDelta = 360 / Math.pow(2, state.zoom);
@@ -327,7 +333,7 @@ const MapView = forwardRef<MapViewHandle, MapViewProps>(function MamnoonMapView(
       {children}
     </NativeMap>
     <TreasureMagnifier
-      initialCenter={{ latitude: start.latitude, longitude: start.longitude }}
+      initialCenter={mapCenter}
       zoom={mapZoom}
       onCoordinateAtPoint={async (point) => {
         const result = await mapRef.current?.unproject([point.x, point.y]);
