@@ -2093,15 +2093,15 @@ export default function RequestDetail() {
             )}
             {visibleRoadRoute.points.length > 1 && (
               <>
-                <Polyline coordinates={visibleRoadRoute.points} strokeColor="#FFFFFF" strokeWidth={12} lineCap="round" lineJoin="round" />
-                <Polyline coordinates={visibleRoadRoute.points} strokeColor="#123BFA" strokeWidth={6} lineCap="round" lineJoin="round" />
+                <Polyline coordinates={visibleRoadRoute.points} strokeColor="#FFFFFF" strokeWidth={18} lineCap="round" lineJoin="round" />
+                <Polyline coordinates={visibleRoadRoute.points} strokeColor="#123BFA" strokeWidth={12} lineCap="round" lineJoin="round" />
                 {roadTrafficSegments.map((segment, index) => {
                   const segmentStart = Math.max(segment.startIndex, visibleRoadRoute.startIndex);
                   const segmentEnd = Math.min(segment.endIndex, roadRoutePoints.length);
                   const segmentPoints = roadRoutePoints.slice(segmentStart, segmentEnd);
                   if (segmentPoints.length < 2) return null;
                   const trafficColor = segment.speed === "TRAFFIC_JAM" ? "#DC2626" : segment.speed === "SLOW" ? "#F59E0B" : "#16A34A";
-                  return <Polyline key={index} coordinates={segmentPoints} strokeColor={trafficColor} strokeWidth={8} />;
+                  return <Polyline key={index} coordinates={segmentPoints} strokeColor={trafficColor} strokeWidth={12} lineCap="round" lineJoin="round" />;
                 })}
               </>
             )}
