@@ -2889,6 +2889,41 @@ export default function RequestDetail() {
                 <Text style={styles.collapsedSheetArrow}>⌃</Text>
               </View>
             </TouchableOpacity>
+            {isCustomer && request.type === "taxi" && otherProfile && (
+              <View style={styles.collapsedDriverCard}>
+                <View style={styles.collapsedDriverIdentity}>
+                  <View style={styles.collapsedDriverAvatar}>
+                    {otherProfile.avatar_url && !avatarLoadFailed
+                      ? <Image source={{ uri: otherProfile.avatar_url }} style={{ width: "100%", height: "100%" }} onError={() => setAvatarLoadFailed(true)} />
+                      : <Text style={{ color: palette.brand, fontSize: 17, fontWeight: "900" }}>{(otherProfile.full_name || "س")[0]}</Text>}
+                  </View>
+                  <View style={{ flex: 1, alignItems: "flex-end", gap: 3 }}>
+                    <Text style={styles.collapsedDriverName}>{otherProfile.full_name || "السائق"}</Text>
+                    <Text style={styles.collapsedDriverVehicle} numberOfLines={1}>
+                      {vehicleDetails
+                        ? [vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ") || "مركبة ممنون"
+                        : "مركبة ممنون"}
+                    </Text>
+                    {!!vehicleDetails?.vehicle_plate && <Text style={styles.collapsedDriverPlate}>رقم اللوحة: {vehicleDetails.vehicle_plate}</Text>}
+                  </View>
+                </View>
+                <View style={styles.collapsedDriverActions}>
+                  {!!otherProfile.phone && <TouchableOpacity onPress={() => callMamnoonPhone(otherProfile.phone!)} style={styles.collapsedDriverCall}><Text style={styles.collapsedDriverActionText}>اتصال</Text></TouchableOpacity>}
+                  {!!chatId && <TouchableOpacity onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })} style={styles.collapsedDriverChat}><Text style={styles.collapsedDriverActionText}>مراسلة السائق</Text></TouchableOpacity>}
+                </View>
+              </View>
+            )}
+            {isCustomer && ["accepted", "in_progress"].includes(request.status) && !["zaincash", "customer_wallet"].includes(request.payment_method ?? "") && Number(request.customer_payable ?? request.customer_price ?? request.price_estimate) > 0 && (
+              <View style={styles.collapsedPaymentRow}>
+                <View style={{ flex: 1, alignItems: "flex-end" }}>
+                  <Text style={styles.collapsedPaymentTitle}>مبلغ الرحلة: {Number(request.customer_payable ?? request.customer_price ?? request.price_estimate).toLocaleString("ar-IQ")} دينار</Text>
+                  <Text style={styles.collapsedPaymentHint}>الدفع متاح من داخل التطبيق</Text>
+                </View>
+                <TouchableOpacity onPress={payRequestFromWallet} disabled={paymentBusy} style={[styles.collapsedPaymentButton, paymentBusy && { opacity: 0.55 }]}>
+                  <Text style={styles.collapsedPaymentButtonText}>{paymentBusy ? "..." : "الدفع"}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         )}
         {showCancelSheet && (
@@ -3014,6 +3049,21 @@ const styles = StyleSheet.create({
   collapsedSheetTitle: { color: palette.ink, fontSize: 12, fontWeight: "900" },
   collapsedSheetStatus: { color: palette.muted, fontSize: 11, fontWeight: "700", flex: 1, textAlign: "right" },
   collapsedSheetArrow: { color: palette.brand, fontSize: 23, fontWeight: "900", marginTop: -5 },
+  collapsedDriverCard: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: palette.line, gap: 9 },
+  collapsedDriverIdentity: { flexDirection: "row-reverse", alignItems: "center", gap: 10 },
+  collapsedDriverAvatar: { width: 44, height: 44, borderRadius: 22, overflow: "hidden", backgroundColor: palette.surfaceSoft, alignItems: "center", justifyContent: "center" },
+  collapsedDriverName: { color: palette.ink, fontSize: 14, fontWeight: "900", textAlign: "right" },
+  collapsedDriverVehicle: { color: palette.muted, fontSize: 12, textAlign: "right" },
+  collapsedDriverPlate: { color: palette.ink, fontSize: 11, fontWeight: "800", textAlign: "right" },
+  collapsedDriverActions: { flexDirection: "row-reverse", gap: 8 },
+  collapsedDriverCall: { flex: 1, minHeight: 40, borderRadius: 13, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" },
+  collapsedDriverChat: { flex: 2, minHeight: 40, borderRadius: 13, backgroundColor: "#EEF2FF", alignItems: "center", justifyContent: "center" },
+  collapsedDriverActionText: { color: palette.brand, fontSize: 12, fontWeight: "900" },
+  collapsedPaymentRow: { flexDirection: "row-reverse", alignItems: "center", gap: 12, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: palette.line },
+  collapsedPaymentTitle: { color: palette.ink, fontSize: 13, fontWeight: "900", textAlign: "right" },
+  collapsedPaymentHint: { color: palette.muted, fontSize: 10, marginTop: 3, textAlign: "right" },
+  collapsedPaymentButton: { minWidth: 88, minHeight: 42, borderRadius: 13, backgroundColor: palette.brand, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
+  collapsedPaymentButtonText: { color: "#FFFFFF", fontSize: 13, fontWeight: "900" },
   expandedSheetHandle: { alignItems: "center", paddingTop: 9, paddingBottom: 5 },
   sheetHandleBar: { width: 42, height: 5, borderRadius: 3, backgroundColor: "#94A3B8" },
   sheetHandleText: { color: palette.muted, fontSize: 9, fontWeight: "700", marginTop: 4 },
