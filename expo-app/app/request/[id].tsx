@@ -2239,7 +2239,7 @@ export default function RequestDetail() {
                     </TouchableOpacity>
                   </>
                 )}
-              </>}
+              </>
             </RNAnimated.View>
           </>
         )}
