@@ -483,6 +483,8 @@ export default function RequestDetail() {
   const [reportDetails, setReportDetails] = useState("");
   const [reportBusy, setReportBusy] = useState(false);
   const [paymentBusy, setPaymentBusy] = useState(false);
+  const [customerWalletBalance, setCustomerWalletBalance] = useState<number | null>(null);
+  const [customerWalletLoading, setCustomerWalletLoading] = useState(true);
   const [transitionBusy, setTransitionBusy] = useState(false);
   const [cashSettlementOpen, setCashSettlementOpen] = useState(false);
   const [cashReceivedInput, setCashReceivedInput] = useState("");
@@ -501,6 +503,35 @@ export default function RequestDetail() {
   const weeklyRatingNoticeRef = useRef<string | null>(null);
   const isProvider = (request?.provider_id === user?.id && request?.provider_role === activeRole) || (activeRole === "worker" && serviceProviders.some((member) => member.provider_id === user?.id));
   const isCustomer = request?.customer_id === user?.id;
+  useEffect(() => {
+    let active = true;
+    if (!isCustomer || !user?.id) {
+      setCustomerWalletBalance(null);
+      setCustomerWalletLoading(false);
+      return () => { active = false; };
+    }
+    const loadCustomerWallet = async () => {
+      try {
+        const { data, error } = await (supabase as any).rpc("get_my_account_wallet");
+        if (error) throw error;
+        const balance = Number(data?.wallet?.balance_iqd);
+        if (!Number.isFinite(balance)) throw new Error("wallet_balance_unavailable");
+        if (active) setCustomerWalletBalance(balance);
+      } catch (error) {
+        console.warn("[customer-request] wallet balance unavailable:", error);
+        if (active) setCustomerWalletBalance(null);
+      } finally {
+        if (active) setCustomerWalletLoading(false);
+      }
+    };
+    setCustomerWalletLoading(true);
+    void loadCustomerWallet();
+    const refreshTimer = setInterval(() => { void loadCustomerWallet(); }, 15000);
+    return () => {
+      active = false;
+      clearInterval(refreshTimer);
+    };
+  }, [isCustomer, user?.id]);
   const canAccept = Boolean(
     request &&
     (request.type === "service" ? Boolean(activeOffer) : !request.provider_id) &&
@@ -2955,6 +2986,14 @@ export default function RequestDetail() {
                   {!!otherProfile.phone && <TouchableOpacity onPress={() => callMamnoonPhone(otherProfile.phone!)} style={styles.collapsedDriverCall}><Text style={styles.collapsedDriverActionText}>اتصال</Text></TouchableOpacity>}
                   {!!chatId && <TouchableOpacity onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })} style={styles.collapsedDriverChat}><Text style={styles.collapsedDriverActionText}>مراسلة السائق</Text></TouchableOpacity>}
                 </View>
+              </View>
+            )}
+            {isCustomer && ["accepted", "in_progress"].includes(request.status) && (
+              <View style={{ width: "100%", marginTop: 8, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14, backgroundColor: "#F0F8F4", borderWidth: 1, borderColor: "#CDE9DA", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <Text style={{ color: "#087653", fontSize: 12, fontWeight: "800" }}>رصيد محفظتك</Text>
+                <Text style={{ color: "#123B2C", fontSize: 13, fontWeight: "900" }}>
+                  {customerWalletLoading ? "جارٍ التحميل…" : customerWalletBalance == null ? "غير متاح حالياً" : `${customerWalletBalance.toLocaleString("ar-IQ")} د.ع`}
+                </Text>
               </View>
             )}
             {isCustomer && ["accepted", "in_progress"].includes(request.status) && !["zaincash", "customer_wallet"].includes(request.payment_method ?? "") && Number(request.customer_payable ?? request.customer_price ?? request.price_estimate) > 0 && (
