@@ -423,7 +423,7 @@ export default function RequestDetail() {
   }, [customerSearchSheetProgress]);
   const customerSearchSheetHeight = customerSearchSheetProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [Math.min(windowHeight * 0.52, 460), Math.min(windowHeight * 0.88, 820)],
+    outputRange: [Math.min(windowHeight * 0.22, 190), Math.min(windowHeight * 0.88, 820)],
   });
   const customerSearchPanResponder = useRef(PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_event, gesture) =>
@@ -570,8 +570,8 @@ export default function RequestDetail() {
   const providerLiveLocation = isCustomer ? otherLocation : myLocation;
   useEffect(() => {
     setTrackingSheetExpanded(false);
-    setCustomerSearchSheetExpanded(true);
-    customerSearchSheetProgress.setValue(1);
+    setCustomerSearchSheetExpanded(false);
+    customerSearchSheetProgress.setValue(0);
   }, [request?.id, request?.status, customerSearchSheetProgress]);
   const driverLocationFresh = Boolean(providerLiveLocation?.updatedAt && Number.isFinite(Date.parse(providerLiveLocation.updatedAt)) && freshnessClock - Date.parse(providerLiveLocation.updatedAt) < 25000);
   const currentUserId = user?.id;
@@ -2192,46 +2192,61 @@ export default function RequestDetail() {
                   {customerSearchSheetExpanded ? "اسحب للأسفل لتوسيع الخريطة" : "اسحب للأعلى لمواصفات الرحلة"}
                 </Text>
               </View>
-              <SearchingMapArtwork />
-              <Text style={styles.customerSearchTitle}>{searchPanelTitle}</Text>
-              <Text style={styles.customerSearchSubtitle}>{searchPanelSubtitle}</Text>
-              <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
-              <Text style={styles.customerSearchHint}>
-                {nearbyProviderPins.length > 0
-                  ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر حتى قبول الطلب`
-                  : "جاري البحث ضمن محيط موقعك…"}
-              </Text>
-              <TouchableOpacity
-                activeOpacity={0.88}
-                disabled={urgentSearchBusy || Boolean(request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled)}
-                onPress={async () => {
-                  if (!request || urgentSearchBusy) return;
-                  setUrgentSearchBusy(true);
-                  const urgencyField = request.type === "taxi"
-                    ? request.vehicle_category === "large" ? "large_vehicle_urgency_enabled" : "taxi_urgency_enabled"
-                    : "service_urgency_enabled";
-                  try {
-                    const { error } = await (supabase as any).from("service_requests")
-                      .update({ [urgencyField]: true })
-                      .eq("id", request.id)
-                      .eq("customer_id", user?.id);
-                    if (error) throw error;
-                    await loadRequest();
-                    Alert.alert("تم تفعيل الاستعجال", "تم تحديث طلبك بعلامة الاستعجال.");
-                  } catch (error: any) {
-                    Alert.alert("تعذر تفعيل الاستعجال", error?.message || "حاول مرة ثانية.");
-                  } finally {
-                    setUrgentSearchBusy(false);
-                  }
-                }}
-                style={[styles.customerUrgentButton, (urgentSearchBusy || request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) && { opacity: 0.58 }]}
-              >
-                <Text style={styles.customerUrgentButtonText}>
-                  {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
-                </Text>
-              </TouchableOpacity>
-              {customerSearchSheetExpanded && (
+              {!customerSearchSheetExpanded ? (
+                <View style={styles.customerSearchCollapsedRow}>
+                  <View style={styles.customerSearchCollapsedIcon}>
+                    <Text style={{ color: "#087653", fontSize: 22, fontWeight: "900" }}>⌕</Text>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0, alignItems: "flex-end", gap: 3 }}>
+                    <Text numberOfLines={1} style={styles.customerSearchCollapsedTitle}>{searchPanelTitle}</Text>
+                    <Text numberOfLines={1} style={styles.customerSearchHint}>
+                      {nearbyProviderPins.length > 0
+                        ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر`
+                        : "جاري البحث عن مقدم خدمة قريب…"}
+                    </Text>
+                  </View>
+                  <Text style={{ color: "#087653", fontSize: 20, fontWeight: "900" }}>⌃</Text>
+                </View>
+              ) : (
                 <>
+                  <SearchingMapArtwork />
+                  <Text style={styles.customerSearchTitle}>{searchPanelTitle}</Text>
+                  <Text style={styles.customerSearchSubtitle}>{searchPanelSubtitle}</Text>
+                  <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
+                  <Text style={styles.customerSearchHint}>
+                    {nearbyProviderPins.length > 0
+                      ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر حتى قبول الطلب`
+                      : "جاري البحث ضمن محيط موقعك…"}
+                  </Text>
+                  <TouchableOpacity
+                    activeOpacity={0.88}
+                    disabled={urgentSearchBusy || Boolean(request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled)}
+                    onPress={async () => {
+                      if (!request || urgentSearchBusy) return;
+                      setUrgentSearchBusy(true);
+                      const urgencyField = request.type === "taxi"
+                        ? request.vehicle_category === "large" ? "large_vehicle_urgency_enabled" : "taxi_urgency_enabled"
+                        : "service_urgency_enabled";
+                      try {
+                        const { error } = await (supabase as any).from("service_requests")
+                          .update({ [urgencyField]: true })
+                          .eq("id", request.id)
+                          .eq("customer_id", user?.id);
+                        if (error) throw error;
+                        await loadRequest();
+                        Alert.alert("تم تفعيل الاستعجال", "تم تحديث طلبك بعلامة الاستعجال.");
+                      } catch (error: any) {
+                        Alert.alert("تعذر تفعيل الاستعجال", error?.message || "حاول مرة ثانية.");
+                      } finally {
+                        setUrgentSearchBusy(false);
+                      }
+                    }}
+                    style={[styles.customerUrgentButton, (urgentSearchBusy || request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) && { opacity: 0.58 }]}
+                  >
+                    <Text style={styles.customerUrgentButtonText}>
+                      {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
+                    </Text>
+                  </TouchableOpacity>
                   <View style={styles.customerTripDetails}>
                     <Text style={styles.customerTripDetailsTitle}>مواصفات الرحلة</Text>
                     <View style={styles.customerTripLocationRow}>
