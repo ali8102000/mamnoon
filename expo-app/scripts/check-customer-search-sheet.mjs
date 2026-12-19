@@ -9,7 +9,7 @@ const checks = [
   ["tapping the handle does not toggle or cancel search", !source.includes("onPress={() => setCustomerSearchSheet(!customerSearchSheetExpanded)}") && source.includes("customerSearchHandleArea")],
   ["upward drag expands the search panel", /gesture\.dy\s*<\s*-28\)\s*setCustomerSearchSheet\(true\)/.test(source)],
   ["downward drag collapses the search panel", /gesture\.dy\s*>\s*28\)\s*setCustomerSearchSheet\(false\)/.test(source)],
-  ["starts with a balanced map and half-height search sheet", source.includes("useState(false);") && source.includes("outputRange: [Math.min(windowHeight * 0.52, 460), Math.min(windowHeight * 0.88, 820)]")],
+  ["starts with a balanced map and half-height search sheet", source.includes("useState(false);") && source.includes("new RNAnimated.Value(0)") && source.includes("outputRange: [Math.min(windowHeight * 0.52, 460), Math.min(windowHeight * 0.88, 820)]")],
   ["expanded sheet reveals trip specifications only after upward drag", source.includes("customerTripDetails") && source.includes("{customerSearchSheetExpanded && (") && source.includes("مواصفات الرحلة")],
   ["expanded sheet includes route endpoints, fare and safety guidance", source.includes("request.pickup_text") && source.includes("request.dest_text") && source.includes("customerTripPrice") && source.includes("customerTripSafetyNote")],
   ["route line uses a narrow blue road-following stroke with white casing", source.includes("strokeColor=\"#FFFFFF\" strokeWidth={12}") && source.includes("strokeColor=\"#123BFA\" strokeWidth={6}")],
