@@ -426,6 +426,15 @@ export default function RequestDetail() {
   const [cancelOtherReason, setCancelOtherReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
   const [urgentSearchBusy, setUrgentSearchBusy] = useState(false);
+  const [searchPanelCollapsed, setSearchPanelCollapsed] = useState(false);
+  const searchPanelPanResponder = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_event, gesture) => Math.abs(gesture.dy) > 8,
+    onPanResponderRelease: (_event, gesture) => {
+      if (gesture.dy > 28) setSearchPanelCollapsed(true);
+      if (gesture.dy < -28) setSearchPanelCollapsed(false);
+    },
+  })).current;
   const [cancelError, setCancelError] = useState("");
   const [showReportForm, setShowReportForm] = useState(false);
   const [reportReason, setReportReason] = useState("مشكلة أثناء الرحلة أو الخدمة");
@@ -2096,15 +2105,17 @@ export default function RequestDetail() {
           </MapView>
         )}
         {customerSearchScreen && (
-          <View style={styles.customerSearchPanel}>
-            <View style={styles.customerSearchHandle} />
-            <SearchingMapArtwork />
+          <View style={[styles.customerSearchPanel, searchPanelCollapsed && styles.customerSearchPanelCollapsed]}>
+            <View {...searchPanelPanResponder.panHandlers} style={styles.customerSearchDragArea} accessibilityRole="button" accessibilityLabel="اسحب للأسفل لتصغير لوحة البحث أو للأعلى لتكبيرها">
+              <View style={styles.customerSearchHandle} />
+            </View>
+            {!searchPanelCollapsed && <SearchingMapArtwork />}
             <Text style={styles.customerSearchTitle}>
               {request.type === "taxi" ? "البحث عن أقرب سائق" : `البحث عن أقرب ${request.services?.name_ar || "مقدم خدمة"}`}
             </Text>
-            <Text style={styles.customerSearchSubtitle}>
+            {!searchPanelCollapsed && <Text style={styles.customerSearchSubtitle}>
               نبحث عن مزوّد متاح بالقرب من موقعك، وسنخبرك فور وصول أول عرض.
-            </Text>
+            </Text>}
             <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
             <Text style={styles.customerSearchHint}>جاري البحث ضمن محيط موقعك…</Text>
             <TouchableOpacity
@@ -2992,6 +3003,8 @@ const styles = StyleSheet.create({
   soundToggleButton: { width: 48, height: 48, minHeight: 48, borderWidth: 1, borderColor: palette.line, borderRadius: 16, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center" },
   soundToggleText: { fontSize: 18 },
   customerSearchPanel: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: "54%", backgroundColor: "#FFFFFF", borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 10, paddingBottom: Platform.OS === "android" ? 28 : 34, alignItems: "center", zIndex: 40, elevation: 24, shadowColor: "#0F172A", shadowOpacity: 0.12, shadowRadius: 16 },
+  customerSearchPanelCollapsed: { minHeight: 0, paddingTop: 8, paddingBottom: Platform.OS === "android" ? 18 : 22 },
+  customerSearchDragArea: { width: "100%", minHeight: 24, alignItems: "center", justifyContent: "center" },
   customerSearchHandle: { width: 42, height: 5, borderRadius: 5, backgroundColor: "#CBD5E1", marginBottom: 4 },
   customerSearchTitle: { color: "#111827", fontSize: 25, fontWeight: "900", textAlign: "center", marginTop: 2 },
   customerSearchSubtitle: { color: "#64748B", fontSize: 13, lineHeight: 20, textAlign: "center", marginTop: 7, paddingHorizontal: 8 },
