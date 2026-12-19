@@ -385,7 +385,7 @@ export default function RequestDetail() {
   const [mapFollowEnabled, setMapFollowEnabled] = useState(true);
   const [trackingSheetExpanded, setTrackingSheetExpanded] = useState(false);
   const { height: windowHeight } = useWindowDimensions();
-  const [customerSearchSheetExpanded, setCustomerSearchSheetExpanded] = useState(true);
+  const [customerSearchSheetExpanded, setCustomerSearchSheetExpanded] = useState(false);
   const customerSearchSheetProgress = useRef(new RNAnimated.Value(1)).current;
   const setCustomerSearchSheet = useCallback((expanded: boolean) => {
     setCustomerSearchSheetExpanded(expanded);
@@ -399,7 +399,7 @@ export default function RequestDetail() {
   }, [customerSearchSheetProgress]);
   const customerSearchSheetHeight = customerSearchSheetProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [126, Math.min(windowHeight * 0.64, 720)],
+    outputRange: [Math.min(windowHeight * 0.52, 460), Math.min(windowHeight * 0.88, 820)],
   });
   const customerSearchPanResponder = useRef(PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_event, gesture) =>
@@ -2062,14 +2062,14 @@ export default function RequestDetail() {
           >
             {searchingMapMode && request.pickup_lat != null && request.pickup_lng != null && (
               <>
-                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={searchSweepRadius} fillColor="#7566D82A" strokeColor="#7566D8B8" strokeWidth={2} />
+                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={searchSweepRadius} fillColor="#7566D814" strokeColor="#7566D866" strokeWidth={1.5} />
                 <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={2600} fillColor="#7566D80A" strokeColor="#7566D855" strokeWidth={1} />
               </>
             )}
             {roadRoutePoints.length > 1 && (
               <>
-                <Polyline coordinates={roadRoutePoints} strokeColor="#FFFFFF" strokeWidth={15} lineCap="round" lineJoin="round" />
-                <Polyline coordinates={roadRoutePoints} strokeColor="#0B63CE" strokeWidth={9} lineCap="round" lineJoin="round" />
+                <Polyline coordinates={roadRoutePoints} strokeColor="#FFFFFF" strokeWidth={12} lineCap="round" lineJoin="round" />
+                <Polyline coordinates={roadRoutePoints} strokeColor="#123BFA" strokeWidth={6} lineCap="round" lineJoin="round" />
                 {roadTrafficSegments.map((segment, index) => {
                   const segmentPoints = roadRoutePoints.slice(segment.startIndex, segment.endIndex);
                   if (segmentPoints.length < 2) return null;
@@ -2158,68 +2158,78 @@ export default function RequestDetail() {
             >
               <View
                 style={styles.customerSearchHandleArea}
-                accessibilityLabel={customerSearchSheetExpanded ? "اسحب للأسفل لتكبير الخريطة" : "اسحب للأعلى لعرض خيارات البحث"}
+                accessibilityLabel={customerSearchSheetExpanded ? "اسحب للأسفل لعرض الخريطة" : "اسحب للأعلى لعرض تفاصيل الرحلة"}
               >
                 <View style={styles.customerSearchHandle} />
-                {!customerSearchSheetExpanded && (
-                  <View style={styles.customerSearchCollapsedRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.customerSearchCollapsedTitle}>{searchPanelTitle}</Text>
-                      <Text style={styles.customerSearchCollapsedHint}>اسحب للأعلى لعرض خيارات البحث</Text>
-                    </View>
-                    <View style={styles.customerSearchCollapsedIcon}><Text style={{ color: "#087653", fontSize: 23 }}>⌕</Text></View>
-                  </View>
-                )}
+                <Text style={styles.customerSearchCollapsedHint}>
+                  {customerSearchSheetExpanded ? "اسحب للأسفل لتوسيع الخريطة" : "اسحب للأعلى لمواصفات الرحلة"}
+                </Text>
               </View>
-              {customerSearchSheetExpanded ? (
+              <SearchingMapArtwork />
+              <Text style={styles.customerSearchTitle}>{searchPanelTitle}</Text>
+              <Text style={styles.customerSearchSubtitle}>{searchPanelSubtitle}</Text>
+              <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
+              <Text style={styles.customerSearchHint}>
+                {nearbyProviderPins.length > 0
+                  ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر حتى قبول الطلب`
+                  : "جاري البحث ضمن محيط موقعك…"}
+              </Text>
+              <TouchableOpacity
+                activeOpacity={0.88}
+                disabled={urgentSearchBusy || Boolean(request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled)}
+                onPress={async () => {
+                  if (!request || urgentSearchBusy) return;
+                  setUrgentSearchBusy(true);
+                  const urgencyField = request.type === "taxi"
+                    ? request.vehicle_category === "large" ? "large_vehicle_urgency_enabled" : "taxi_urgency_enabled"
+                    : "service_urgency_enabled";
+                  try {
+                    const { error } = await (supabase as any).from("service_requests")
+                      .update({ [urgencyField]: true })
+                      .eq("id", request.id)
+                      .eq("customer_id", user?.id);
+                    if (error) throw error;
+                    await loadRequest();
+                    Alert.alert("تم تفعيل الاستعجال", "تم تحديث طلبك بعلامة الاستعجال.");
+                  } catch (error: any) {
+                    Alert.alert("تعذر تفعيل الاستعجال", error?.message || "حاول مرة ثانية.");
+                  } finally {
+                    setUrgentSearchBusy(false);
+                  }
+                }}
+                style={[styles.customerUrgentButton, (urgentSearchBusy || request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) && { opacity: 0.58 }]}
+              >
+                <Text style={styles.customerUrgentButtonText}>
+                  {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
+                </Text>
+              </TouchableOpacity>
+              {customerSearchSheetExpanded && (
                 <>
-                  <SearchingMapArtwork />
-                  <Text style={styles.customerSearchTitle}>{searchPanelTitle}</Text>
-                  <Text style={styles.customerSearchSubtitle}>{searchPanelSubtitle}</Text>
-                  <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
-                  <Text style={styles.customerSearchHint}>
-                    {nearbyProviderPins.length > 0
-                      ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر حتى قبول الطلب`
-                      : "جاري البحث ضمن محيط موقعك…"}
+                  <View style={styles.customerTripDetails}>
+                    <Text style={styles.customerTripDetailsTitle}>مواصفات الرحلة</Text>
+                    <View style={styles.customerTripLocationRow}>
+                      <View style={[styles.customerTripDot, { backgroundColor: "#E87524" }]} />
+                      <Text style={styles.customerTripLocationText}>{request.pickup_text || "موقع الانطلاق المحدد"}</Text>
+                    </View>
+                    {!!request.dest_text && (
+                      <View style={styles.customerTripLocationRow}>
+                        <View style={[styles.customerTripDot, { backgroundColor: "#3157D5" }]} />
+                        <Text style={styles.customerTripLocationText}>{request.dest_text}</Text>
+                      </View>
+                    )}
+                    {(request.customer_price ?? request.price_estimate) != null && (
+                      <Text style={styles.customerTripPrice}>
+                        {Number(request.customer_price ?? request.price_estimate).toLocaleString("en")} دينار
+                      </Text>
+                    )}
+                  </View>
+                  <Text style={styles.customerTripSafetyNote}>
+                    قبل الركوب، تأكد مع السائق من تطابق مواصفات السيارة ومعلومات السائق. في حالة عدم تطابق المعلومات تواصل مع مركز الدعم.
                   </Text>
-                  <TouchableOpacity
-                    activeOpacity={0.88}
-                    disabled={urgentSearchBusy || Boolean(request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled)}
-                    onPress={async () => {
-                      if (!request || urgentSearchBusy) return;
-                      setUrgentSearchBusy(true);
-                      const urgencyField = request.type === "taxi"
-                        ? request.vehicle_category === "large" ? "large_vehicle_urgency_enabled" : "taxi_urgency_enabled"
-                        : "service_urgency_enabled";
-                      try {
-                        const { error } = await (supabase as any).from("service_requests")
-                          .update({ [urgencyField]: true })
-                          .eq("id", request.id)
-                          .eq("customer_id", user?.id);
-                        if (error) throw error;
-                        await loadRequest();
-                        Alert.alert("تم تفعيل الاستعجال", "تم تحديث طلبك بعلامة الاستعجال.");
-                      } catch (error: any) {
-                        Alert.alert("تعذر تفعيل الاستعجال", error?.message || "حاول مرة ثانية.");
-                      } finally {
-                        setUrgentSearchBusy(false);
-                      }
-                    }}
-                    style={[styles.customerUrgentButton, (urgentSearchBusy || request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) && { opacity: 0.58 }]}
-                  >
-                    <Text style={styles.customerUrgentButtonText}>
-                      {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
-                    </Text>
-                  </TouchableOpacity>
                   <TouchableOpacity onPress={() => setShowCancelSheet(true)} style={styles.customerCancelSearch}>
-                    <Text style={styles.customerCancelSearchText}>إلغاء البحث</Text>
+                    <Text style={styles.customerCancelSearchText}>إلغاء الطلب</Text>
                   </TouchableOpacity>
                 </>
-              ) : (
-                <View style={styles.customerSearchCollapsedProgress}>
-                  <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
-                  <Text style={styles.customerSearchHint}>البحث مستمر · {searchProviderTitle}</Text>
-                </View>
               )}
             </RNAnimated.View>
           </>
@@ -3085,7 +3095,14 @@ const styles = StyleSheet.create({
   customerSearchHandle: { width: 42, height: 5, borderRadius: 5, backgroundColor: "#CBD5E1", marginBottom: 4 },
   customerSearchCollapsedRow: { width: "100%", flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 4, paddingBottom: 2 },
   customerSearchCollapsedTitle: { color: "#102A43", fontSize: 13, fontWeight: "900", textAlign: "right" },
-  customerSearchCollapsedHint: { color: "#0D8060", fontSize: 10, fontWeight: "700", textAlign: "right", marginTop: 3 },
+  customerSearchCollapsedHint: { color: "#0D8060", fontSize: 10, fontWeight: "700", textAlign: "center", marginTop: 3 },
+  customerTripDetails: { width: "100%", alignItems: "flex-end", gap: 12, marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: "#EEF1F4" },
+  customerTripDetailsTitle: { color: "#263247", fontSize: 17, fontWeight: "800", textAlign: "right" },
+  customerTripLocationRow: { width: "100%", flexDirection: "row-reverse", alignItems: "center", gap: 10 },
+  customerTripDot: { width: 9, height: 9, borderRadius: 5 },
+  customerTripLocationText: { flex: 1, color: "#737B88", fontSize: 13, textAlign: "right" },
+  customerTripPrice: { color: "#737B88", fontSize: 16, fontWeight: "700", textAlign: "right" },
+  customerTripSafetyNote: { width: "100%", color: "#737B88", fontSize: 13, lineHeight: 21, textAlign: "right", marginTop: 12 },
   customerSearchCollapsedIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: "#EAF7F1", borderWidth: 1, borderColor: "#B8E4D2", alignItems: "center", justifyContent: "center" },
   customerSearchCollapsedProgress: { width: "100%", alignItems: "center", paddingTop: 5 },
   customerSearchTitle: { color: "#111827", fontSize: 25, fontWeight: "900", textAlign: "center", marginTop: 2 },
