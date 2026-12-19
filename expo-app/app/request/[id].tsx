@@ -505,7 +505,7 @@ export default function RequestDetail() {
   const isCustomer = request?.customer_id === user?.id;
   useEffect(() => {
     let active = true;
-    if (!isCustomer || !user?.id) {
+    if (!request || !isCustomer || !user?.id) {
       setCustomerWalletBalance(null);
       setCustomerWalletLoading(false);
       return () => { active = false; };
@@ -531,7 +531,7 @@ export default function RequestDetail() {
       active = false;
       clearInterval(refreshTimer);
     };
-  }, [isCustomer, user?.id]);
+  }, [isCustomer, request?.id, user?.id]);
   const canAccept = Boolean(
     request &&
     (request.type === "service" ? Boolean(activeOffer) : !request.provider_id) &&
