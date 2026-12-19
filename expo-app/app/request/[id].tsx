@@ -21,7 +21,7 @@ import MapView, { Circle, Marker, Polyline, type MapViewHandle } from "@/compone
 import { LinearGradient } from "expo-linear-gradient";
 import { SvgUri } from "react-native-svg";
 import Svg, { Circle as SvgCircle, Defs as SvgDefs, Ellipse as SvgEllipse, LinearGradient as SvgLinearGradient, Path as SvgPath, Rect as SvgRect, Stop as SvgStop } from "react-native-svg";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { getNotificationChannelId, loadNotificationPreferences } from "@/lib/notification-sound";
@@ -113,55 +113,72 @@ const SERVICE_IMAGES: Record<string, number> = {
 }
 
 function SearchingMapArtwork() {
-  const rotation = useSharedValue(-18);
+  const sweep = useSharedValue(0);
   useEffect(() => {
-    rotation.value = withRepeat(withTiming(18, { duration: 1250, easing: Easing.inOut(Easing.ease) }), -1, true);
-    return () => { rotation.value = 0; };
-  }, [rotation]);
+    sweep.value = withRepeat(
+      withTiming(1, { duration: 7600, easing: Easing.linear }),
+      -1,
+      false,
+    );
+    return () => { sweep.value = 0; };
+  }, [sweep]);
   const lensStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotation.value}deg` }],
+    transform: [
+      { translateX: interpolate(sweep.value, [0, 0.25, 0.5, 0.75, 1], [-76, 64, 64, -76, -76]) },
+      { translateY: interpolate(sweep.value, [0, 0.25, 0.5, 0.75, 1], [-39, -39, 40, 40, -39]) },
+      { rotate: "-12deg" },
+    ],
   }));
   return (
-    <View style={{ width: "100%", height: 218, alignItems: "center", justifyContent: "center" }}>
-      <Svg width={286} height={206} viewBox="0 0 286 206">
+    <View style={{ width: "100%", height: 238, alignItems: "center", justifyContent: "center" }}>
+      <Svg width="100%" height={226} viewBox="0 0 330 226">
         <SvgDefs>
           <SvgLinearGradient id="searchMapPaper" x1="0%" y1="0%" x2="100%" y2="100%">
-            <SvgStop offset="0%" stopColor="#F7F8F8" /><SvgStop offset="100%" stopColor="#B9C0C2" />
+            <SvgStop offset="0%" stopColor="#F8EBCB" /><SvgStop offset="48%" stopColor="#E8D2A6" /><SvgStop offset="100%" stopColor="#C9A978" />
           </SvgLinearGradient>
-          <SvgLinearGradient id="searchMapRoad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <SvgStop offset="0%" stopColor="#FFFFFF" /><SvgStop offset="100%" stopColor="#D6DDDE" />
+          <SvgLinearGradient id="searchMapEdge" x1="0%" y1="0%" x2="0%" y2="100%">
+            <SvgStop offset="0%" stopColor="#F6E7C2" /><SvgStop offset="50%" stopColor="#C49A61" /><SvgStop offset="100%" stopColor="#F2DDB2" />
           </SvgLinearGradient>
-          <SvgLinearGradient id="searchMapLens" x1="0%" y1="0%" x2="100%" y2="100%">
-            <SvgStop offset="0%" stopColor="#B5F4E5" stopOpacity="0.86" /><SvgStop offset="100%" stopColor="#2CA9A0" stopOpacity="0.58" />
+          <SvgLinearGradient id="searchLensGlass" x1="0%" y1="0%" x2="100%" y2="100%">
+            <SvgStop offset="0%" stopColor="#FFFFFF" stopOpacity="0.78" /><SvgStop offset="45%" stopColor="#B9D8D1" stopOpacity="0.38" /><SvgStop offset="100%" stopColor="#527A72" stopOpacity="0.58" />
+          </SvgLinearGradient>
+          <SvgLinearGradient id="searchLensMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+            <SvgStop offset="0%" stopColor="#F8E8C4" /><SvgStop offset="35%" stopColor="#75502E" /><SvgStop offset="70%" stopColor="#38271D" /><SvgStop offset="100%" stopColor="#A77A45" />
           </SvgLinearGradient>
         </SvgDefs>
-        <SvgEllipse cx="143" cy="188" rx="106" ry="10" fill="#64748B" opacity={0.18} />
-        <SvgPath d="M28 53L216 17L260 148L69 187Z" fill="#7A8588" opacity={0.25} />
-        <SvgPath d="M20 43L210 8L255 137L65 176Z" fill="url(#searchMapPaper)" stroke="#9AA5A8" strokeWidth={2} />
-        <SvgPath d="M28 67L218 31M39 100L229 64M50 133L240 97M82 36L124 165M145 24L187 153M193 15L235 143" stroke="#FFFFFF" strokeWidth={7} strokeLinecap="round" opacity={0.96} />
-        <SvgPath d="M32 116L223 80M56 151L247 115" stroke="#CBD3D5" strokeWidth={2.5} />
-        <SvgPath d="M76 50L111 44L122 75L87 82ZM158 95L190 89L201 120L169 127Z" fill="#AEB8BA" stroke="#EEF1F1" strokeWidth={2} />
-        <SvgPath d="M103 112L136 106L148 139L115 145Z" fill="#20B68C" opacity={0.95} />
-        <SvgPath d="M177 43L202 38L211 62L186 67Z" fill="#42B8D7" opacity={0.9} />
-        <SvgCircle cx="145" cy="89" r="6" fill="#0B7658" stroke="#FFFFFF" strokeWidth={3} />
-        <SvgPath d="M145 82L145 68" stroke="#0B7658" strokeWidth={2.5} strokeLinecap="round" />
-        <SvgRect x="12" y="28" width="10" height="133" rx="5" fill="#899497" opacity={0.8} transform="rotate(-10 12 28)" />
-        <SvgRect x="250" y="17" width="10" height="133" rx="5" fill="#899497" opacity={0.8} transform="rotate(-10 250 17)" />
+        <SvgEllipse cx="165" cy="211" rx="143" ry="8" fill="#4A3825" opacity={0.18} />
+        <SvgPath d="M26 22Q18 8 34 12L292 12Q310 8 304 28L307 188Q315 207 296 205L34 205Q15 210 22 188Z" fill="#76512F" opacity={0.22} />
+        <SvgPath d="M24 19Q16 3 34 8L296 8Q313 5 306 25L309 190Q315 210 294 207L35 207Q14 211 20 188Z" fill="url(#searchMapPaper)" stroke="#8D673D" strokeWidth={2.2} />
+        <SvgPath d="M29 25L301 25L301 190L29 190Z" fill="none" stroke="#8C6237" strokeWidth={2.2} />
+        <SvgPath d="M35 31L295 31L295 184L35 184Z" fill="none" stroke="#B18A59" strokeWidth={1} />
+        <SvgPath d="M25 18Q35 30 30 48L24 74Q35 87 25 105L29 132Q18 149 27 169L22 190M305 18Q295 31 303 49L308 76Q297 93 307 111L301 140Q312 158 303 174L309 193" fill="none" stroke="#B68D58" strokeWidth={3} opacity={0.75} />
+        <SvgPath d="M47 54Q73 36 94 52T139 49T184 55T229 48T282 53M43 143Q72 128 97 142T148 139T197 145T248 136T286 143" fill="none" stroke="#B99A6C" strokeWidth={1.5} opacity={0.8} />
+        <SvgPath d="M66 90L81 72L97 82L112 68L126 87L113 101L94 98L82 111Z M184 76L202 59L218 67L231 55L247 75L231 91L211 87L198 99Z M143 151L157 133L172 143L188 128L203 147L190 162L169 158Z" fill="#C4A77A" stroke="#94734B" strokeWidth={1.6} />
+        <SvgPath d="M50 117Q78 101 105 118T160 119T215 114T275 118M60 166Q85 151 109 165T158 164T208 168T271 160" fill="none" stroke="#A88A5D" strokeWidth={1.5} />
+        <SvgPath d="M74 126C105 104 133 109 156 126S205 150 238 117" fill="none" stroke="#8B342B" strokeWidth={2.4} strokeDasharray="6 6" strokeLinecap="round" />
+        <SvgPath d="M231 107L245 121M245 107L231 121" stroke="#9E2927" strokeWidth={4} strokeLinecap="round" />
+        <SvgPath d="M54 43L60 31L66 43M60 31V59M49 48L60 40L71 48" fill="none" stroke="#6E5739" strokeWidth={1.7} />
+        <SvgPath d="M263 157L263 177M253 167L273 167M256 160L270 174M270 160L256 174" stroke="#765C3B" strokeWidth={1.5} />
+        <SvgPath d="M145 41Q151 27 158 41L155 49L148 49Z M153 41L153 30M146 35L160 35" fill="none" stroke="#80603A" strokeWidth={1.5} />
+        <SvgRect x="8" y="12" width="22" height="188" rx="10" fill="url(#searchMapEdge)" stroke="#A77B48" strokeWidth={1.4} />
+        <SvgRect x="300" y="12" width="22" height="188" rx="10" fill="url(#searchMapEdge)" stroke="#A77B48" strokeWidth={1.4} />
+        <SvgPath d="M12 28Q22 21 27 31M12 181Q22 173 27 183M303 31Q312 22 318 32M303 181Q312 173 318 183" fill="none" stroke="#F9E8C2" strokeWidth={2.2} opacity={0.8} />
       </Svg>
-      <Animated.View style={[{ position: "absolute", width: 126, height: 126, top: 30, left: "51%", marginLeft: -8, alignItems: "center", justifyContent: "center" }, lensStyle]}>
+      <Animated.View style={[{ position: "absolute", width: 126, height: 126, top: 46, left: "50%", marginLeft: -63, alignItems: "center", justifyContent: "center" }, lensStyle]}>
         <Svg width={126} height={126} viewBox="0 0 126 126">
-          <SvgEllipse cx="59" cy="57" rx="43" ry="43" fill="#0F172A" opacity={0.16} />
-          <SvgCircle cx="55" cy="52" r="39" fill="url(#searchMapLens)" stroke="#65777B" strokeWidth={8} />
-          <SvgCircle cx="55" cy="52" r="33" fill="none" stroke="#F8FAFC" strokeWidth={2.5} opacity={0.9} />
-          <SvgPath d="M83 81L113 111" stroke="#475569" strokeWidth={15} strokeLinecap="round" />
-          <SvgPath d="M80 78L109 107" stroke="#CBD5E1" strokeWidth={8} strokeLinecap="round" />
-          <SvgPath d="M30 31C39 19 54 15 68 20" stroke="#FFFFFF" strokeWidth={4} strokeLinecap="round" opacity={0.8} />
+          <SvgEllipse cx="57" cy="57" rx="44" ry="44" fill="#231A12" opacity={0.2} />
+          <SvgCircle cx="52" cy="49" r="40" fill="#33271C" stroke="url(#searchLensMetal)" strokeWidth={9} />
+          <SvgCircle cx="52" cy="49" r="34" fill="url(#searchLensGlass)" stroke="#E8D9B7" strokeWidth={2} />
+          <SvgPath d="M25 35C37 18 59 14 75 28" stroke="#FFFFFF" strokeWidth={4} strokeLinecap="round" opacity={0.85} fill="none" />
+          <SvgPath d="M29 57Q49 43 72 56" stroke="#FFFFFF" strokeWidth={1.4} opacity={0.38} fill="none" />
+          <SvgPath d="M78 78L111 111" stroke="#241A13" strokeWidth={19} strokeLinecap="round" />
+          <SvgPath d="M76 76L109 109" stroke="url(#searchLensMetal)" strokeWidth={14} strokeLinecap="round" />
+          <SvgPath d="M81 81L105 105" stroke="#E6C99A" strokeWidth={2.2} strokeLinecap="round" opacity={0.7} />
         </Svg>
       </Animated.View>
     </View>
   );
 }
-
 type Coordinates = { latitude: number; longitude: number; heading?: number | null; updatedAt?: string };
 type RequestRecord = {
   id: string;
@@ -2139,11 +2156,8 @@ export default function RequestDetail() {
               style={[styles.customerSearchPanel, { height: customerSearchSheetHeight }]}
               accessibilityLabel="لوحة البحث القابلة للسحب"
             >
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={() => setCustomerSearchSheet(!customerSearchSheetExpanded)}
+              <View
                 style={styles.customerSearchHandleArea}
-                accessibilityRole="button"
                 accessibilityLabel={customerSearchSheetExpanded ? "اسحب للأسفل لتكبير الخريطة" : "اسحب للأعلى لعرض خيارات البحث"}
               >
                 <View style={styles.customerSearchHandle} />
@@ -2156,7 +2170,7 @@ export default function RequestDetail() {
                     <View style={styles.customerSearchCollapsedIcon}><Text style={{ color: "#087653", fontSize: 23 }}>⌕</Text></View>
                   </View>
                 )}
-              </TouchableOpacity>
+              </View>
               {customerSearchSheetExpanded ? (
                 <>
                   <SearchingMapArtwork />
