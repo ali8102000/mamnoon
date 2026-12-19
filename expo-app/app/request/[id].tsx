@@ -180,6 +180,30 @@ function SearchingMapArtwork() {
   );
 }
 type Coordinates = { latitude: number; longitude: number; heading?: number | null; updatedAt?: string };
+
+function trimRoadRouteBehindProvider(route: Coordinates[], provider: Coordinates | null) {
+  if (route.length < 2 || !provider) return { points: route, startIndex: 0 };
+  let nearestIndex = 0;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+  const latitudeScale = 111320;
+  const longitudeScale = latitudeScale * Math.cos(provider.latitude * Math.PI / 180);
+  for (let index = 0; index < route.length; index += 1) {
+    const point = route[index];
+    const distance = Math.hypot(
+      (point.latitude - provider.latitude) * latitudeScale,
+      (point.longitude - provider.longitude) * longitudeScale,
+    );
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestIndex = index;
+    }
+  }
+  // Keep the full verified route if GPS drift is too far from its road geometry.
+  if (nearestDistance > 180 || route.length - nearestIndex < 2) {
+    return { points: route, startIndex: 0 };
+  }
+  return { points: route.slice(nearestIndex), startIndex: nearestIndex };
+}
 type RequestRecord = {
   id: string;
   request_code?: string | null;
@@ -1990,6 +2014,7 @@ export default function RequestDetail() {
         ? { latitude: request.pickup_lat, longitude: request.pickup_lng }
         : isCustomer ? myLocation : otherLocation;
   const mapRouteOrigin = providerLiveLocation ?? mapRouteTarget;
+  const visibleRoadRoute = trimRoadRouteBehindProvider(roadRoutePoints, providerLiveLocation);
   const statusLabel: Record<string, string> = {
     searching: "بحث عن مزوّد...",
     pending: "بانتظار القبول",
@@ -2066,12 +2091,14 @@ export default function RequestDetail() {
                 <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={2600} fillColor="#7566D80A" strokeColor="#7566D855" strokeWidth={1} />
               </>
             )}
-            {roadRoutePoints.length > 1 && (
+            {visibleRoadRoute.points.length > 1 && (
               <>
-                <Polyline coordinates={roadRoutePoints} strokeColor="#FFFFFF" strokeWidth={12} lineCap="round" lineJoin="round" />
-                <Polyline coordinates={roadRoutePoints} strokeColor="#123BFA" strokeWidth={6} lineCap="round" lineJoin="round" />
+                <Polyline coordinates={visibleRoadRoute.points} strokeColor="#FFFFFF" strokeWidth={12} lineCap="round" lineJoin="round" />
+                <Polyline coordinates={visibleRoadRoute.points} strokeColor="#123BFA" strokeWidth={6} lineCap="round" lineJoin="round" />
                 {roadTrafficSegments.map((segment, index) => {
-                  const segmentPoints = roadRoutePoints.slice(segment.startIndex, segment.endIndex);
+                  const segmentStart = Math.max(segment.startIndex, visibleRoadRoute.startIndex);
+                  const segmentEnd = Math.min(segment.endIndex, roadRoutePoints.length);
+                  const segmentPoints = roadRoutePoints.slice(segmentStart, segmentEnd);
                   if (segmentPoints.length < 2) return null;
                   const trafficColor = segment.speed === "TRAFFIC_JAM" ? "#DC2626" : segment.speed === "SLOW" ? "#F59E0B" : "#16A34A";
                   return <Polyline key={index} coordinates={segmentPoints} strokeColor={trafficColor} strokeWidth={8} />;
