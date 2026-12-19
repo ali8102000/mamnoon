@@ -38,11 +38,11 @@ jobs:
       EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY }}
       GOOGLE_SERVICES_FILE: ./google-services.json
       ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/expo-app/customer-upload-key/mamnoon-customer-new-upload.jks
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.NEW_UPLOAD_KEY_PASSWORD }}
-      ANDROID_KEY_ALIAS: mamnoon-customer-upload
-      ANDROID_KEY_PASSWORD: ${{ secrets.NEW_UPLOAD_KEY_PASSWORD }}
-      CUSTOMER_UPLOAD_KEYSTORE_B64: ${{ secrets.CUSTOMER_UPLOAD_KEYSTORE_B64 }}
-      EXPECTED_UPLOAD_CERT_SHA256: "DA:63:93:CC:3B:20:F3:D7:BA:65:F1:CB:17:DB:E6:BE:CF:A7:E1:9D:A6:30:B2:DC:B9:51:80:BB:85:67:A1:4F"
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      EXPECTED_UPLOAD_CERT_SHA256: "9C:D7:23:51:14:8F:B9:F2:A8:B5:B6:65:D7:39:E4:61:DE:80:E9:1F:F4:3D:EE:1D:30:F7:BD:82:06:62:DF:9A"
     steps:
       - name: Check out app source
         uses: actions/checkout@v4
@@ -202,9 +202,9 @@ jobs:
           "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" "$RUNNER_TEMP/app-aligned.apk"
 
           SIGNING_MODE="debug-preview"
-          if [ -n "${CUSTOMER_UPLOAD_KEYSTORE_B64:-}" ]; then
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
             mkdir -p "$(dirname "$ANDROID_KEYSTORE_PATH")"
-            KEYSTORE_B64="$(printf '%s' "$CUSTOMER_UPLOAD_KEYSTORE_B64" | tr -d '[:space:]')"
+            KEYSTORE_B64="$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]')"
             case $(("${#KEYSTORE_B64}" % 4)) in
               0) ;;
               2) KEYSTORE_B64="${KEYSTORE_B64}==" ;;
@@ -219,7 +219,7 @@ jobs:
               echo "JKS SHA256: $(sha256sum "$ANDROID_KEYSTORE_PATH" | cut -d' ' -f1)"
               if keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storetype JKS \
                 -storepass "$ANDROID_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/customer-upload-key-check.txt" 2>/dev/null \
-                && grep -F "Alias name: $ANDROID_KEY_ALIAS" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null \
+                && grep -F "Alias name: mamnoon-customer-upload" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null \
                 && grep -F "SHA256: $EXPECTED_UPLOAD_CERT_SHA256" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null; then
                 "$BUILD_TOOLS/apksigner" sign \
                   --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "$ANDROID_KEY_ALIAS" \
