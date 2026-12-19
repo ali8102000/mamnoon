@@ -12,6 +12,8 @@ const checks = [
   ["starts with a balanced map and half-height search sheet", source.includes("useState(false);") && source.includes("new RNAnimated.Value(0)") && source.includes("outputRange: [Math.min(windowHeight * 0.52, 460), Math.min(windowHeight * 0.88, 820)]")],
   ["expanded sheet reveals trip specifications only after upward drag", source.includes("customerTripDetails") && source.includes("{customerSearchSheetExpanded && (") && source.includes("مواصفات الرحلة")],
   ["expanded sheet includes route endpoints, fare and safety guidance", source.includes("request.pickup_text") && source.includes("request.dest_text") && source.includes("customerTripPrice") && source.includes("customerTripSafetyNote")],
+  ["accepted collapsed tracking sheet shows driver, vehicle, plate and contact actions", source.includes("collapsedDriverCard") && source.includes("otherProfile.full_name") && source.includes("vehicleDetails.vehicle_plate") && source.includes("callMamnoonPhone") && source.includes("مراسلة السائق")],
+  ["accepted collapsed tracking sheet retains payment action", source.includes("collapsedPaymentRow") && source.includes("payRequestFromWallet") && source.includes("مبلغ الرحلة")],
   ["route line uses a narrow blue road-following stroke with white casing", source.includes("strokeColor=\"#FFFFFF\" strokeWidth={12}") && source.includes("strokeColor=\"#123BFA\" strokeWidth={6}")],
   ["service requests identify the technician and requested service", source.includes("البحث عن أقرب فني") && source.includes("request.services?.name_ar")],
   ["normal taxi requests identify the driver", source.includes('"البحث عن أقرب سائق"')],
