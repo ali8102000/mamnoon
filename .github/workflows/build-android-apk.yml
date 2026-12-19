@@ -38,10 +38,11 @@ jobs:
       EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY }}
       GOOGLE_SERVICES_FILE: ./google-services.json
       ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/expo-app/customer-upload-key/mamnoon-customer-new-upload.jks
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      # Prefer the dedicated customer upload-key secrets generated for the Play upload certificate.
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.NEW_UPLOAD_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: mamnoon-customer-upload
+      ANDROID_KEY_PASSWORD: ${{ secrets.NEW_UPLOAD_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.CUSTOMER_UPLOAD_KEYSTORE_B64 || secrets.ANDROID_KEYSTORE_BASE64 }}
       EXPECTED_UPLOAD_CERT_SHA256: "9C:D7:23:51:14:8F:B9:F2:A8:B5:B6:65:D7:39:E4:61:DE:80:E9:1F:F4:3D:EE:1D:30:F7:BD:82:06:62:DF:9A"
     steps:
       - name: Check out app source
