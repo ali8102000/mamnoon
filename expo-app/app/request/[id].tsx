@@ -168,6 +168,12 @@ function SearchingMapArtwork() {
       <Animated.View style={[{ position: "absolute", width: 142, height: 142, top: 42, left: "13%", alignItems: "center", justifyContent: "center" }, lensStyle]}>
         <Svg width={142} height={142} viewBox="0 0 142 142">
           <SvgEllipse cx="63" cy="62" rx="48" ry="46" fill="#24180F" opacity={0.22} />
+          <SvgDefs>
+            <SvgLinearGradient id="treasureLens" x1="0%" y1="0%" x2="100%" y2="100%">
+              <SvgStop offset="0%" stopColor="#F5E7C7" stopOpacity={0.42} />
+              <SvgStop offset="100%" stopColor="#A8C7BD" stopOpacity={0.22} />
+            </SvgLinearGradient>
+          </SvgDefs>
           <SvgCircle cx="59" cy="54" r="43" fill="url(#treasureLens)" stroke="#3E3326" strokeWidth={7} />
           <SvgCircle cx="59" cy="54" r="37" fill="none" stroke="#D7C49C" strokeWidth={2.5} />
           <SvgPath d="M88 84L126 125" stroke="#39271A" strokeWidth={19} strokeLinecap="round" />
@@ -2116,6 +2122,7 @@ export default function RequestDetail() {
             {!searchPanelCollapsed && <Text style={styles.customerSearchSubtitle}>
               نبحث عن مزوّد متاح بالقرب من موقعك، وسنخبرك فور وصول أول عرض.
             </Text>}
+            {!searchPanelCollapsed && <>
             <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
             <Text style={styles.customerSearchHint}>جاري البحث ضمن محيط موقعك…</Text>
             <TouchableOpacity
@@ -2147,6 +2154,7 @@ export default function RequestDetail() {
                 {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
               </Text>
             </TouchableOpacity>
+            </>}
             <TouchableOpacity onPress={() => setShowCancelSheet(true)} style={styles.customerCancelSearch}>
               <Text style={styles.customerCancelSearchText}>إلغاء البحث</Text>
             </TouchableOpacity>
