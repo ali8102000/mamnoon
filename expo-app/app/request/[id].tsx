@@ -2677,11 +2677,13 @@ export default function RequestDetail() {
                   longitudeDelta: 0.009,
                 }}
               >
-                {roadRoutePoints.length > 1 && (
+                {visibleRoadRoute.points.length > 1 && (
                   <Polyline
-                    coordinates={roadRoutePoints}
-                    strokeColor="#2563EB"
+                    coordinates={visibleRoadRoute.points}
+                    strokeColor="#123BFA"
                     strokeWidth={6}
+                    lineCap="round"
+                    lineJoin="round"
                   />
                 )}
                 
