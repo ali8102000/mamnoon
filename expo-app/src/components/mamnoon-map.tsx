@@ -1,4 +1,4 @@
-import React, { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
+import React, { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { PanResponder, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle as SvgCircle, Path, Rect } from "react-native-svg";
@@ -114,7 +114,7 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
   const pointLookup = useRef(onCoordinateAtPoint);
   pointLookup.current = onCoordinateAtPoint;
 
-  const scheduleCoordinateLookup = (point: { x: number; y: number }) => {
+  const scheduleCoordinateLookup = useCallback((point: { x: number; y: number }) => {
     pendingPoint.current = point;
     lookupSequence.current += 1;
     if (lookupFrame.current != null) return;
@@ -125,7 +125,7 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
         if (sequence === lookupSequence.current && coordinate) setCenter(coordinate);
       }).catch(() => undefined);
     });
-  };
+  }, []);
 
   useEffect(() => {
     if (!enabled || bounds.width <= 0 || bounds.height <= 0) return;
@@ -155,7 +155,7 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
     onMoveShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponderCapture: () => true,
     onPanResponderGrant: () => { dragOrigin.current = positionRef.current; },
-    onPanResponderMove: async (_event, gesture) => {
+    onPanResponderMove: (_event, gesture) => {
       const maxX = Math.max(0, bounds.width - dragArea);
       const maxY = Math.max(0, bounds.height - dragArea);
       const x = Math.max(0, Math.min(maxX, dragOrigin.current.x + gesture.dx));
@@ -165,7 +165,7 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
       scheduleCoordinateLookup({ x: x + size / 2, y: y + size / 2 });
     },
     onPanResponderTerminationRequest: () => false,
-  }), [bounds.height, bounds.width]);
+  }), [bounds.height, bounds.width, scheduleCoordinateLookup]);
 
   return (
     <View
