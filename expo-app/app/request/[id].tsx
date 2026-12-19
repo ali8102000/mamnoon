@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Linking } from "react-native";
 import {
   View,
@@ -52,9 +53,20 @@ import service_gardener from "../../assets/services/gardener.jpg";
 import service_internet_install from "../../assets/services/internet_install.jpg";
 import service_phone_repair from "../../assets/services/phone_repair.jpg";
 import service_security_cameras from "../../assets/services/security_cameras.jpg";
-import { palette, radius } from "@/styles/theme";
+import { palette as basePalette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
+
+const palette = new Proxy(basePalette, {
+  get(target, property, receiver) {
+    const dark = basePalette.canvas === "#040A14";
+    const colors = dark
+      ? { brand: "#45C99B", brandDeep: "#1B9A72", brandGlow: "#63D8B0", brandSoft: "#123B30", gold: "#D6AF62", goldSoft: "#3A301E" }
+      : { brand: "#087A5B", brandDeep: "#065B45", brandGlow: "#35B58A", brandSoft: "#E6F5EF", gold: "#B9852D", goldSoft: "#FBF3E3" };
+    if (Object.prototype.hasOwnProperty.call(colors, property)) return colors[property as keyof typeof colors];
+    return Reflect.get(target, property, receiver);
+  },
+}) as typeof basePalette;
 
 let requestDetailChannelSequence = 0;
 
@@ -72,10 +84,10 @@ function AnimatedSearchLens() {
   const sweepStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   return <View style={{ width: 88, height: 88, alignItems: "center", justifyContent: "center" }}>
-    <Animated.View style={[{ position: "absolute", width: 82, height: 82, borderRadius: 41, borderWidth: 1.5, borderColor: "#8B7CF6", backgroundColor: "#8B7CF615" }, pulseStyle]} />
-    <View style={{ position: "absolute", width: 62, height: 62, borderRadius: 31, borderWidth: 1, borderColor: "#B8B0F5", backgroundColor: "#8B7CF620" }} />
-    <Animated.View style={[{ position: "absolute", width: 62, height: 62, alignItems: "center" }, sweepStyle]}><View style={{ width: 2, height: 30, borderRadius: 2, backgroundColor: "#7566D8" }} /></Animated.View>
-    <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", borderWidth: 3, borderColor: "#7566D8", alignItems: "center", justifyContent: "center", elevation: 4 }}><Text style={{ fontSize: 23, color: "#5142B8" }}>⌕</Text></View>
+    <Animated.View style={[{ position: "absolute", width: 82, height: 82, borderRadius: 41, borderWidth: 1.5, borderColor: "#35B58A", backgroundColor: "#35B58A15" }, pulseStyle]} />
+    <View style={{ position: "absolute", width: 62, height: 62, borderRadius: 31, borderWidth: 1, borderColor: "#A7DCC7", backgroundColor: "#35B58A20" }} />
+    <Animated.View style={[{ position: "absolute", width: 62, height: 62, alignItems: "center" }, sweepStyle]}><View style={{ width: 2, height: 30, borderRadius: 2, backgroundColor: "#087A5B" }} /></Animated.View>
+    <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", borderWidth: 3, borderColor: "#087A5B", alignItems: "center", justifyContent: "center", elevation: 4 }}><Text style={{ fontSize: 23, color: "#065B45" }}>⌕</Text></View>
     <View style={{ position: "absolute", right: 8, bottom: 8, width: 12, height: 12, borderRadius: 6, backgroundColor: "#20A879", borderWidth: 2, borderColor: "#FFFFFF" }} />
   </View>;
 }
@@ -386,6 +398,7 @@ function DestinationMarker({ coordinate }: { coordinate: Coordinates }) {
 
 export default function RequestDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   const { user, roles, activeRole } = useAuth();
   const [request, setRequest] = useState<RequestRecord | null>(null);
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
@@ -2118,8 +2131,8 @@ export default function RequestDetail() {
           >
             {searchingMapMode && request.pickup_lat != null && request.pickup_lng != null && (
               <>
-                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={searchSweepRadius} fillColor="#7566D814" strokeColor="#7566D866" strokeWidth={1.5} />
-                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={2600} fillColor="#7566D80A" strokeColor="#7566D855" strokeWidth={1} />
+                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={searchSweepRadius} fillColor="#087A5B14" strokeColor="#087A5B66" strokeWidth={1.5} />
+                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={2600} fillColor="#087A5B0A" strokeColor="#087A5B55" strokeWidth={1} />
               </>
             )}
             {visibleRoadRoute.points.length > 1 && (
@@ -2211,7 +2224,7 @@ export default function RequestDetail() {
             </View>
             <RNAnimated.View
               {...customerSearchPanResponder.panHandlers}
-              style={[styles.customerSearchPanel, { height: customerSearchSheetHeight }]}
+              style={[styles.customerSearchPanel, { height: customerSearchSheetHeight, bottom: Math.max(insets.bottom, 12) }]}
               accessibilityLabel="لوحة البحث القابلة للسحب"
             >
               <View
@@ -2330,7 +2343,7 @@ export default function RequestDetail() {
         {!customerSearchScreen && (!acceptedMapMode || trackingSheetExpanded) && (
         <ScrollView
           ref={scrollRef}
-          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll]}
+          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
           contentContainerStyle={styles.requestScrollContent}
           showsVerticalScrollIndicator
           keyboardShouldPersistTaps="handled"
@@ -2952,7 +2965,7 @@ export default function RequestDetail() {
         </ScrollView>
         )}
         {acceptedMapMode && !trackingSheetExpanded && (
-          <View style={styles.collapsedTrackingSheet} {...trackingSheetPanResponder.panHandlers}>
+          <View style={[styles.collapsedTrackingSheet, { bottom: Math.max(insets.bottom, 12) }]} {...trackingSheetPanResponder.panHandlers}>
             <TouchableOpacity activeOpacity={0.9} onPress={() => setTrackingSheetExpanded(true)} style={styles.collapsedSheetTouch} accessibilityRole="button" accessibilityLabel="فتح تفاصيل التتبع">
               <View style={styles.sheetHandleBar} />
               <View style={styles.collapsedSheetRow}>
