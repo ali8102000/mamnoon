@@ -2161,15 +2161,7 @@ export default function RequestDetail() {
                 accessibilityLabel={customerSearchSheetExpanded ? "اسحب للأسفل لتكبير الخريطة" : "اسحب للأعلى لعرض خيارات البحث"}
               >
                 <View style={styles.customerSearchHandle} />
-                {!customerSearchSheetExpanded && (
-                  <View style={styles.customerSearchCollapsedRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.customerSearchCollapsedTitle}>{searchPanelTitle}</Text>
-                      <Text style={styles.customerSearchCollapsedHint}>اسحب للأعلى لعرض خيارات البحث</Text>
-                    </View>
-                    <View style={styles.customerSearchCollapsedIcon}><Text style={{ color: "#087653", fontSize: 23 }}>⌕</Text></View>
-                  </View>
-                )}
+                <Text style={styles.customerSearchHandleArrow}>{customerSearchSheetExpanded ? "⌄" : "⌃"}</Text>
               </View>
               <>
                 <SearchingMapArtwork />
@@ -2936,6 +2928,28 @@ export default function RequestDetail() {
                     {request.payment_method === "customer_wallet" ? "مدفوع من المحفظة" : request.payment_method === "zaincash" ? "الدفع عبر زين كاش" : "الدفع نقداً"}
                   </Text>
                 </View>
+                {isCustomer && ["accepted", "in_progress"].includes(request.status) && !["zaincash", "customer_wallet"].includes(request.payment_method ?? "") && Number(request.customer_payable ?? request.customer_price ?? request.price_estimate) > 0 && (
+                  <View style={styles.collapsedPaymentRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.collapsedDriverName}>الدفع الإلكتروني · زين كاش</Text>
+                      <Text style={styles.collapsedDriverPayment}>{paymentGatewayEnabled ? "الدفع متاح" : "غير متاح حالياً"}</Text>
+                    </View>
+                    <TouchableOpacity onPress={payRequestWithZainCash} disabled={paymentBusy || !paymentGatewayEnabled} style={[styles.collapsedPaymentButton, (!paymentGatewayEnabled || paymentBusy) && { opacity: 0.5 }]}>
+                      <Text style={styles.collapsedDriverActionText}>{paymentBusy ? "..." : "الدفع"}</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {isCustomer && ["accepted", "in_progress"].includes(request.status) && !["zaincash", "customer_wallet"].includes(request.payment_method ?? "") && Number(request.customer_payable ?? request.customer_price ?? request.price_estimate) > 0 && (
+                  <View style={styles.collapsedPaymentRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.collapsedDriverName}>الدفع من المحفظة الداخلية</Text>
+                      <Text style={styles.collapsedDriverPayment}>يُخصم المبلغ بعد خصم الكوبون إن وُجد</Text>
+                    </View>
+                    <TouchableOpacity onPress={payRequestFromWallet} disabled={paymentBusy} style={[styles.collapsedPaymentButton, paymentBusy && { opacity: 0.5 }]}>
+                      <Text style={styles.collapsedDriverActionText}>{paymentBusy ? "..." : "الدفع"}</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
               </View>
             )}
           </View>
@@ -3057,7 +3071,7 @@ const styles = StyleSheet.create({
   largeSearchDetailsPrice: { color: palette.brand, fontSize: 15, fontWeight: "900", textAlign: "right" },
   largeSearchDetailsStatus: { color: palette.ink, fontSize: 11, fontWeight: "900", textAlign: "right" },
   largeSearchDetailsHint: { color: palette.muted, fontSize: 9, textAlign: "right" },
-  collapsedTrackingSheet: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: 70, backgroundColor: "rgba(255,255,255,0.98)", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, elevation: 12, shadowColor: "#000", shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: -3 } },
+  collapsedTrackingSheet: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: 280, backgroundColor: "rgba(255,255,255,0.98)", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, elevation: 12, shadowColor: "#000", shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: -3 } },
   collapsedSheetTouch: { gap: 8 },
   collapsedSheetRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   collapsedSheetTitle: { color: palette.ink, fontSize: 12, fontWeight: "900" },
@@ -3141,6 +3155,7 @@ const styles = StyleSheet.create({
   customerSearchTopIcon: { color: "#087653", fontSize: 28, fontWeight: "900" },
   customerSearchPanel: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "#FFFFFF", borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 8, paddingBottom: Platform.OS === "android" ? 24 : 30, alignItems: "center", zIndex: 40, elevation: 24, shadowColor: "#0F172A", shadowOpacity: 0.12, shadowRadius: 16, overflow: "hidden" },
   customerSearchHandleArea: { width: "100%", alignItems: "center", minHeight: 28 },
+  customerSearchHandleArrow: { color: "#66717D", fontSize: 20, fontWeight: "900", lineHeight: 22, marginTop: -7 },
   customerSearchHandle: { width: 42, height: 5, borderRadius: 5, backgroundColor: "#CBD5E1", marginBottom: 4 },
   customerSearchCollapsedRow: { width: "100%", flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 4, paddingBottom: 2 },
   customerSearchCollapsedTitle: { color: "#102A43", fontSize: 13, fontWeight: "900", textAlign: "right" },
@@ -3168,6 +3183,8 @@ const styles = StyleSheet.create({
   collapsedDriverFareRow: { borderTopWidth: 1, borderTopColor: "#EDF1F4", paddingTop: 9, gap: 4 },
   collapsedDriverFare: { color: "#404852", fontSize: 14, fontWeight: "900", textAlign: "right" },
   collapsedDriverPayment: { color: "#79818B", fontSize: 12, textAlign: "right" },
+  collapsedPaymentRow: { width: "100%", flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: 1, borderTopColor: "#EDF1F4", paddingTop: 9 },
+  collapsedPaymentButton: { minWidth: 82, minHeight: 42, borderRadius: 13, backgroundColor: "#1749D8", alignItems: "center", justifyContent: "center", paddingHorizontal: 14 },
   customerSearchTitle: { color: "#111827", fontSize: 25, fontWeight: "900", textAlign: "center", marginTop: 2 },
   customerSearchSubtitle: { color: "#64748B", fontSize: 13, lineHeight: 20, textAlign: "center", marginTop: 7, paddingHorizontal: 8 },
   customerSearchProgressTrack: { width: "72%", height: 5, backgroundColor: "#E8F2EE", borderRadius: 8, marginTop: 18, overflow: "hidden" },
