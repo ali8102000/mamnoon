@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 const source = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
 const checks = [
   ["uses an animated native bottom sheet", source.includes("RNAnimated.spring") && source.includes("customerSearchSheetHeight")],
+  ["uses detailed parchment map artwork and glass lens", source.includes("searchLensGlass") && source.includes("searchMapEdge") && source.includes("searchLensMetal")],
+  ["lens sweeps around all four map edges", source.includes("interpolate(sweep.value") && source.includes("[0, 0.25, 0.5, 0.75, 1]")],
+  ["tapping the handle does not toggle or cancel search", !source.includes("onPress={() => setCustomerSearchSheet(!customerSearchSheetExpanded)}") && source.includes("customerSearchHandleArea")],
   ["upward drag expands the search panel", /gesture\.dy\s*<\s*-28\)\s*setCustomerSearchSheet\(true\)/.test(source)],
   ["downward drag collapses the search panel", /gesture\.dy\s*>\s*28\)\s*setCustomerSearchSheet\(false\)/.test(source)],
   ["collapsed panel leaves most of the map visible", source.includes("outputRange: [126, Math.min(windowHeight * 0.64, 720)]")],
