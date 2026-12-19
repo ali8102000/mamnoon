@@ -138,7 +138,7 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
     if (!enabled) return;
     magnifierCamera.current?.easeTo({
       center: [center.longitude, center.latitude],
-      zoom: Math.min(20, zoom + MAGNIFIER_ZOOM_DELTA),
+      zoom: getTreasureMagnifierZoom(zoom),
       duration: 65,
     });
   }, [center.latitude, center.longitude, enabled, zoom]);
@@ -220,7 +220,7 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
                 ref={magnifierCamera}
                 initialViewState={{
                   center: [initialCenter.longitude, initialCenter.latitude],
-                  zoom: Math.min(20, zoom + MAGNIFIER_ZOOM_DELTA),
+                  zoom: getTreasureMagnifierZoom(zoom),
                   bearing: 0,
                   pitch: 0,
                 }}
