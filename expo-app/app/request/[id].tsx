@@ -386,7 +386,7 @@ export default function RequestDetail() {
   const [trackingSheetExpanded, setTrackingSheetExpanded] = useState(false);
   const { height: windowHeight } = useWindowDimensions();
   const [customerSearchSheetExpanded, setCustomerSearchSheetExpanded] = useState(false);
-  const customerSearchSheetProgress = useRef(new RNAnimated.Value(1)).current;
+  const customerSearchSheetProgress = useRef(new RNAnimated.Value(0)).current;
   const setCustomerSearchSheet = useCallback((expanded: boolean) => {
     setCustomerSearchSheetExpanded(expanded);
     RNAnimated.spring(customerSearchSheetProgress, {
