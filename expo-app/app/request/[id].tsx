@@ -12,7 +12,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  PanResponder,
   Modal,
 } from "react-native";
 import MapView, { Circle, Marker, Polyline, type MapViewHandle } from "@/components/mamnoon-map";
