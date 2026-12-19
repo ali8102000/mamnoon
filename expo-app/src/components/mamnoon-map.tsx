@@ -133,7 +133,7 @@ function TreasureMagnifier({ initialCenter, zoom, onCoordinateAtPoint }: Treasur
       x: positionRef.current.x + size / 2,
       y: positionRef.current.y + size / 2,
     });
-  }, [initialCenter.latitude, initialCenter.longitude, zoom, enabled, bounds.width, bounds.height]);
+  }, [initialCenter.latitude, initialCenter.longitude, zoom, enabled, bounds.width, bounds.height, scheduleCoordinateLookup]);
 
   useEffect(() => {
     if (!enabled) return;
