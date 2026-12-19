@@ -385,7 +385,7 @@ export default function RequestDetail() {
   const [mapFollowEnabled, setMapFollowEnabled] = useState(true);
   const [trackingSheetExpanded, setTrackingSheetExpanded] = useState(false);
   const { height: windowHeight } = useWindowDimensions();
-  const [customerSearchSheetExpanded, setCustomerSearchSheetExpanded] = useState(true);
+  const [customerSearchSheetExpanded, setCustomerSearchSheetExpanded] = useState(false);
   const customerSearchSheetProgress = useRef(new RNAnimated.Value(1)).current;
   const setCustomerSearchSheet = useCallback((expanded: boolean) => {
     setCustomerSearchSheetExpanded(expanded);
@@ -399,7 +399,7 @@ export default function RequestDetail() {
   }, [customerSearchSheetProgress]);
   const customerSearchSheetHeight = customerSearchSheetProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [126, Math.min(windowHeight * 0.64, 720)],
+    outputRange: [Math.round(windowHeight * 0.46), Math.min(Math.round(windowHeight * 0.88), 820)],
   });
   const customerSearchPanResponder = useRef(PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_event, gesture) =>
@@ -546,8 +546,8 @@ export default function RequestDetail() {
   const providerLiveLocation = isCustomer ? otherLocation : myLocation;
   useEffect(() => {
     setTrackingSheetExpanded(false);
-    setCustomerSearchSheetExpanded(true);
-    customerSearchSheetProgress.setValue(1);
+    setCustomerSearchSheetExpanded(false);
+    customerSearchSheetProgress.setValue(0);
   }, [request?.id, request?.status, customerSearchSheetProgress]);
   const driverLocationFresh = Boolean(providerLiveLocation?.updatedAt && Number.isFinite(Date.parse(providerLiveLocation.updatedAt)) && freshnessClock - Date.parse(providerLiveLocation.updatedAt) < 25000);
   const currentUserId = user?.id;
@@ -2171,56 +2171,75 @@ export default function RequestDetail() {
                   </View>
                 )}
               </View>
-              {customerSearchSheetExpanded ? (
-                <>
-                  <SearchingMapArtwork />
-                  <Text style={styles.customerSearchTitle}>{searchPanelTitle}</Text>
-                  <Text style={styles.customerSearchSubtitle}>{searchPanelSubtitle}</Text>
-                  <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
-                  <Text style={styles.customerSearchHint}>
-                    {nearbyProviderPins.length > 0
-                      ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر حتى قبول الطلب`
-                      : "جاري البحث ضمن محيط موقعك…"}
+              <>
+                <SearchingMapArtwork />
+                <Text style={styles.customerSearchTitle}>{searchPanelTitle}</Text>
+                <Text style={styles.customerSearchSubtitle}>{searchPanelSubtitle}</Text>
+                <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
+                <Text style={styles.customerSearchHint}>
+                  {nearbyProviderPins.length > 0
+                    ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر حتى قبول الطلب`
+                    : "جاري البحث ضمن محيط موقعك…"}
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.88}
+                  disabled={urgentSearchBusy || Boolean(request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled)}
+                  onPress={async () => {
+                    if (!request || urgentSearchBusy) return;
+                    setUrgentSearchBusy(true);
+                    const urgencyField = request.type === "taxi"
+                      ? request.vehicle_category === "large" ? "large_vehicle_urgency_enabled" : "taxi_urgency_enabled"
+                      : "service_urgency_enabled";
+                    try {
+                      const { error } = await (supabase as any).from("service_requests")
+                        .update({ [urgencyField]: true })
+                        .eq("id", request.id)
+                        .eq("customer_id", user?.id);
+                      if (error) throw error;
+                      await loadRequest();
+                      Alert.alert("تم تفعيل الاستعجال", "تم تحديث طلبك بعلامة الاستعجال.");
+                    } catch (error: any) {
+                      Alert.alert("تعذر تفعيل الاستعجال", error?.message || "حاول مرة ثانية.");
+                    } finally {
+                      setUrgentSearchBusy(false);
+                    }
+                  }}
+                  style={[styles.customerUrgentButton, (urgentSearchBusy || request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) && { opacity: 0.58 }]}
+                >
+                  <Text style={styles.customerUrgentButtonText}>
+                    {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
                   </Text>
-                  <TouchableOpacity
-                    activeOpacity={0.88}
-                    disabled={urgentSearchBusy || Boolean(request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled)}
-                    onPress={async () => {
-                      if (!request || urgentSearchBusy) return;
-                      setUrgentSearchBusy(true);
-                      const urgencyField = request.type === "taxi"
-                        ? request.vehicle_category === "large" ? "large_vehicle_urgency_enabled" : "taxi_urgency_enabled"
-                        : "service_urgency_enabled";
-                      try {
-                        const { error } = await (supabase as any).from("service_requests")
-                          .update({ [urgencyField]: true })
-                          .eq("id", request.id)
-                          .eq("customer_id", user?.id);
-                        if (error) throw error;
-                        await loadRequest();
-                        Alert.alert("تم تفعيل الاستعجال", "تم تحديث طلبك بعلامة الاستعجال.");
-                      } catch (error: any) {
-                        Alert.alert("تعذر تفعيل الاستعجال", error?.message || "حاول مرة ثانية.");
-                      } finally {
-                        setUrgentSearchBusy(false);
-                      }
-                    }}
-                    style={[styles.customerUrgentButton, (urgentSearchBusy || request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) && { opacity: 0.58 }]}
-                  >
-                    <Text style={styles.customerUrgentButtonText}>
-                      {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
+                </TouchableOpacity>
+                {customerSearchSheetExpanded && (
+                  <>
+                    <View style={styles.searchTripSpecifications}>
+                      <Text style={styles.searchTripTitle}>مواصفات الرحلة</Text>
+                      <View style={styles.searchTripRow}>
+                        <Text style={styles.searchTripValue}>{request.pickup_text || "موقع الانطلاق الحالي"}</Text>
+                        <Text style={styles.searchTripStartIcon}>●</Text>
+                      </View>
+                      {!!request.dest_text && (
+                        <View style={styles.searchTripRow}>
+                          <Text style={styles.searchTripValue}>{request.dest_text}</Text>
+                          <Text style={styles.searchTripDestinationIcon}>■</Text>
+                        </View>
+                      )}
+                      <View style={styles.searchTripRow}>
+                        <Text style={styles.searchTripValue}>
+                          {Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0).toLocaleString("ar-IQ")} دينار
+                        </Text>
+                        <Text style={styles.searchTripFareIcon}>▣</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.searchTripSafety}>
+                      قبل الركوب مع السائق تأكد من تطابق مواصفات السيارة ومعلومات السائق. في حالة عدم تطابق المعلومات تفضل بالاتصال بمركز الدعم.
                     </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setShowCancelSheet(true)} style={styles.customerCancelSearch}>
-                    <Text style={styles.customerCancelSearchText}>إلغاء البحث</Text>
-                  </TouchableOpacity>
-                </>
-              ) : (
-                <View style={styles.customerSearchCollapsedProgress}>
-                  <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
-                  <Text style={styles.customerSearchHint}>البحث مستمر · {searchProviderTitle}</Text>
-                </View>
-              )}
+                    <TouchableOpacity onPress={() => setShowCancelSheet(true)} style={styles.customerCancelSearch}>
+                      <Text style={styles.customerCancelSearchText}>إلغاء الطلب</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </>}
             </RNAnimated.View>
           </>
         )}
@@ -2879,6 +2898,46 @@ export default function RequestDetail() {
                 <Text style={styles.collapsedSheetArrow}>⌃</Text>
               </View>
             </TouchableOpacity>
+            {isCustomer && otherProfile && (
+              <View style={styles.collapsedDriverCard}>
+                <View style={styles.collapsedDriverIdentity}>
+                  <View style={styles.collapsedDriverAvatar}>
+                    {otherProfile.avatar_url && !avatarLoadFailed
+                      ? <Image source={{ uri: otherProfile.avatar_url }} style={styles.personAvatarImage} onError={() => setAvatarLoadFailed(true)} />
+                      : <Text style={styles.personAvatarText}>{(otherProfile.full_name || "؟")[0]}</Text>}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.collapsedDriverName}>{otherProfile.full_name || "السائق"}</Text>
+                    <Text style={styles.collapsedDriverVehicle}>
+                      {request.type === "taxi"
+                        ? [vehicleDetails?.vehicle_make, vehicleDetails?.vehicle_model, vehicleDetails?.vehicle_year].filter(Boolean).join(" ") || (request.vehicle_category === "large" ? "سيارة كبيرة" : "سيارة أجرة")
+                        : request.services?.name_ar || "مقدم الخدمة"}
+                    </Text>
+                    {!!vehicleDetails?.vehicle_plate && <Text style={styles.collapsedDriverPlate}>رقم اللوحة: {vehicleDetails.vehicle_plate}</Text>}
+                  </View>
+                </View>
+                <View style={styles.collapsedDriverActions}>
+                  {!!otherProfile.phone && (
+                    <TouchableOpacity style={styles.collapsedDriverCall} onPress={() => callMamnoonPhone(otherProfile.phone)} accessibilityRole="button" accessibilityLabel="الاتصال بالسائق">
+                      <Text style={styles.collapsedDriverActionText}>اتصال</Text>
+                    </TouchableOpacity>
+                  )}
+                  {!!chatId && (
+                    <TouchableOpacity style={styles.collapsedDriverChat} onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })} accessibilityRole="button" accessibilityLabel="مراسلة السائق">
+                      <Text style={styles.collapsedDriverActionText}>مراسلة السائق</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <View style={styles.collapsedDriverFareRow}>
+                  <Text style={styles.collapsedDriverFare}>
+                    مبلغ الرحلة: {Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0).toLocaleString("ar-IQ")} دينار
+                  </Text>
+                  <Text style={styles.collapsedDriverPayment}>
+                    {request.payment_method === "customer_wallet" ? "مدفوع من المحفظة" : request.payment_method === "zaincash" ? "الدفع عبر زين كاش" : "الدفع نقداً"}
+                  </Text>
+                </View>
+              </View>
+            )}
           </View>
         )}
         {showCancelSheet && (
@@ -3088,6 +3147,27 @@ const styles = StyleSheet.create({
   customerSearchCollapsedHint: { color: "#0D8060", fontSize: 10, fontWeight: "700", textAlign: "right", marginTop: 3 },
   customerSearchCollapsedIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: "#EAF7F1", borderWidth: 1, borderColor: "#B8E4D2", alignItems: "center", justifyContent: "center" },
   customerSearchCollapsedProgress: { width: "100%", alignItems: "center", paddingTop: 5 },
+  searchTripSpecifications: { width: "100%", marginTop: 18, paddingHorizontal: 8, paddingVertical: 14, borderTopWidth: 1, borderTopColor: "#EDF1F4", gap: 12 },
+  searchTripTitle: { color: "#30343B", fontSize: 17, fontWeight: "800", textAlign: "right" },
+  searchTripRow: { width: "100%", flexDirection: "row-reverse", alignItems: "center", gap: 12 },
+  searchTripValue: { flex: 1, color: "#68717D", fontSize: 14, textAlign: "right" },
+  searchTripStartIcon: { color: "#E87924", fontSize: 18 },
+  searchTripDestinationIcon: { color: "#1749D8", fontSize: 15 },
+  searchTripFareIcon: { color: "#64748B", fontSize: 18 },
+  searchTripSafety: { color: "#777F89", fontSize: 13, lineHeight: 21, textAlign: "center", paddingHorizontal: 6, marginTop: 8 },
+  collapsedDriverCard: { width: "100%", marginTop: 12, padding: 12, borderRadius: 18, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E7ECF0", gap: 10 },
+  collapsedDriverIdentity: { flexDirection: "row", alignItems: "center", gap: 11 },
+  collapsedDriverAvatar: { width: 52, height: 52, borderRadius: 26, overflow: "hidden", backgroundColor: "#EEF2F5", alignItems: "center", justifyContent: "center" },
+  collapsedDriverName: { color: "#252B33", fontSize: 15, fontWeight: "900", textAlign: "right" },
+  collapsedDriverVehicle: { color: "#555F6B", fontSize: 13, textAlign: "right", marginTop: 3 },
+  collapsedDriverPlate: { color: "#66717D", fontSize: 11, textAlign: "right", marginTop: 3 },
+  collapsedDriverActions: { flexDirection: "row", gap: 8 },
+  collapsedDriverCall: { minHeight: 42, minWidth: 76, borderRadius: 14, backgroundColor: "#F4F6F8", alignItems: "center", justifyContent: "center", paddingHorizontal: 14 },
+  collapsedDriverChat: { flex: 1, minHeight: 42, borderRadius: 14, backgroundColor: "#EEF2FF", alignItems: "center", justifyContent: "center", paddingHorizontal: 14 },
+  collapsedDriverActionText: { color: "#1749D8", fontSize: 13, fontWeight: "800" },
+  collapsedDriverFareRow: { borderTopWidth: 1, borderTopColor: "#EDF1F4", paddingTop: 9, gap: 4 },
+  collapsedDriverFare: { color: "#404852", fontSize: 14, fontWeight: "900", textAlign: "right" },
+  collapsedDriverPayment: { color: "#79818B", fontSize: 12, textAlign: "right" },
   customerSearchTitle: { color: "#111827", fontSize: 25, fontWeight: "900", textAlign: "center", marginTop: 2 },
   customerSearchSubtitle: { color: "#64748B", fontSize: 13, lineHeight: 20, textAlign: "center", marginTop: 7, paddingHorizontal: 8 },
   customerSearchProgressTrack: { width: "72%", height: 5, backgroundColor: "#E8F2EE", borderRadius: 8, marginTop: 18, overflow: "hidden" },
