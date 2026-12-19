@@ -88,6 +88,12 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          # Reinstall the exact NDK version requested by the generated React Native project.
+          # Hosted runners can contain a partial NDK directory without source.properties.
+          rm -rf "$ANDROID_HOME/ndk/27.1.12297006"
+          "$SDKMANAGER" "ndk;27.1.12297006"
+          test -s "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
+          grep -F "Pkg.Revision = 27.1.12297006" "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
 
       - name: Install Yarn and project dependencies
         run: |
