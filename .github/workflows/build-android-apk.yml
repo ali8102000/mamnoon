@@ -219,9 +219,11 @@ jobs:
               echo "JKS size: $(stat -c '%s' "$ANDROID_KEYSTORE_PATH") bytes"
               echo "JKS SHA256: $(sha256sum "$ANDROID_KEYSTORE_PATH" | cut -d' ' -f1)"
               if keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storetype JKS \
-                -storepass "$ANDROID_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/customer-upload-key-check.txt" 2>/dev/null \
-                && grep -F "Alias name: mamnoon-customer-upload" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null \
-                && grep -F "SHA256: $EXPECTED_UPLOAD_CERT_SHA256" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null; then
+                -storepass "$ANDROID_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/customer-upload-key-check.txt" 2>/dev/null; then
+                echo "Keystore is readable; available aliases and certificate fingerprints:"
+                awk '/Alias name:|SHA256:/{print}' "$RUNNER_TEMP/customer-upload-key-check.txt"
+                if grep -F "Alias name: mamnoon-customer-upload" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null \
+                  && grep -F "SHA256: $EXPECTED_UPLOAD_CERT_SHA256" "$RUNNER_TEMP/customer-upload-key-check.txt" >/dev/null; then
                 "$BUILD_TOOLS/apksigner" sign \
                   --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "$ANDROID_KEY_ALIAS" \
                   --ks-pass "pass:$ANDROID_KEYSTORE_PASSWORD" --key-pass "pass:$ANDROID_KEY_PASSWORD" \
@@ -235,8 +237,11 @@ jobs:
                   exit 1
                 fi
                 SIGNING_MODE="play-upload-key"
+                else
+                  echo "::warning::Readable JKS does not contain the expected alias/certificate. Creating a DEBUG-SIGNED preview APK only; this file cannot update Google Play."
+                fi
               else
-                echo "::warning::Customer upload JKS is invalid or does not match the registered certificate. Creating a DEBUG-SIGNED preview APK only; this file cannot update Google Play."
+                echo "::warning::Customer upload JKS cannot be opened with the configured store password or is not a valid JKS."
               fi
             else
               echo "::warning::Customer upload JKS is missing or unreadable. Creating a DEBUG-SIGNED preview APK only; this file cannot update Google Play."
