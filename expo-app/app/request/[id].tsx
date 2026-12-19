@@ -1971,6 +1971,7 @@ export default function RequestDetail() {
       <View style={[styles.container, showRequestMap && styles.containerMap]}>
         {showRequestMap && (
           <MapView
+            enableTreasureMagnifier
             ref={acceptedMapRef}
             key={`${request.id}:${request.status}`}
             style={styles.fullScreenTrackingMap}
