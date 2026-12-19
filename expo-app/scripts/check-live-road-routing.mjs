@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const requestScreen = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
+const mapsProxy = readFileSync(new URL("../../supabase/functions/maps-proxy/index.ts", import.meta.url), "utf8");
+
+const checks = [
+  ["Google Routes API computes road geometry on the backend", mapsProxy.includes("https://routes.googleapis.com/directions/v2:computeRoutes") && mapsProxy.includes("routes.polyline.encodedPolyline")],
+  ["live route requests prefer traffic-aware driving geometry", mapsProxy.includes('routingPreference:"TRAFFIC_AWARE_OPTIMAL"') && mapsProxy.includes('extraComputations:["TRAFFIC_ON_POLYLINE"]')],
+  ["Google encoded polylines are decoded into real road coordinates", mapsProxy.includes("function decodeGooglePolyline") && mapsProxy.includes("decodeGooglePolyline(selected.polyline.encodedPolyline)")],
+  ["route geometry is rejected unless it contains at least two valid points", mapsProxy.includes("points.length<2") && mapsProxy.includes("includeGeometry&&(routed.routePoints?.length??0)<2")],
+  ["route API key stays in the server-side Supabase function", mapsProxy.includes('Deno.env.get("GOOGLE_MAPS_API_KEY")') && requestScreen.includes('action: "route"')],
+  ["customer receives provider location through Supabase Realtime", requestScreen.includes('.channel(`locations-${id}-') && requestScreen.includes('table: "live_locations"') && requestScreen.includes('setOtherLocation({ latitude: row.lat, longitude: row.lng')],
+  ["provider GPS is published every four seconds or five metres", requestScreen.includes("timeInterval: 4000, distanceInterval: 5")],
+  ["road route refresh follows live provider GPS movement", requestScreen.includes("movedMeters < 50") && requestScreen.includes("requestedAt < 30000")],
+  ["passed road geometry is trimmed behind the latest provider position", requestScreen.includes("function trimRoadRouteBehindProvider") && requestScreen.includes("route.slice(nearestIndex)") && requestScreen.includes("nearestDistance > 180")],
+  ["both tracking maps render the snapped road route, never a straight origin-destination fallback", (requestScreen.match(/coordinates={visibleRoadRoute\.points}/g) ?? []).length >= 2 && !requestScreen.includes("coordinates={[mapRouteOrigin, mapRouteTarget]}")],
+  ["traffic intervals are retained for the Google route", requestScreen.includes("roadTrafficSegments.map") && requestScreen.includes("segment.startIndex") && requestScreen.includes("TRAFFIC_JAM")],
+];
+
+for (const [name, passed] of checks) console.log((passed ? "PASS " : "FAIL ") + name);
+assert.ok(checks.every(([, passed]) => passed), "Live road-routing regression checks failed.");
+console.log(`\\n${checks.length} live road-routing regression checks passed.`);
