@@ -227,7 +227,12 @@ jobs:
                   --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
                   --out "$RUNNER_TEMP/app-signed.apk" "$RUNNER_TEMP/app-aligned.apk"
                 "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/app-signed.apk" | tee "$RUNNER_TEMP/customer-apk-signature.txt"
-                grep -F "$EXPECTED_UPLOAD_CERT_SHA256" "$RUNNER_TEMP/customer-apk-signature.txt"
+                APK_FP="$(awk -F': ' '/certificate SHA-256 digest:/{print $2; exit}' "$RUNNER_TEMP/customer-apk-signature.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+                EXPECTED_FP="$(printf '%s' "$EXPECTED_UPLOAD_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+                if [ -z "$APK_FP" ] || [ "$APK_FP" != "$EXPECTED_FP" ]; then
+                  echo "::error::Signed APK certificate fingerprint differs from the expected Google Play upload certificate."
+                  exit 1
+                fi
                 SIGNING_MODE="play-upload-key"
               else
                 echo "::warning::Customer upload JKS is invalid or does not match the registered certificate. Creating a DEBUG-SIGNED preview APK only; this file cannot update Google Play."
