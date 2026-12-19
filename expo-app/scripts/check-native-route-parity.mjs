@@ -151,11 +151,14 @@ if (!nativeAuthContextSource.includes("rolePreferenceKey") ||
 
 const apkWorkflowSource = await readSource("../.github/workflows/build-android-apk.yml");
 const aabWorkflowSource = await readSource("../.github/workflows/build-android-aab.yml");
-const verifiedMainSourceBuild =
-  apkWorkflowSource.includes("Verify checked-out source is current main") &&
-  apkWorkflowSource.includes("github.event_name == 'pull_request' && 'main'");
-if (apkWorkflowSource.includes("  pull_request:") && !verifiedMainSourceBuild) {
-  missing.push("PR-triggered APK builds must check out and verify the current main source.");
+const checksOutPullRequestHead =
+  apkWorkflowSource.includes("github.event_name == 'pull_request' && github.event.pull_request.head.sha");
+const supportsManualBranchBuild = apkWorkflowSource.includes("  workflow_dispatch:");
+if (apkWorkflowSource.includes("  pull_request:") && !checksOutPullRequestHead) {
+  missing.push("PR-triggered APK builds must check out the pull request head SHA.");
+}
+if (!supportsManualBranchBuild) {
+  missing.push("APK workflow must support manual branch builds for source validation.");
 }
 if (!aabWorkflowSource.includes("concurrency:") ||
     !/^\s*group: android-aab-[^\n]+/m.test(aabWorkflowSource) ||
