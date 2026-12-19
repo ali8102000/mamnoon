@@ -1400,6 +1400,7 @@ export default function NewRequest() {
         <ActiveRequestConfirmModal request={activeRequestPreview} visible={activeRequestPromptVisible} choice={activeRequestChoice} busy={busy} onChoice={setActiveRequestChoice} onConfirm={() => void confirmActiveRequestChoice()} onClose={() => setActiveRequestPromptVisible(false)} />
         {GOOGLE_MAPS_CONFIGURED ? (
           <MapView
+            enableTreasureMagnifier
             ref={mapRef}
             style={StyleSheet.absoluteFillObject}
             provider={PROVIDER_GOOGLE}
@@ -2040,6 +2041,7 @@ export default function NewRequest() {
         <View style={styles.expandedMapScreen}>
           {GOOGLE_MAPS_CONFIGURED ? (
             <MapView
+              enableTreasureMagnifier
               ref={mapRef}
               style={StyleSheet.absoluteFillObject}
               provider={PROVIDER_GOOGLE}
