@@ -5,13 +5,13 @@ const MAMNOON_TREASURE_MAP_STYLE = {
       "maxzoom": 6,
       "tileSize": 256,
       "tiles": [
-        "https://__TILEJSON_DOMAIN__/natural_earth/ne2sr/{z}/{x}/{y}.png"
+        "https://tiles.openfreemap.org/natural_earth/ne2sr/{z}/{x}/{y}.png"
       ],
       "type": "raster"
     },
     "openmaptiles": {
       "type": "vector",
-      "url": "https://__TILEJSON_DOMAIN__/planet"
+      "url": "https://tiles.openfreemap.org/planet"
     }
   },
   "sprite": "https://tiles.openfreemap.org/sprites/ofm_f384/ofm",
