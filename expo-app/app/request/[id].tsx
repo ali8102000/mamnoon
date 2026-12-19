@@ -111,49 +111,69 @@ const SERVICE_IMAGES: Record<string, number> = {
 }
 
 function SearchingMapArtwork() {
-  const rotation = useSharedValue(-18);
+  const rotation = useSharedValue(-5);
   useEffect(() => {
-    rotation.value = withRepeat(withTiming(18, { duration: 1250, easing: Easing.inOut(Easing.ease) }), -1, true);
+    rotation.value = withRepeat(withTiming(5, { duration: 1800, easing: Easing.inOut(Easing.ease) }), -1, true);
     return () => { rotation.value = 0; };
   }, [rotation]);
   const lensStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rotation.value}deg` }],
   }));
   return (
-    <View style={{ width: "100%", height: 218, alignItems: "center", justifyContent: "center" }}>
-      <Svg width={286} height={206} viewBox="0 0 286 206">
+    <View style={{ width: "100%", height: 270, alignItems: "center", justifyContent: "center" }}>
+      <Svg width="100%" height={260} viewBox="0 0 340 260" preserveAspectRatio="xMidYMid meet">
         <SvgDefs>
-          <SvgLinearGradient id="searchMapPaper" x1="0%" y1="0%" x2="100%" y2="100%">
-            <SvgStop offset="0%" stopColor="#F7F8F8" /><SvgStop offset="100%" stopColor="#B9C0C2" />
+          <SvgLinearGradient id="treasurePaper" x1="0%" y1="0%" x2="0%" y2="100%">
+            <SvgStop offset="0%" stopColor="#F7E8C7" />
+            <SvgStop offset="48%" stopColor="#E7C99A" />
+            <SvgStop offset="100%" stopColor="#C99B62" />
           </SvgLinearGradient>
-          <SvgLinearGradient id="searchMapRoad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <SvgStop offset="0%" stopColor="#FFFFFF" /><SvgStop offset="100%" stopColor="#D6DDDE" />
+          <SvgLinearGradient id="treasureRoll" x1="0%" y1="0%" x2="100%" y2="0%">
+            <SvgStop offset="0%" stopColor="#8B5B2D" />
+            <SvgStop offset="24%" stopColor="#F2D7A7" />
+            <SvgStop offset="65%" stopColor="#D4A56B" />
+            <SvgStop offset="100%" stopColor="#80502B" />
           </SvgLinearGradient>
-          <SvgLinearGradient id="searchMapLens" x1="0%" y1="0%" x2="100%" y2="100%">
-            <SvgStop offset="0%" stopColor="#B5F4E5" stopOpacity="0.86" /><SvgStop offset="100%" stopColor="#2CA9A0" stopOpacity="0.58" />
+          <SvgLinearGradient id="treasureLens" x1="0%" y1="0%" x2="100%" y2="100%">
+            <SvgStop offset="0%" stopColor="#F5E7C7" stopOpacity={0.42} />
+            <SvgStop offset="100%" stopColor="#A8C7BD" stopOpacity={0.22} />
           </SvgLinearGradient>
         </SvgDefs>
-        <SvgEllipse cx="143" cy="188" rx="106" ry="10" fill="#64748B" opacity={0.18} />
-        <SvgPath d="M28 53L216 17L260 148L69 187Z" fill="#7A8588" opacity={0.25} />
-        <SvgPath d="M20 43L210 8L255 137L65 176Z" fill="url(#searchMapPaper)" stroke="#9AA5A8" strokeWidth={2} />
-        <SvgPath d="M28 67L218 31M39 100L229 64M50 133L240 97M82 36L124 165M145 24L187 153M193 15L235 143" stroke="#FFFFFF" strokeWidth={7} strokeLinecap="round" opacity={0.96} />
-        <SvgPath d="M32 116L223 80M56 151L247 115" stroke="#CBD3D5" strokeWidth={2.5} />
-        <SvgPath d="M76 50L111 44L122 75L87 82ZM158 95L190 89L201 120L169 127Z" fill="#AEB8BA" stroke="#EEF1F1" strokeWidth={2} />
-        <SvgPath d="M103 112L136 106L148 139L115 145Z" fill="#20B68C" opacity={0.95} />
-        <SvgPath d="M177 43L202 38L211 62L186 67Z" fill="#42B8D7" opacity={0.9} />
-        <SvgCircle cx="145" cy="89" r="6" fill="#0B7658" stroke="#FFFFFF" strokeWidth={3} />
-        <SvgPath d="M145 82L145 68" stroke="#0B7658" strokeWidth={2.5} strokeLinecap="round" />
-        <SvgRect x="12" y="28" width="10" height="133" rx="5" fill="#899497" opacity={0.8} transform="rotate(-10 12 28)" />
-        <SvgRect x="250" y="17" width="10" height="133" rx="5" fill="#899497" opacity={0.8} transform="rotate(-10 250 17)" />
+        <SvgEllipse cx="170" cy="244" rx="145" ry="10" fill="#3F2B18" opacity={0.2} />
+        <SvgPath d="M32 29Q38 18 52 23L291 28Q305 23 310 38L307 222Q300 236 286 229L49 234Q34 239 29 222Z" fill="#6C4525" opacity={0.22} />
+        <SvgPath d="M38 31Q42 18 55 25L286 29Q300 23 304 38L301 219Q294 233 281 226L54 230Q40 235 35 220Z" fill="url(#treasurePaper)" stroke="#80532D" strokeWidth={2.2} />
+        <SvgPath d="M35 30Q19 20 17 43L19 211Q21 235 40 225L49 216L47 39Z" fill="url(#treasureRoll)" stroke="#87582F" strokeWidth={1.5} />
+        <SvgPath d="M304 34Q320 21 324 44L321 210Q319 234 301 225L292 216L294 41Z" fill="url(#treasureRoll)" stroke="#87582F" strokeWidth={1.5} />
+        <SvgPath d="M48 48L292 48L290 211L49 213Z" fill="#EED9B1" stroke="#704B2A" strokeWidth={2} />
+        <SvgPath d="M56 56L284 56L282 204L56 205Z" fill="none" stroke="#9A7045" strokeWidth={1} />
+        <SvgPath d="M58 91C83 71 108 79 127 68S165 82 184 70S224 81 249 66S270 74 282 65M58 133C85 118 104 139 128 123S168 136 188 119S229 130 251 115S270 124 283 115M60 175C84 160 109 177 132 160S170 175 194 158S231 169 257 151S273 162 282 153" fill="none" stroke="#B38A5B" strokeWidth={1.2} opacity={0.75} />
+        <SvgPath d="M145 75L157 63L170 68L182 56L194 65L205 58L217 72L208 83L190 80L177 91L162 83Z" fill="#B99568" stroke="#6D5335" strokeWidth={1.5} />
+        <SvgPath d="M170 72L178 60L185 72M190 77L199 64L205 78" fill="none" stroke="#6D5335" strokeWidth={1.3} />
+        <SvgPath d="M214 115L226 103L239 109L248 99L260 112L254 125L239 123L228 132Z" fill="#C3A174" stroke="#765837" strokeWidth={1.3} />
+        <SvgPath d="M111 151L122 138L132 144L143 133L153 146L146 158L130 160Z" fill="#C3A174" stroke="#765837" strokeWidth={1.3} />
+        <SvgPath d="M71 116Q86 99 101 112Q113 125 99 137Q84 145 72 132Z" fill="#D8C094" stroke="#7D603B" strokeWidth={1.4} />
+        <SvgPath d="M76 120Q88 108 98 119M79 128Q89 118 100 126" fill="none" stroke="#8C7048" strokeWidth={1} />
+        <SvgPath d="M112 184Q139 171 156 180T195 177T232 183" fill="none" stroke="#9D7950" strokeWidth={1.4} />
+        <SvgPath d="M109 185L109 172L119 178L128 169L137 179M203 182L203 169L213 175L221 166L231 179" fill="none" stroke="#87623D" strokeWidth={1.4} />
+        <SvgPath d="M125 104C147 95 166 102 180 113S210 128 211 145S194 166 175 160S148 151 137 163" fill="none" stroke="#8B3027" strokeWidth={2.2} strokeDasharray="5 5" strokeLinecap="round" />
+        <SvgPath d="M203 148L219 164M219 148L203 164" stroke="#9D241F" strokeWidth={4} strokeLinecap="round" />
+        <SvgPath d="M248 83L248 66L259 83L248 77L237 83Z" fill="#8D6238" stroke="#694A2D" strokeWidth={1} />
+        <SvgPath d="M246 66L246 59M251 66L251 61" stroke="#694A2D" strokeWidth={1.2} />
+        <SvgPath d="M69 185L69 163M61 174L69 163L77 174M62 178L69 171L76 178" stroke="#694A2D" strokeWidth={1.5} fill="none" />
+        <SvgPath d="M267 177L267 187M261 181L273 181M263 177L271 185M271 177L263 185" stroke="#694A2D" strokeWidth={1.1} />
+        <SvgPath d="M17 53Q31 45 45 54M16 64Q31 56 46 65M18 194Q30 185 44 194M296 55Q310 46 323 55M296 196Q309 188 322 196" fill="none" stroke="#F7E5C3" strokeWidth={2} opacity={0.65} />
+        <SvgPath d="M37 28Q42 17 54 24L55 230Q40 236 35 220Z" fill="none" stroke="#F8DDAE" strokeWidth={1.3} opacity={0.8} />
+        <SvgPath d="M304 31Q317 21 324 43L321 212Q318 232 301 225Z" fill="none" stroke="#F8DDAE" strokeWidth={1.3} opacity={0.8} />
       </Svg>
-      <Animated.View style={[{ position: "absolute", width: 126, height: 126, top: 30, left: "51%", marginLeft: -8, alignItems: "center", justifyContent: "center" }, lensStyle]}>
-        <Svg width={126} height={126} viewBox="0 0 126 126">
-          <SvgEllipse cx="59" cy="57" rx="43" ry="43" fill="#0F172A" opacity={0.16} />
-          <SvgCircle cx="55" cy="52" r="39" fill="url(#searchMapLens)" stroke="#65777B" strokeWidth={8} />
-          <SvgCircle cx="55" cy="52" r="33" fill="none" stroke="#F8FAFC" strokeWidth={2.5} opacity={0.9} />
-          <SvgPath d="M83 81L113 111" stroke="#475569" strokeWidth={15} strokeLinecap="round" />
-          <SvgPath d="M80 78L109 107" stroke="#CBD5E1" strokeWidth={8} strokeLinecap="round" />
-          <SvgPath d="M30 31C39 19 54 15 68 20" stroke="#FFFFFF" strokeWidth={4} strokeLinecap="round" opacity={0.8} />
+      <Animated.View style={[{ position: "absolute", width: 142, height: 142, top: 42, left: "13%", alignItems: "center", justifyContent: "center" }, lensStyle]}>
+        <Svg width={142} height={142} viewBox="0 0 142 142">
+          <SvgEllipse cx="63" cy="62" rx="48" ry="46" fill="#24180F" opacity={0.22} />
+          <SvgCircle cx="59" cy="54" r="43" fill="url(#treasureLens)" stroke="#3E3326" strokeWidth={7} />
+          <SvgCircle cx="59" cy="54" r="37" fill="none" stroke="#D7C49C" strokeWidth={2.5} />
+          <SvgPath d="M88 84L126 125" stroke="#39271A" strokeWidth={19} strokeLinecap="round" />
+          <SvgPath d="M85 81L122 120" stroke="#80572F" strokeWidth={12} strokeLinecap="round" />
+          <SvgPath d="M31 31C43 14 66 9 81 20" stroke="#FFF3D8" strokeWidth={4} strokeLinecap="round" opacity={0.78} />
+          <SvgPath d="M35 74C48 86 69 88 83 76" stroke="#6E5738" strokeWidth={1.4} fill="none" opacity={0.65} />
         </Svg>
       </Animated.View>
     </View>
