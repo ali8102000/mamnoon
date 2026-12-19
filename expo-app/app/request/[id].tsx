@@ -5,6 +5,8 @@ import {
   View,
   Text,
   Image,
+  Animated as RNAnimated,
+  useWindowDimensions,
   StyleSheet,
   ScrollView,
   TextInput,
@@ -365,6 +367,34 @@ export default function RequestDetail() {
   const [myLocation, setMyLocation] = useState<Coordinates | null>(null);
   const [mapFollowEnabled, setMapFollowEnabled] = useState(true);
   const [trackingSheetExpanded, setTrackingSheetExpanded] = useState(false);
+  const { height: windowHeight } = useWindowDimensions();
+  const [customerSearchSheetExpanded, setCustomerSearchSheetExpanded] = useState(true);
+  const customerSearchSheetProgress = useRef(new RNAnimated.Value(1)).current;
+  const setCustomerSearchSheet = useCallback((expanded: boolean) => {
+    setCustomerSearchSheetExpanded(expanded);
+    RNAnimated.spring(customerSearchSheetProgress, {
+      toValue: expanded ? 1 : 0,
+      useNativeDriver: false,
+      damping: 24,
+      stiffness: 190,
+      mass: 0.8,
+    }).start();
+  }, [customerSearchSheetProgress]);
+  const customerSearchSheetHeight = customerSearchSheetProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [126, Math.min(windowHeight * 0.64, 720)],
+  });
+  const customerSearchPanResponder = useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_event, gesture) =>
+      Math.abs(gesture.dy) > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.15,
+    onMoveShouldSetPanResponder: (_event, gesture) =>
+      Math.abs(gesture.dy) > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.15,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderRelease: (_event, gesture) => {
+      if (gesture.dy < -28) setCustomerSearchSheet(true);
+      else if (gesture.dy > 28) setCustomerSearchSheet(false);
+    },
+  })).current;
   const trackingSheetPanResponder = useRef(PanResponder.create({
     // Claim vertical drags on the sheet handle before the parent ScrollView does.
     onMoveShouldSetPanResponderCapture: (_event, gesture) =>
@@ -499,7 +529,9 @@ export default function RequestDetail() {
   const providerLiveLocation = isCustomer ? otherLocation : myLocation;
   useEffect(() => {
     setTrackingSheetExpanded(false);
-  }, [request?.id, request?.status]);
+    setCustomerSearchSheetExpanded(true);
+    customerSearchSheetProgress.setValue(1);
+  }, [request?.id, request?.status, customerSearchSheetProgress]);
   const driverLocationFresh = Boolean(providerLiveLocation?.updatedAt && Number.isFinite(Date.parse(providerLiveLocation.updatedAt)) && freshnessClock - Date.parse(providerLiveLocation.updatedAt) < 25000);
   const currentUserId = user?.id;
   useEffect(() => {
@@ -1950,6 +1982,21 @@ export default function RequestDetail() {
     cancelled: "ملغي",
   };
   const quickReplies = isCustomer ? QUICK_REPLIES_CUSTOMER : QUICK_REPLIES_PROVIDER;
+  const searchProviderTitle = request.type === "service"
+    ? `فني ${request.services?.name_ar || "متخصص"}`
+    : request.vehicle_category === "large"
+      ? (request.vehicle_type === "kia_passenger" ? "ناقل ركاب" : "ناقل حمولة")
+      : "سائق";
+  const searchPanelTitle = request.type === "service"
+    ? `البحث عن أقرب فني ${request.services?.name_ar || "متخصص"}`
+    : request.vehicle_category === "large"
+      ? "البحث عن أقرب ناقل"
+      : "البحث عن أقرب سائق";
+  const searchPanelSubtitle = request.type === "service"
+    ? `نبحث عن فني ${request.services?.name_ar || "مختص"} متاح بالقرب من موقعك. ستظهر العروض فور وصولها.`
+    : request.vehicle_category === "large"
+      ? "نبحث عن ناقل مناسب لنوع الحمولة أو الركاب ضمن نطاق موقعك."
+      : "نبحث عن سائق قريب ومتاح، وسنخبرك فور قبول طلبك.";
   const acceptedPeopleCount = serviceProviders.reduce((sum, member) => sum + Number(member.team_size || 1), 0);
   const remainingPeopleCount = Math.max(0, Number(request.workers_count || 1) - acceptedPeopleCount);
   const ratingCriteriaOptions = isProvider
@@ -2076,50 +2123,92 @@ export default function RequestDetail() {
           </MapView>
         )}
         {customerSearchScreen && (
-          <View style={styles.customerSearchPanel}>
-            <View style={styles.customerSearchHandle} />
-            <SearchingMapArtwork />
-            <Text style={styles.customerSearchTitle}>
-              {request.type === "taxi" ? "البحث عن أقرب سائق" : `البحث عن أقرب ${request.services?.name_ar || "مقدم خدمة"}`}
-            </Text>
-            <Text style={styles.customerSearchSubtitle}>
-              نبحث عن مزوّد متاح بالقرب من موقعك، وسنخبرك فور وصول أول عرض.
-            </Text>
-            <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
-            <Text style={styles.customerSearchHint}>جاري البحث ضمن محيط موقعك…</Text>
-            <TouchableOpacity
-              activeOpacity={0.88}
-              disabled={urgentSearchBusy || Boolean(request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled)}
-              onPress={async () => {
-                if (!request || urgentSearchBusy) return;
-                setUrgentSearchBusy(true);
-                const urgencyField = request.type === "taxi"
-                  ? request.vehicle_category === "large" ? "large_vehicle_urgency_enabled" : "taxi_urgency_enabled"
-                  : "service_urgency_enabled";
-                try {
-                  const { error } = await (supabase as any).from("service_requests")
-                    .update({ [urgencyField]: true })
-                    .eq("id", request.id)
-                    .eq("customer_id", user?.id);
-                  if (error) throw error;
-                  await loadRequest();
-                  Alert.alert("تم تفعيل الاستعجال", "تم تحديث طلبك بعلامة الاستعجال.");
-                } catch (error: any) {
-                  Alert.alert("تعذر تفعيل الاستعجال", error?.message || "حاول مرة ثانية.");
-                } finally {
-                  setUrgentSearchBusy(false);
-                }
-              }}
-              style={[styles.customerUrgentButton, (urgentSearchBusy || request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) && { opacity: 0.58 }]}
+          <>
+            <View pointerEvents="box-none" style={styles.customerSearchTopBar}>
+              <View style={styles.customerSearchTopCard}>
+                <View style={styles.customerSearchLiveDot} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.customerSearchTopTitle}>بحث ممنون المباشر · {searchProviderTitle}</Text>
+                  <Text numberOfLines={1} style={styles.customerSearchTopSubtitle}>{request.pickup_text || "موقعك الحالي"}</Text>
+                </View>
+                <Text style={styles.customerSearchTopIcon}>⌕</Text>
+              </View>
+            </View>
+            <RNAnimated.View
+              {...customerSearchPanResponder.panHandlers}
+              style={[styles.customerSearchPanel, { height: customerSearchSheetHeight }]}
+              accessibilityLabel="لوحة البحث القابلة للسحب"
             >
-              <Text style={styles.customerUrgentButtonText}>
-                {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setShowCancelSheet(true)} style={styles.customerCancelSearch}>
-              <Text style={styles.customerCancelSearchText}>إلغاء البحث</Text>
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => setCustomerSearchSheet(!customerSearchSheetExpanded)}
+                style={styles.customerSearchHandleArea}
+                accessibilityRole="button"
+                accessibilityLabel={customerSearchSheetExpanded ? "اسحب للأسفل لتكبير الخريطة" : "اسحب للأعلى لعرض خيارات البحث"}
+              >
+                <View style={styles.customerSearchHandle} />
+                {!customerSearchSheetExpanded && (
+                  <View style={styles.customerSearchCollapsedRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.customerSearchCollapsedTitle}>{searchPanelTitle}</Text>
+                      <Text style={styles.customerSearchCollapsedHint}>اسحب للأعلى لعرض خيارات البحث</Text>
+                    </View>
+                    <View style={styles.customerSearchCollapsedIcon}><Text style={{ color: "#087653", fontSize: 23 }}>⌕</Text></View>
+                  </View>
+                )}
+              </TouchableOpacity>
+              {customerSearchSheetExpanded ? (
+                <>
+                  <SearchingMapArtwork />
+                  <Text style={styles.customerSearchTitle}>{searchPanelTitle}</Text>
+                  <Text style={styles.customerSearchSubtitle}>{searchPanelSubtitle}</Text>
+                  <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
+                  <Text style={styles.customerSearchHint}>
+                    {nearbyProviderPins.length > 0
+                      ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر حتى قبول الطلب`
+                      : "جاري البحث ضمن محيط موقعك…"}
+                  </Text>
+                  <TouchableOpacity
+                    activeOpacity={0.88}
+                    disabled={urgentSearchBusy || Boolean(request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled)}
+                    onPress={async () => {
+                      if (!request || urgentSearchBusy) return;
+                      setUrgentSearchBusy(true);
+                      const urgencyField = request.type === "taxi"
+                        ? request.vehicle_category === "large" ? "large_vehicle_urgency_enabled" : "taxi_urgency_enabled"
+                        : "service_urgency_enabled";
+                      try {
+                        const { error } = await (supabase as any).from("service_requests")
+                          .update({ [urgencyField]: true })
+                          .eq("id", request.id)
+                          .eq("customer_id", user?.id);
+                        if (error) throw error;
+                        await loadRequest();
+                        Alert.alert("تم تفعيل الاستعجال", "تم تحديث طلبك بعلامة الاستعجال.");
+                      } catch (error: any) {
+                        Alert.alert("تعذر تفعيل الاستعجال", error?.message || "حاول مرة ثانية.");
+                      } finally {
+                        setUrgentSearchBusy(false);
+                      }
+                    }}
+                    style={[styles.customerUrgentButton, (urgentSearchBusy || request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) && { opacity: 0.58 }]}
+                  >
+                    <Text style={styles.customerUrgentButtonText}>
+                      {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setShowCancelSheet(true)} style={styles.customerCancelSearch}>
+                    <Text style={styles.customerCancelSearchText}>إلغاء البحث</Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <View style={styles.customerSearchCollapsedProgress}>
+                  <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
+                  <Text style={styles.customerSearchHint}>البحث مستمر · {searchProviderTitle}</Text>
+                </View>
+              )}
+            </RNAnimated.View>
+          </>
         )}
         {acceptedMapMode && (
           <TouchableOpacity
@@ -2971,8 +3060,20 @@ const styles = StyleSheet.create({
   chatToggleText: { color: palette.ink, fontWeight: "900", fontSize: 12 },
   soundToggleButton: { width: 48, height: 48, minHeight: 48, borderWidth: 1, borderColor: palette.line, borderRadius: 16, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center" },
   soundToggleText: { fontSize: 18 },
-  customerSearchPanel: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: "54%", backgroundColor: "#FFFFFF", borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 10, paddingBottom: Platform.OS === "android" ? 28 : 34, alignItems: "center", zIndex: 40, elevation: 24, shadowColor: "#0F172A", shadowOpacity: 0.12, shadowRadius: 16 },
+  customerSearchTopBar: { position: "absolute", top: Platform.OS === "android" ? 58 : 52, left: 14, right: 14, zIndex: 35 },
+  customerSearchTopCard: { minHeight: 58, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.97)", borderWidth: 1, borderColor: "#DCE8E4", paddingHorizontal: 13, paddingVertical: 9, flexDirection: "row", alignItems: "center", gap: 10, elevation: 7, shadowColor: "#0F172A", shadowOpacity: 0.12, shadowRadius: 9 },
+  customerSearchLiveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#0F9D72" },
+  customerSearchTopTitle: { color: "#103C32", fontSize: 12, fontWeight: "900", textAlign: "right" },
+  customerSearchTopSubtitle: { color: "#64748B", fontSize: 10, marginTop: 3, textAlign: "right" },
+  customerSearchTopIcon: { color: "#087653", fontSize: 28, fontWeight: "900" },
+  customerSearchPanel: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "#FFFFFF", borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 8, paddingBottom: Platform.OS === "android" ? 24 : 30, alignItems: "center", zIndex: 40, elevation: 24, shadowColor: "#0F172A", shadowOpacity: 0.12, shadowRadius: 16, overflow: "hidden" },
+  customerSearchHandleArea: { width: "100%", alignItems: "center", minHeight: 28 },
   customerSearchHandle: { width: 42, height: 5, borderRadius: 5, backgroundColor: "#CBD5E1", marginBottom: 4 },
+  customerSearchCollapsedRow: { width: "100%", flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 4, paddingBottom: 2 },
+  customerSearchCollapsedTitle: { color: "#102A43", fontSize: 13, fontWeight: "900", textAlign: "right" },
+  customerSearchCollapsedHint: { color: "#0D8060", fontSize: 10, fontWeight: "700", textAlign: "right", marginTop: 3 },
+  customerSearchCollapsedIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: "#EAF7F1", borderWidth: 1, borderColor: "#B8E4D2", alignItems: "center", justifyContent: "center" },
+  customerSearchCollapsedProgress: { width: "100%", alignItems: "center", paddingTop: 5 },
   customerSearchTitle: { color: "#111827", fontSize: 25, fontWeight: "900", textAlign: "center", marginTop: 2 },
   customerSearchSubtitle: { color: "#64748B", fontSize: 13, lineHeight: 20, textAlign: "center", marginTop: 7, paddingHorizontal: 8 },
   customerSearchProgressTrack: { width: "72%", height: 5, backgroundColor: "#E8F2EE", borderRadius: 8, marginTop: 18, overflow: "hidden" },
