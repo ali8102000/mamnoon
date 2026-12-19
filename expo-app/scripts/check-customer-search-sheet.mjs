@@ -14,12 +14,12 @@ const checks = [
   ["expanded sheet includes route endpoints, fare and safety guidance", source.includes("request.pickup_text") && source.includes("request.dest_text") && source.includes("customerTripPrice") && source.includes("customerTripSafetyNote")],
   ["accepted collapsed tracking sheet shows driver, vehicle, plate and contact actions", source.includes("collapsedDriverCard") && source.includes("otherProfile.full_name") && source.includes("vehicleDetails.vehicle_plate") && source.includes("callMamnoonPhone") && source.includes("مراسلة السائق")],
   ["accepted collapsed tracking sheet retains payment action", source.includes("collapsedPaymentRow") && source.includes("payRequestFromWallet") && source.includes("مبلغ الرحلة")],
-  ["route line uses a narrow blue road-following stroke with white casing", source.includes("strokeColor=\"#FFFFFF\" strokeWidth={12}") && source.includes("strokeColor=\"#123BFA\" strokeWidth={6}")],
+  ["route line follows roads with a street-width blue stroke and white casing", source.includes("strokeColor=\"#FFFFFF\" strokeWidth={18}") && source.includes("strokeColor=\"#123BFA\" strokeWidth={12}")],
   ["service requests identify the technician and requested service", source.includes("البحث عن أقرب فني") && source.includes("request.services?.name_ar")],
   ["normal taxi requests identify the driver", source.includes('"البحث عن أقرب سائق"')],
   ["large vehicle requests identify the carrier", source.includes('"البحث عن أقرب ناقل"') && source.includes('"ناقل حمولة"')],
   ["urgent search action remains available", source.includes("setUrgentSearchBusy(true)") && source.includes("service_urgency_enabled")],
-  ["cancel search action remains available", source.includes('onPress={() => setShowCancelSheet(true)}') && source.includes("إلغاء البحث")],
+  ["cancel request action remains available", source.includes('onPress={() => setShowCancelSheet(true)}') && source.includes("إلغاء الطلب")],
   ["live nearby-provider pins remain connected", source.includes("nearbyProviderPins.length") && source.includes("find_nearby_provider_map_pins")],
 ];
 
