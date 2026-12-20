@@ -3380,7 +3380,7 @@ const styles = StyleSheet.create({
   cancelCard: { maxHeight: "88%", backgroundColor: "#F8FAFC", borderRadius: 28, padding: 17, borderWidth: 1, borderColor: "rgba(255,255,255,0.75)", elevation: 24 },
   feedbackHandle: { width: 42, height: 4, borderRadius: 3, backgroundColor: "#CBD5E1", alignSelf: "center", marginBottom: 14 },
   feedbackHeader: { flexDirection: "row", alignItems: "center", gap: 11, marginBottom: 14 },
-  cancelIconBadge: { width: 46, height: 46, borderRadius: 16, backgroundColor: "#FFF1F2", borderWidth: 1, borderColor: "#FECDD3", alignItems: "center", justifyContent: "center" },
+  cancelIconBadge: { width: 52, height: 52, borderRadius: 18, backgroundColor: "#EAF7F1", borderWidth: 1, borderColor: "#B8E4D2", alignItems: "center", justifyContent: "center", shadowColor: "#087653", shadowOpacity: 0.12, shadowRadius: 8, elevation: 3 },
   feedbackEyebrow: { color: "#B58A37", fontSize: 8, fontWeight: "900", letterSpacing: 1.2, textAlign: "right" },
   cancelTitle: { color: "#14253D", fontSize: 20, fontWeight: "900", textAlign: "right", marginTop: 2 },
   feedbackSubtitle: { color: "#64748B", fontSize: 10, fontWeight: "700", textAlign: "right", marginTop: 3, lineHeight: 16 },
