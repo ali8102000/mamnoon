@@ -42,7 +42,7 @@ jobs:
       ANDROID_KEY_ALIAS: mamnoon-customer-upload
       ANDROID_KEY_PASSWORD: ${{ secrets.NEW_UPLOAD_KEY_PASSWORD }}
       CUSTOMER_UPLOAD_KEYSTORE_B64: ${{ secrets.CUSTOMER_UPLOAD_KEYSTORE_B64 }}
-      EXPECTED_UPLOAD_CERT_SHA256: "DA:63:93:CC:3B:20:F3:D7:BA:65:F1:CB:17:DB:E6:BE:CF:A7:E1:9D:A6:30:B2:DC:B9:51:80:BB:85:67:A1:4F"
+      EXPECTED_UPLOAD_CERT_SHA256: "9D:31:D8:79:1D:97:1B:1E:B8:1D:5D:94:2A:ED:9A:6D:87:9B:DC:C0:3F:49:B9:F1:1F:86:D4:6B:17:97:6A:7E"
     steps:
       - name: Check out app source
         uses: actions/checkout@v4
@@ -143,8 +143,7 @@ jobs:
 
       - name: Convert launch image to Android-compatible PNG
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends ffmpeg
+          command -v ffmpeg >/dev/null || { echo 'ffmpeg is required on the GitHub runner'; exit 1; }
           if ! ffmpeg -hide_banner -loglevel error -y -i assets/mamnoon-launch.webp -frames:v 1 -vf format=rgb24 assets/mamnoon-launch.png; then
             echo 'Splash WebP is not decodable; using the bundled PNG logo as a safe native splash fallback.'
             cp assets/mamnoon-logo.png assets/mamnoon-launch.png
