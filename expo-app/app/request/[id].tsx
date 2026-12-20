@@ -2282,15 +2282,30 @@ export default function RequestDetail() {
                         ? request.vehicle_category === "large" ? "large_vehicle_urgency_enabled" : "taxi_urgency_enabled"
                         : "service_urgency_enabled";
                       try {
-                        const { error } = await (supabase as any).from("service_requests")
+                        if (!["pending", "searching"].includes(request.status) || request.provider_id) {
+                          throw new Error("urgency_only_available_while_searching");
+                        }
+                        const { data: updatedRequest, error } = await (supabase as any)
+                          .from("service_requests")
                           .update({ [urgencyField]: true })
                           .eq("id", request.id)
-                          .eq("customer_id", user?.id);
+                          .eq("customer_id", user?.id)
+                          .in("status", ["pending", "searching"])
+                          .is("provider_id", null)
+                          .select("id")
+                          .maybeSingle();
                         if (error) throw error;
+                        if (!updatedRequest) throw new Error("urgency_only_available_while_searching");
                         await loadRequest();
                         Alert.alert("تم تفعيل الاستعجال", "تم تحديث طلبك بعلامة الاستعجال.");
                       } catch (error: any) {
-                        Alert.alert("تعذر تفعيل الاستعجال", error?.message || "حاول مرة ثانية.");
+                        const message = String(error?.message ?? "");
+                        Alert.alert(
+                          "تعذر تفعيل الاستعجال",
+                          message.includes("urgency_only_available_while_searching")
+                            ? "ما نكدر نفعّل الاستعجال بعد قبول الطلب أو انتهاء البحث."
+                            : "صار خلل مؤقت. حاول مرة ثانية.",
+                        );
                       } finally {
                         setUrgentSearchBusy(false);
                       }
