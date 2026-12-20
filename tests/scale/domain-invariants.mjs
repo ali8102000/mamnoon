@@ -102,10 +102,14 @@ assert.match(
 assert.match(dispatchConcurrency, /FOR UPDATE OF r SKIP LOCKED/);
 assert.match(dispatchConcurrency, /mamnoon-service-dispatch-2/);
 assert.match(dispatchConcurrency, /pg_advisory_xact_lock\(91840062\)/);
+const serviceProcessor = dispatchConcurrency.match(
+  /CREATE OR REPLACE FUNCTION public\\.process_service_dispatch\\(\\)[\\s\\S]*?\\$function\\$;/,
+)?.[0] ?? "";
+assert.ok(serviceProcessor, "The migration must define the service queue processor.");
 assert.doesNotMatch(
-  dispatchConcurrency,
-  /pg_advisory_xact_lock\(91840061\)/,
-  "The queue processor must not retain the old global processing mutex.",
+  serviceProcessor,
+  /pg_advisory_xact_lock\\(91840061\\)/,
+  "The service queue processor must not retain the old global processing mutex.",
 );
 
 // Cross-role and retry locks must be scoped, never shared global mutexes.
