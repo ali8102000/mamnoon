@@ -111,8 +111,7 @@ jobs:
 
       - name: Convert launch image to Android-compatible PNG
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends ffmpeg
+          command -v ffmpeg >/dev/null || { echo 'ffmpeg is required on the GitHub runner'; exit 1; }
           if ! ffmpeg -hide_banner -loglevel error -y -i assets/mamnoon-launch.webp -frames:v 1 -vf format=rgb24 assets/mamnoon-launch.png; then
             cp assets/mamnoon-logo.png assets/mamnoon-launch.png
           fi
