@@ -485,7 +485,6 @@ export default function RequestDetail() {
   const [cancelReason, setCancelReason] = useState("");
   const [cancelOtherReason, setCancelOtherReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
-  const [urgentSearchBusy, setUrgentSearchBusy] = useState(false);
   const [cancelError, setCancelError] = useState("");
   const [showReportForm, setShowReportForm] = useState(false);
   const [reportReason, setReportReason] = useState("مشكلة أثناء الرحلة أو الخدمة");
@@ -1970,7 +1969,9 @@ export default function RequestDetail() {
       await loadRequest();
     } catch (error: any) {
       const message = String(error?.message ?? "");
-      if (message.includes("urgency_only_available_while_searching")) {
+      if (message.includes("urgency_disabled_by_admin")) {
+        Alert.alert("الاستعجال متوقف", "الإدارة لم تفعّل الاستعجال حالياً أو نسبة الزيادة تساوي صفراً.");
+      } else if (message.includes("urgency_only_available_while_searching")) {
         await loadRequest();
         Alert.alert("تغيّرت حالة الطلب", "لم يعد الطلب قيد البحث، لذلك لم يتم رفع السعر. حدّثنا حالة الطلب.");
       } else {
