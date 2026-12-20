@@ -65,8 +65,7 @@ jobs:
 
       - name: Prepare Expo splash PNG before config validation
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends ffmpeg
+          command -v ffmpeg >/dev/null || { echo 'ffmpeg is required on the GitHub runner'; exit 1; }
           ffmpeg -hide_banner -loglevel error -y -i assets/brand/mamnoon-splash.jpg -frames:v 1 -vf format=rgb24 assets/brand/mamnoon-splash.png
           test -s assets/brand/mamnoon-splash.png
 
