@@ -14,3 +14,5 @@ if (source.includes("styles.customerSearchPanel")) {
   assert.ok(source.includes("height: customerSearchSheetHeight, bottom: Math.max(insets.bottom, 12)"), "customer search panel must clear the navigation area");
 }
 console.log("Request safe-area and emerald theme checks passed.");
+
+// Customer official APK workflow source-selection regression: build from the PR head.
