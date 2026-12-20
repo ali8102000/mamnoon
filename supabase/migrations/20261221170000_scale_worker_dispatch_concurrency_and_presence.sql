@@ -207,7 +207,7 @@ BEGIN
   SELECT pg_get_functiondef('public.process_taxi_dispatch()'::regprocedure)
     INTO v_def;
   v_old := $old$    LIMIT 100
-  LOOP$new$;
+  LOOP$old$;
   v_new := $new$    LIMIT 100
     FOR UPDATE OF r SKIP LOCKED
   LOOP$new$;
