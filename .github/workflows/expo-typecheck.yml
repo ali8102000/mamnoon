@@ -36,7 +36,7 @@ jobs:
       - name: Customer search sheet regression checks
         run: yarn test:customer-search-sheet
       - name: Urgency applies admin-controlled percentage pricing
-        run: yarn test:urgency-no-price-increase
+        run: yarn test:urgency-admin-pricing
       - name: Verify all native screens use MapLibre
         run: |
           if grep -R -n 'react-native-maps' app src --include='*.ts' --include='*.tsx'; then
