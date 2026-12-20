@@ -2995,8 +2995,27 @@ export default function RequestDetail() {
                   </View>
                 </View>
                 <View style={styles.collapsedDriverActions}>
-                  {!!otherProfile.phone && <TouchableOpacity onPress={() => callMamnoonPhone(otherProfile.phone!)} style={styles.collapsedDriverCall}><Text style={styles.collapsedDriverActionText}>اتصال</Text></TouchableOpacity>}
-                  {!!chatId && <TouchableOpacity onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })} style={styles.collapsedDriverChat}><Text style={styles.collapsedDriverActionText}>مراسلة السائق</Text></TouchableOpacity>}
+                  {!!otherProfile.phone && (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="الاتصال بالسائق"
+                      onPress={() => callMamnoonPhone(otherProfile.phone!)}
+                      style={styles.collapsedDriverCall}
+                    >
+                      <Text style={styles.collapsedDriverCallIcon}>☎</Text>
+                    </TouchableOpacity>
+                  )}
+                  {!!chatId && (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="مراسلة السائق"
+                      onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })}
+                      style={styles.collapsedDriverChat}
+                    >
+                      <Text style={styles.collapsedDriverChatIcon}>▤</Text>
+                      <Text style={styles.collapsedDriverActionText}>مراسلة السائق...</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             )}
@@ -3160,10 +3179,12 @@ const styles = StyleSheet.create({
   collapsedDriverName: { color: palette.ink, fontSize: 14, fontWeight: "900", textAlign: "right" },
   collapsedDriverVehicle: { color: palette.muted, fontSize: 12, textAlign: "right" },
   collapsedDriverPlate: { color: palette.ink, fontSize: 11, fontWeight: "800", textAlign: "right" },
-  collapsedDriverActions: { flexDirection: "row-reverse", gap: 8 },
-  collapsedDriverCall: { flex: 1, minHeight: 40, borderRadius: 13, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" },
-  collapsedDriverChat: { flex: 2, minHeight: 40, borderRadius: 13, backgroundColor: "#EEF2FF", alignItems: "center", justifyContent: "center" },
-  collapsedDriverActionText: { color: palette.brand, fontSize: 12, fontWeight: "900" },
+  collapsedDriverActions: { flexDirection: "row-reverse", alignItems: "center", gap: 12, marginTop: 4 },
+  collapsedDriverCall: { width: 58, height: 58, borderRadius: 29, backgroundColor: "#F6F7FB", alignItems: "center", justifyContent: "center" },
+  collapsedDriverCallIcon: { color: "#1737D5", fontSize: 29, fontWeight: "900", lineHeight: 34 },
+  collapsedDriverChat: { flex: 1, minHeight: 58, borderRadius: 30, backgroundColor: "#F6F7FB", flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 18 },
+  collapsedDriverChatIcon: { color: "#1737D5", fontSize: 27, fontWeight: "900" },
+  collapsedDriverActionText: { color: "#1737D5", fontSize: 17, fontWeight: "800" },
   collapsedPaymentRow: { flexDirection: "row-reverse", alignItems: "center", gap: 12, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: palette.line },
   collapsedPaymentTitle: { color: palette.ink, fontSize: 13, fontWeight: "900", textAlign: "right" },
   collapsedPaymentHint: { color: palette.muted, fontSize: 10, marginTop: 3, textAlign: "right" },
