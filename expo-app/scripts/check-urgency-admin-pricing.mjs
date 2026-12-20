@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 const source = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
 
 assert.match(source, /onPress=\{handleRequestUrgencyPress\}/, "The customer urgent button must invoke the pricing-aware urgency handler.");
+assert.match(source, /تأكيد زيادة الاستعجال/, "The second urgency increase must request explicit customer confirmation.");
+assert.match(source, /نعم، أوافق على ×3/, "The confirmation must clearly label the ×3 consent action.");
+assert.match(source, /لا، إبقاء السعر الحالي/, "The customer must be able to decline the second increase.");
 assert.match(source, /rpc\("apply_request_urgency"/, "Urgency must use the server-authoritative admin percentage pricing RPC.");
 assert.match(source, /_multiplier:\s*multiplier/, "The server RPC must receive the selected urgency tier.");
 assert.match(source, /urgency_max_percent/, "The UI must check the admin-controlled urgency setting.");
