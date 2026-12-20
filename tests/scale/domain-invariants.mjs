@@ -108,6 +108,28 @@ assert.doesNotMatch(
   "The queue processor must not retain the old global processing mutex.",
 );
 
+// Cross-role and retry locks must be scoped, never shared global mutexes.
+assert.match(
+  dispatchConcurrency,
+  /hashtextextended\\(o\\.provider_id::text \\|\\| ':large_driver', 0\\)/,
+  "Large-vehicle offer acceptance must use a provider+role scoped lock.",
+);
+assert.match(
+  dispatchConcurrency,
+  /hashtextextended\\(_request_id::text \\|\\| ':taxi_dispatch_retry', 0\\)/,
+  "Taxi retry locking must be scoped to the request.",
+);
+assert.match(
+  dispatchConcurrency,
+  /hashtextextended\\(_request_id::text \\|\\| ':large_vehicle_dispatch_retry', 0\\)/,
+  "Large-vehicle retry locking must be scoped to the request.",
+);
+assert.match(
+  dispatchConcurrency,
+  /process_taxi_dispatch[\\s\\S]*?FOR UPDATE OF r SKIP LOCKED/,
+  "Concurrent taxi queue workers must skip requests already claimed by another worker.",
+);
+
 // Payment contract: webhook event IDs are deduplicated and successful payment
 // effects are delegated to the authoritative database finalizer.
 assert.match(
