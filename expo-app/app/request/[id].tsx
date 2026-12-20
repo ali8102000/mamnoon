@@ -2977,7 +2977,7 @@ export default function RequestDetail() {
                     <View style={styles.acceptedPlateDivider} />
                     <View style={styles.acceptedPlateFooter}>
                       <Text style={styles.acceptedPlateCountry}>ط</Text>
-                      <Text style={styles.acceptedPlateCity}>بغداد</Text>
+                      <Text style={styles.acceptedPlateCity}>العراق</Text>
                     </View>
                   </View>
                   <View style={styles.acceptedDriverDetails}>
