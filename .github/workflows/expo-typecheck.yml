@@ -35,7 +35,7 @@ jobs:
           yarn install --frozen-lockfile
       - name: Customer search sheet regression checks
         run: yarn test:customer-search-sheet
-      - name: Urgency must not increase customer price
+      - name: Urgency applies admin-controlled percentage pricing
         run: yarn test:urgency-no-price-increase
       - name: Verify all native screens use MapLibre
         run: |
