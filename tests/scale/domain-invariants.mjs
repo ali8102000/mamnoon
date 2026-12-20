@@ -73,7 +73,7 @@ assert.match(
 assert.match(
   paymentWebhook,
   /error\?\.code === "23505"[\s\S]*?duplicate:\s*true/,
-  "Repeated webhook event IDs must be acknowledged as duplicates.",
+  /eventInsert\.error\?\.code==="23505"[\s\S]*?duplicate:true/,
 );
 assert.match(
   paymentWebhook,
