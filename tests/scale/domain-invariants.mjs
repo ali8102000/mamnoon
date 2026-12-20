@@ -6,19 +6,21 @@ const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const [
   activeRequestBanner,
   taxiRequestFunction,
-  providerGuards,
+  dispatchIsolation,
+  workerOfferAcceptance,
   paymentWebhook,
   loadTest,
 ] = await Promise.all([
   read("../../expo-app/src/components/active-customer-request-banner.tsx"),
   read("../../supabase/functions/auto-taxi-pricing/index.ts"),
-  read("../../drizzle/migrations/0060_guard_provider_request_mutations.sql"),
+  read("../../supabase/migrations/20261127052529_role_isolation_dispatch_v1.sql"),
+  read("../../supabase/migrations/20261201131505_fix_worker_offer_acceptance_provider_role_check.sql"),
   read("../../supabase/functions/zaincash-webhook/index.ts"),
   read("../load/mamnoon-api.js"),
 ]);
 
-// Customer contract: multiple intentional requests remain possible; the banner
-// is a reminder/navigation aid for the latest open request, not a submit lock.
+// Customer contract: intentional requests are allowed; the banner is a reminder
+// and shortcut to the latest open request, not a one-open-request submission lock.
 assert.match(
   activeRequestBanner,
   /\.in\("status",\s*\["pending",\s*"searching",\s*"accepted",\s*"in_progress"\]\)/,
@@ -40,31 +42,33 @@ assert.match(
   "The taxi request path must preserve intentional request creation.",
 );
 
-// Provider contract: acceptance must be serialized and must reject a provider
-// who already owns accepted/in-progress work, regardless of their active role.
+// Role isolation contract: a provider may work independently in multiple roles,
+// while conflicting active work within the same role is serialized atomically.
 assert.match(
-  providerGuards,
-  /SELECT \* INTO r FROM public\.service_requests WHERE id = _request_id FOR UPDATE;/,
-  "Acceptance must lock the request row.",
+  dispatchIsolation,
+  /pg_advisory_xact_lock\(hashtextextended\(auth\.uid\(\)::text\|\|':'\|\|v_role,0\)\)/,
+  "Standard provider acceptance must use a provider-and-role scoped lock.",
 );
 assert.match(
-  providerGuards,
-  /PERFORM pg_advisory_xact_lock\(/,
-  "Acceptance must serialize provider active-work checks.",
+  dispatchIsolation,
+  /a\.provider_id=auth\.uid\(\) AND a\.provider_role=v_role AND a\.status IN \('accepted','in_progress'\)/,
+  "Standard provider acceptance must prevent conflicting work within the same role.",
 );
 assert.match(
-  providerGuards,
-  /active\.provider_id = auth\.uid\(\) AND active\.status IN \('accepted', 'in_progress'\)/,
-  "A provider must not accept conflicting active work across roles.",
-);
-assert.match(
-  providerGuards,
-  /sr\.status IN \('pending', 'searching'\) AND sr\.provider_id IS NULL/,
-  "Only an unassigned pending/searching request may be accepted.",
+  dispatchIsolation,
+  /sr\.provider_role='large_driver'[\s\S]*?sr\.status IN \('accepted','in_progress'\)/,
+  "Large-driver acceptance must enforce its own role-specific active-work guard.",
 );
 
+// Worker offer acceptance must lock and revalidate the request/provider before
+// changing ownership, and must check the worker role and team participation.
+assert.match(workerOfferAcceptance, /PERFORM pg_advisory_xact_lock\(/);
+assert.match(workerOfferAcceptance, /sr\.provider_role = 'worker'/);
+assert.match(workerOfferAcceptance, /sr\.status IN \('pending','searching','accepted','in_progress'\)/);
+assert.match(workerOfferAcceptance, /service_request_providers/);
+
 // Payment contract: webhook event IDs are deduplicated and successful payment
-// effects are delegated to the database finalizer.
+// effects are delegated to the authoritative database finalizer.
 assert.match(
   paymentWebhook,
   /from\("zaincash_webhook_events"\)\.insert\(/,
