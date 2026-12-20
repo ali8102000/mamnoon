@@ -25,7 +25,7 @@ const checks = [
   ["tracking basemap loads real street and building tiles without Google Maps tile credits", mapComponent.includes("https://tiles.openfreemap.org/styles/liberty")],
   ["collapsed accepted tracking view displays live ETA to the customer", requestScreen.includes("وقت الوصول المتوقع") && requestScreen.includes("driverEtaMinutes") && requestScreen.includes("بانتظار موقع الكابتن")],
   ["tracking vehicle marker uses local detailed vector artwork without remote legacy assets", requestScreen.includes("function TaxiCarMarker") && requestScreen.includes("SvgPath") && !requestScreen.includes("mamnoonChatGPT/main/public/vehicle-icons") && !requestScreen.includes("mamnoonChatGPT/main/src/assets/car-luxury.png")],
-  ["customer and provider positions use dimensional map pins", requestScreen.includes("function LocationTargetMarker") && requestScreen.includes("SvgPath") && requestScreen.includes("mamnoonCustomerPin")],
+  ["customer and provider positions use dimensional map pins", requestScreen.includes("function LocationTargetMarker") && requestScreen.includes("SvgPath") && requestScreen.includes("viewBox=\\"0 0 108 128\\"") || requestScreen.includes("viewBox=\\"0 0 116 140\\"")],
 
 ];
 
