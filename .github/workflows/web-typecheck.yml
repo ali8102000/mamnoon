@@ -4,6 +4,10 @@ on:
     branches: [main, feature/personal-multi-use-coupons-v1]
     paths:
       - "src/**"
+      - "tests/scale/**"
+      - "supabase/functions/auto-taxi-pricing/**"
+      - "supabase/functions/zaincash-webhook/**"
+      - "drizzle/migrations/0060_guard_provider_request_mutations.sql"
       - "package.json"
       - "bun.lock"
       - "tsconfig.json"
@@ -28,6 +32,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Scale domain contract tests
+        run: bun run test:scale-contracts
       - name: TypeScript validation
         run: bun run typecheck
       - name: Unit tests
