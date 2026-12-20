@@ -67,6 +67,18 @@ Read-only inspection of the customer repository's current migrations and Edge Fu
 
 These are code-path findings, not proof of live runtime behavior. The worker lock optimization and request idempotency require a canonical migration plan and regression tests before any schema rollout.
 
+### Live production schema and function verification
+
+Read-only inspection of the connected production database and active Edge Function confirms:
+
+- `service_requests` has no client idempotency-key column. It has a unique `request_code` index, but that is not a retry key supplied by the client.
+- The database has a partial unique index `uq_one_active_request_per_provider_role` on `(provider_id, provider_role)` for `accepted/in_progress` rows. This is the database-level same-role active-work guard; preserve role independence.
+- Active `auto-taxi-pricing` Edge Function is version 57. Its create path directly inserts into `service_requests` and returns the new request ID; the inspected deployed path does not persist a client idempotency key.
+- The deployed `accept_service_request` and `accept_large_vehicle_request` use provider-and-role scoped advisory locks. The deployed `accept_worker_service_offer` still uses the fixed global advisory lock `91840060`.
+- The deployed ZainCash finalizer locks the payment row, returns successfully if the payment is already paid, and uses a deterministic wallet transaction reference for wallet top-ups. The webhook separately deduplicates event IDs.
+
+This verifies the taxi retry gap and worker-acceptance serialization hotspot against production definitions, without writing to production. A correct request idempotency change needs a new schema contract, unique constraint, client key lifecycle, and retry tests; it must not reuse `request_code` or block a genuinely new customer request.
+
 ## No-cost next work order
 
 1. **Migration provenance and parity:** read-only inventory and reconciliation plan; no production SQL.
