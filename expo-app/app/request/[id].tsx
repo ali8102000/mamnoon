@@ -501,6 +501,7 @@ export default function RequestDetail() {
   const [searchSweepRadius, setSearchSweepRadius] = useState(180);
   const [nearbyProviderPins, setNearbyProviderPins] = useState<Array<{ pin_id: string; lat: number; lng: number; heading: number | null; model_type: string }>>([]);
   const [urgencyAllowed, setUrgencyAllowed] = useState(false);
+  const [urgencyAdminPercent, setUrgencyAdminPercent] = useState(0);
   const [urgencyBusy, setUrgencyBusy] = useState(false);
 
   const [retryPriceIncrease, setRetryPriceIncrease] = useState("0");
@@ -682,7 +683,9 @@ export default function RequestDetail() {
       const { data, error } = await (supabase as any).from("taxi_pricing_controls")
         .select("urgency_enabled,urgency_max_percent").eq("governorate_key","all").maybeSingle();
       if (!active || error) return;
-      setUrgencyAllowed(Boolean(data?.urgency_enabled) && Number(data?.urgency_max_percent) > 0);
+      const adminPercent = Number(data?.urgency_max_percent ?? 0);
+      setUrgencyAdminPercent(adminPercent);
+      setUrgencyAllowed(Boolean(data?.urgency_enabled) && adminPercent > 0);
     })();
     return () => { active = false; };
   }, []);
@@ -2005,17 +2008,33 @@ export default function RequestDetail() {
       void applyRequestUrgency(2);
       return;
     }
-    if (currentMultiplier === 2) {
-      Alert.alert(
-        "تأكيد زيادة الاستعجال",
-        "تم تطبيق الزيادة الأولى ×2. إذا توافق، راح نرفع الأجرة مرة ثانية إلى نسبة ×3 المحددة من الإدارة. هل تريد المتابعة؟",
-        [
-          { text: "لا، إبقاء السعر الحالي", style: "cancel" },
-          { text: "نعم، أوافق على ×3", onPress: () => void applyRequestUrgency(3) },
-        ],
-        { cancelable: true },
-      );
+    if (currentMultiplier !== 2 || !request) return;
+
+    const basePrice = Number(
+      request.urgency_base_price ??
+      (request.type === "taxi" && request.vehicle_category !== "large"
+        ? request.price_estimate
+        : request.customer_price),
+    );
+    if (!Number.isFinite(basePrice) || basePrice <= 0 || urgencyAdminPercent <= 0) {
+      Alert.alert("تعذر حساب الأجرة", "ما قدرنا نحدد السعر الجديد حالياً. حدّث الطلب وحاول مرة ثانية.");
+      return;
     }
+
+    const grossPrice = Math.round((basePrice * (1 + (urgencyAdminPercent * 3) / 100)) / 250) * 250;
+    const discount = Number((request as any).coupon_discount ?? 0);
+    const finalPrice = Math.max(grossPrice - discount, 0);
+    const formattedPrice = Math.round(finalPrice).toLocaleString("en");
+
+    Alert.alert(
+      "تأكيد تعديل الأجرة",
+      `الأجرة بعد الموافقة راح تصير ${formattedPrice} دينار عراقي. توافق؟`,
+      [
+        { text: "لا، إبقاء السعر الحالي", style: "cancel" },
+        { text: `نعم، أوافق على ${formattedPrice} دينار`, onPress: () => void applyRequestUrgency(3) },
+      ],
+      { cancelable: true },
+    );
   }
 
   async function submitUserReport() {
@@ -2298,16 +2317,16 @@ export default function RequestDetail() {
                         : !urgencyAllowed
                           ? "الاستعجال غير متاح حالياً"
                           : Number(request.urgency_multiplier ?? 1) === 1
-                            ? "أنا مستعجل كثيراً · ×2"
+                            ? "أنا مستعجل كثيراً"
                             : Number(request.urgency_multiplier ?? 1) === 2
-                              ? "زيادة الاستعجال · ×3"
-                              : "تم تفعيل الاستعجال ×3"}
+                              ? "زيادة الاستعجال"
+                              : "تم تفعيل الاستعجال"}
                     </Text>
                   </TouchableOpacity>
                   {Number(request.urgency_multiplier ?? 1) > 1 && (
                     <View style={{ alignItems: "center", marginTop: 6, gap: 4 }}>
                       <Text style={styles.customerSearchHint}>
-                        زادت الأجرة بنسبة {Number(request.urgency_percent ?? 0)}% حسب إعداد الإدارة.
+                        الأجرة الحالية بعد تطبيق الاستعجال حسب إعدادات الإدارة.
                       </Text>
                       <TouchableOpacity
                         disabled={urgencyBusy}
