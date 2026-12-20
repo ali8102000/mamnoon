@@ -88,6 +88,11 @@ assert.match(
 );
 assert.match(
   dispatchConcurrency,
+  /sr\.provider_role = 'worker'/,
+  "Customer-side worker-offer team conflicts must be role-scoped too.",
+);
+assert.match(
+  dispatchConcurrency,
   /accuracy_m IS NOT NULL AND pp\.accuracy_m <= 100/,
   "Stale or inaccurate GPS fixes must not enter the worker candidate pool.",
 );
