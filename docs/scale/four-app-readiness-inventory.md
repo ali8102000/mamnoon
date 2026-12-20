@@ -39,6 +39,21 @@ The repositories expose root scripts for TypeScript checks, unit tests, lint, an
 
 The current scale-foundation PR adds an architecture blueprint and a staging-only k6 starter. Its initial static validation passed, but k6 has not run because no isolated staging endpoint exists. The load script is not a 100M-user simulator and does not certify capacity.
 
+### Live migration-version reconciliation snapshot (read-only)
+
+The connected production project's migration history currently returns **354 applied version entries**. A read-only comparison of the first 14-digit version prefix in each repository's `supabase/migrations/*.sql` filenames gives:
+
+| Source | Local SQL files | Version keys also present in live history | Live version keys absent locally | Local version keys absent from live history |
+|---|---:|---:|---:|---:|
+| Customer | 361 | 286 | 68 | 75 |
+| Captain | 287 | 242 | 112 | 45 |
+| Naql | 290 | 242 | 112 | 48 |
+| Usta | 290 | 242 | 112 | 48 |
+
+**Interpretation limit:** this is a version-key comparison, not a SQL checksum or semantic-equivalence comparison. Some local files contain an additional timestamp in the filename or may represent renamed/repacked migrations. The result proves the four local migration directories cannot safely be replayed or treated as identical to the live history; it does not prove that every unmatched file represents missing schema behavior.
+
+Next read-only reconciliation must map each unmatched file to its live migration by SQL body/objects and dependency order, identify duplicate or renamed migrations, and verify the actual function/table definitions currently deployed. Do not replay the 68/112 missing version keys or apply local-only files based on counts alone.
+
 ## Request, dispatch, and payment path findings
 
 Read-only inspection of the customer repository's current migrations and Edge Functions found:
