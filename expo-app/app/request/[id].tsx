@@ -2001,8 +2001,21 @@ export default function RequestDetail() {
 
   function handleRequestUrgencyPress() {
     const currentMultiplier = Number(request?.urgency_multiplier ?? 1);
-    if (currentMultiplier <= 1) void applyRequestUrgency(2);
-    else if (currentMultiplier === 2) void applyRequestUrgency(3);
+    if (currentMultiplier <= 1) {
+      void applyRequestUrgency(2);
+      return;
+    }
+    if (currentMultiplier === 2) {
+      Alert.alert(
+        "تأكيد زيادة الاستعجال",
+        "تم تطبيق الزيادة الأولى ×2. إذا توافق، راح نرفع الأجرة مرة ثانية إلى نسبة ×3 المحددة من الإدارة. هل تريد المتابعة؟",
+        [
+          { text: "لا، إبقاء السعر الحالي", style: "cancel" },
+          { text: "نعم، أوافق على ×3", onPress: () => void applyRequestUrgency(3) },
+        ],
+        { cancelable: true },
+      );
+    }
   }
 
   async function submitUserReport() {
