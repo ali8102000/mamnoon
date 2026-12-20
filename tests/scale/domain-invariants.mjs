@@ -78,7 +78,7 @@ assert.match(
 assert.match(workerOfferAcceptance, /ws\.service_id = r\.service_id/);
 assert.match(
   dispatchConcurrency,
-  /hashtextextended\(o\.provider_id::text \|\| ':worker', 0\)/,
+  /(?:pg_catalog\.)?hashtextextended\(o\.provider_id::text \|\| ':worker', 0\)/,
   "Customer-side worker offer acceptance must share the provider+worker lock.",
 );
 assert.match(
@@ -115,7 +115,7 @@ assert.doesNotMatch(
 // Cross-role and retry locks must be scoped, never shared global mutexes.
 assert.match(
   dispatchConcurrency,
-  /hashtextextended\(o\.provider_id::text \|\| ':large_driver', 0\)/,
+  /(?:pg_catalog\.)?hashtextextended\(o\.provider_id::text \|\| ':large_driver', 0\)/,
   "Large-vehicle offer acceptance must use a provider+role scoped lock.",
 );
 assert.match(
