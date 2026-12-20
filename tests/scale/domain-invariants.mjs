@@ -31,7 +31,7 @@ assert.match(
 );
 assert.match(
   taxiRequestFunction,
-  /if\(body\.action!==\?"create"\) return json/,
+  /if\\s*\\(\\s*body\\.action\\s*!==\\s*"create"\\s*\\)\\s*return json/,
   "Taxi request creation must remain an explicit create action.",
 );
 assert.match(
