@@ -608,11 +608,16 @@ export default function RequestDetail() {
     return () => { active = false; if (timer) clearInterval(timer); };
   }, [searchingMapMode, isCustomer, request?.id, request?.pickup_lat, request?.pickup_lng, request?.type, request?.vehicle_category, request?.service_id]);
   const providerLiveLocation = isCustomer ? otherLocation : myLocation;
+  // Keep the tracking sheet open while realtime/request refreshes update status.
+  // Reset only when navigating to a different request, never on status refresh.
   useEffect(() => {
     setTrackingSheetExpanded(false);
+  }, [request?.id]);
+
+  useEffect(() => {
     setCustomerSearchSheetExpanded(false);
     customerSearchSheetProgress.setValue(0);
-  }, [request?.id, request?.status, customerSearchSheetProgress]);
+  }, [request?.id, customerSearchSheetProgress]);
   const driverLocationFresh = Boolean(providerLiveLocation?.updatedAt && Number.isFinite(Date.parse(providerLiveLocation.updatedAt)) && freshnessClock - Date.parse(providerLiveLocation.updatedAt) < 25000);
   const currentUserId = user?.id;
   useEffect(() => {
@@ -777,9 +782,21 @@ export default function RequestDetail() {
       setAttachmentUrl(null);
     }
     if (data?.type === "taxi" && data.provider_id) {
-      const { data: vehicle } = await (supabase as any).from("provider_vehicle_public").select("vehicle_make, vehicle_model, vehicle_year, vehicle_color, vehicle_plate").eq("provider_id", data.provider_id).maybeSingle();
-      setVehicleDetails(vehicle ?? null);
-    } else { setVehicleDetails(null); }
+      const { data: vehicle, error: vehicleError } = await (supabase as any)
+        .from("provider_vehicle_public")
+        .select("vehicle_make, vehicle_model, vehicle_year, vehicle_color, vehicle_plate")
+        .eq("provider_id", data.provider_id)
+        .maybeSingle();
+      if (!vehicleError && vehicle) {
+        setVehicleDetails(vehicle);
+      } else if (vehicleError) {
+        // Keep the last successful vehicle identity visible during temporary
+        // view/RLS/network failures instead of blanking the driver's card.
+        console.warn("[driver vehicle] public vehicle details unavailable:", vehicleError.message);
+      }
+    } else if (data?.type !== "taxi" || ["completed", "cancelled"].includes(data?.status ?? "")) {
+      setVehicleDetails(null);
+    }
     if (data?.status === "completed" && user?.id && data.provider_id && data.customer_id) {
       const { data: existingRating } = await supabase.from("ratings").select("id").eq("request_id", id).eq("rater_id", user.id).maybeSingle();
       if (existingRating) {
@@ -900,7 +917,8 @@ export default function RequestDetail() {
         : request.customer_id
       : null;
     if (!otherId) {
-      setOtherProfile(null);
+      // Do not erase a loaded identity during a transient request refresh.
+      if (request && ["completed", "cancelled"].includes(request.status)) setOtherProfile(null);
       return;
     }
     let active = true;
@@ -910,7 +928,8 @@ export default function RequestDetail() {
       .eq("id", otherId)
       .maybeSingle()
       .then(({ data, error }) => {
-        if (active) setOtherProfile(error ? null : data);
+        // Preserve the last known profile on temporary RLS/network errors.
+        if (active && !error && data) setOtherProfile(data);
       });
     return () => { active = false; };
   }, [request?.customer_id, request?.provider_id, request?.status, user?.id]);
@@ -2983,16 +3002,16 @@ export default function RequestDetail() {
                 <Text style={styles.collapsedSheetArrow}>⌃</Text>
               </View>
             </TouchableOpacity>
-            {isCustomer && request.type === "taxi" && otherProfile && (
+            {isCustomer && request.type === "taxi" && request.provider_id && !["completed", "cancelled"].includes(request.status) && (
               <View style={styles.collapsedDriverCard}>
                 <View style={styles.collapsedDriverIdentity}>
                   <View style={styles.collapsedDriverAvatar}>
-                    {otherProfile.avatar_url && !avatarLoadFailed
+                    {otherProfile?.avatar_url && !avatarLoadFailed
                       ? <Image source={{ uri: otherProfile.avatar_url }} style={{ width: "100%", height: "100%" }} onError={() => setAvatarLoadFailed(true)} />
-                      : <Text style={{ color: palette.brand, fontSize: 17, fontWeight: "900" }}>{(otherProfile.full_name || "س")[0]}</Text>}
+                      : <Text style={{ color: palette.brand, fontSize: 17, fontWeight: "900" }}>{(otherProfile?.full_name || "س")[0]}</Text>}
                   </View>
                   <View style={{ flex: 1, alignItems: "flex-end", gap: 3 }}>
-                    <Text style={styles.collapsedDriverName}>{otherProfile.full_name || "السائق"}</Text>
+                    <Text style={styles.collapsedDriverName}>{otherProfile?.full_name || "السائق"}</Text>
                     <Text style={styles.collapsedDriverVehicle} numberOfLines={1}>
                       {vehicleDetails
                         ? [vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ") || "مركبة ممنون"
@@ -3002,7 +3021,7 @@ export default function RequestDetail() {
                   </View>
                 </View>
                 <View style={styles.collapsedDriverActions}>
-                  {!!otherProfile.phone && <TouchableOpacity onPress={() => callMamnoonPhone(otherProfile.phone!)} style={styles.collapsedDriverCall}><Text style={styles.collapsedDriverActionText}>اتصال</Text></TouchableOpacity>}
+                  {!!otherProfile?.phone && <TouchableOpacity onPress={() => callMamnoonPhone(otherProfile.phone!)} style={styles.collapsedDriverCall}><Text style={styles.collapsedDriverActionText}>اتصال</Text></TouchableOpacity>}
                   {!!chatId && <TouchableOpacity onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })} style={styles.collapsedDriverChat}><Text style={styles.collapsedDriverActionText}>مراسلة السائق</Text></TouchableOpacity>}
                 </View>
               </View>
