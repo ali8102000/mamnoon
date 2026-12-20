@@ -436,7 +436,7 @@ export default function RequestDetail() {
   }, [customerSearchSheetProgress]);
   const customerSearchSheetHeight = customerSearchSheetProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [Math.min(windowHeight * 0.22, 190), Math.min(windowHeight * 0.88, 820)],
+    outputRange: [Math.min(windowHeight * 0.43, 390), Math.min(windowHeight * 0.88, 820)],
   });
   const customerSearchPanResponder = useRef(PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_event, gesture) =>
@@ -2114,12 +2114,16 @@ export default function RequestDetail() {
               longitude: mapRouteOrigin && mapRouteTarget
                 ? (mapRouteOrigin.longitude + mapRouteTarget.longitude) / 2
                 : (searchingMapMode ? request.pickup_lng : mapRouteTarget?.longitude) ?? 44.3661,
-              latitudeDelta: mapRouteOrigin && mapRouteTarget
-                ? Math.max(0.018, Math.abs(mapRouteTarget.latitude - mapRouteOrigin.latitude) * 1.6)
-                : 0.018,
-              longitudeDelta: mapRouteOrigin && mapRouteTarget
-                ? Math.max(0.018, Math.abs(mapRouteTarget.longitude - mapRouteOrigin.longitude) * 1.6)
-                : 0.018,
+              latitudeDelta: searchingMapMode
+                ? 0.0055
+                : mapRouteOrigin && mapRouteTarget
+                  ? Math.max(0.018, Math.abs(mapRouteTarget.latitude - mapRouteOrigin.latitude) * 1.6)
+                  : 0.018,
+              longitudeDelta: searchingMapMode
+                ? 0.0055
+                : mapRouteOrigin && mapRouteTarget
+                  ? Math.max(0.018, Math.abs(mapRouteTarget.longitude - mapRouteOrigin.longitude) * 1.6)
+                  : 0.018,
             }}
             showsCompass
             showsTraffic
@@ -2236,28 +2240,11 @@ export default function RequestDetail() {
                   {customerSearchSheetExpanded ? "اسحب للأسفل لتوسيع الخريطة" : "اسحب للأعلى لمواصفات الرحلة"}
                 </Text>
               </View>
-              {!customerSearchSheetExpanded ? (
-                <View style={styles.customerSearchCollapsedRow}>
-                  <View style={styles.customerSearchCollapsedIcon}>
-                    <Text style={{ color: "#087653", fontSize: 22, fontWeight: "900" }}>⌕</Text>
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0, alignItems: "flex-end", gap: 3 }}>
-                    <Text numberOfLines={1} style={styles.customerSearchCollapsedTitle}>{searchPanelTitle}</Text>
-                    <Text numberOfLines={1} style={styles.customerSearchHint}>
-                      {nearbyProviderPins.length > 0
-                        ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر`
-                        : "جاري البحث عن مقدم خدمة قريب…"}
-                    </Text>
-                  </View>
-                  <Text style={{ color: "#087653", fontSize: 20, fontWeight: "900" }}>⌃</Text>
-                </View>
-              ) : (
-                <>
-                  <SearchingMapArtwork />
-                  <Text style={styles.customerSearchTitle}>{searchPanelTitle}</Text>
-                  <Text style={styles.customerSearchSubtitle}>{searchPanelSubtitle}</Text>
-                  <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
-                  <Text style={styles.customerSearchHint}>
+              <SearchingMapArtwork />
+              <Text style={styles.customerSearchTitle}>{searchPanelTitle}</Text>
+              <Text style={styles.customerSearchSubtitle}>{searchPanelSubtitle}</Text>
+              <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
+              <Text style={styles.customerSearchHint}>
                     {nearbyProviderPins.length > 0
                       ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر حتى قبول الطلب`
                       : "جاري البحث ضمن محيط موقعك…"}
@@ -2315,7 +2302,8 @@ export default function RequestDetail() {
                   <TouchableOpacity onPress={() => setShowCancelSheet(true)} style={styles.customerCancelSearch}>
                     <Text style={styles.customerCancelSearchText}>إلغاء الطلب</Text>
                   </TouchableOpacity>
-                </>
+              {!customerSearchSheetExpanded && (
+                <Text style={styles.customerSearchCollapsedHint}>اسحب للأعلى لعرض تفاصيل الطلب والخيارات</Text>
               )}
             </RNAnimated.View>
           </>
