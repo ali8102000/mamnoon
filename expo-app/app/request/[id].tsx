@@ -2982,9 +2982,12 @@ export default function RequestDetail() {
                   </View>
                   <View style={styles.acceptedDriverDetails}>
                     <Text style={styles.collapsedDriverName} numberOfLines={1}>{otherProfile.full_name || "السائق"}</Text>
-                    <Text style={styles.acceptedVehicleName} numberOfLines={1}>
+                    <Text style={styles.acceptedVehicleName} numberOfLines={2}>
                       {vehicleDetails
-                        ? [vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ") || "مركبة ممنون"
+                        ? [
+                            [vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ") || "مركبة ممنون",
+                            vehicleDetails.vehicle_color ? `اللون: ${vehicleDetails.vehicle_color}` : null,
+                          ].filter(Boolean).join(" · ")
                         : "مركبة ممنون"}
                     </Text>
                   </View>
