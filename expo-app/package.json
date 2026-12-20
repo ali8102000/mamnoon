@@ -17,7 +17,8 @@
     "test:customer-search-sheet": "node scripts/check-customer-search-sheet.mjs",
     "test:live-road-routing": "node scripts/check-live-road-routing.mjs",
     "test:animated-splash": "node scripts/check-animated-splash.mjs",
-    "test:live-tracking-map": "node scripts/check-live-tracking-map-ui.mjs"
+    "test:live-tracking-map": "node scripts/check-live-tracking-map-ui.mjs",
+    "test:urgency-no-price-increase": "node scripts/check-urgency-no-price-increase.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/tajawal": "0.4.1",
