@@ -254,7 +254,7 @@ type ChatMessage = {
 };
 
 
-function TaxiCarMarker({ coordinate, heading, imageSource, imageUri }: { coordinate: Coordinates; heading?: number | null; imageSource?: any; imageUri?: string }) {
+function TaxiCarMarker({ coordinate, heading }: { coordinate: Coordinates; heading?: number | null; imageSource?: any; imageUri?: string }) {
   const lastCoordinateRef = useRef(coordinate);
   const rotation = useSharedValue(Number.isFinite(heading) ? Number(heading) : 0);
 
@@ -277,30 +277,47 @@ function TaxiCarMarker({ coordinate, heading, imageSource, imageUri }: { coordin
     if (nextHeading == null) return;
     const current = rotation.value;
     const delta = ((nextHeading - current + 540) % 360) - 180;
-    rotation.value = withTiming(current + delta, {
-      duration: 700,
-      easing: Easing.out(Easing.cubic),
-    });
+    rotation.value = withTiming(current + delta, { duration: 700, easing: Easing.out(Easing.cubic) });
   }, [coordinate.latitude, coordinate.longitude, heading, rotation]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotation.value}deg` }],
-  }));
-
+  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
   return (
-    <Marker
-      coordinate={coordinate}
-      flat
-      anchor={{ x: 0.5, y: 0.5 }}
-      tracksViewChanges
-    >
-      <Animated.View style={[styles.luxuryCarMarker, animatedStyle]}>
-        {imageUri ? <SvgUri uri={imageUri} width={32} height={24} /> : <Image source={imageSource ?? { uri: "https://raw.githubusercontent.com/ali8102000/mamnoonChatGPT/main/src/assets/car-luxury.png" }} style={styles.luxuryCarPhoto} resizeMode="contain" />}
+    <Marker coordinate={coordinate} flat anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges>
+      <Animated.View style={[{ width: 62, height: 48, alignItems: "center", justifyContent: "center" }, animatedStyle]}>
+        <Svg width={62} height={48} viewBox="0 0 124 96">
+          <SvgDefs>
+            <SvgLinearGradient id="mamnoonCarBody" x1="0" y1="0" x2="0" y2="1">
+              <SvgStop offset="0" stopColor="#FFF2A8" />
+              <SvgStop offset="0.28" stopColor="#FBBF24" />
+              <SvgStop offset="0.72" stopColor="#E28A08" />
+              <SvgStop offset="1" stopColor="#8D4B06" />
+            </SvgLinearGradient>
+            <SvgLinearGradient id="mamnoonCarGlass" x1="0" y1="0" x2="1" y2="1">
+              <SvgStop offset="0" stopColor="#DFF7FF" />
+              <SvgStop offset="0.5" stopColor="#42677C" />
+              <SvgStop offset="1" stopColor="#152D40" />
+            </SvgLinearGradient>
+          </SvgDefs>
+          <SvgEllipse cx="62" cy="82" rx="43" ry="8" fill="#0B1724" opacity={0.25} />
+          <SvgRect x="20" y="20" width="12" height="54" rx="5" fill="#17212B" />
+          <SvgRect x="92" y="20" width="12" height="54" rx="5" fill="#17212B" />
+          <SvgPath d="M17 55L25 37Q31 31 42 29L51 13Q54 8 62 8Q70 8 73 13L82 29Q94 31 99 38L107 55L103 72Q62 85 21 72Z" fill="url(#mamnoonCarBody)" stroke="#7C4309" strokeWidth="2" />
+          <SvgPath d="M38 31L48 15Q62 11 76 15L86 31Z" fill="url(#mamnoonCarGlass)" stroke="#FFF4C2" strokeWidth="2" />
+          <SvgPath d="M34 36L90 36L96 54L28 54Z" fill="#F4B52E" stroke="#A85C08" strokeWidth="1.5" />
+          <SvgPath d="M31 57L93 57L91 68Q62 77 33 68Z" fill="#D97706" />
+          <SvgPath d="M37 38L47 38L43 50L32 50Z" fill="#F8FBFF" opacity={0.82} />
+          <SvgPath d="M87 38L94 50L81 50L77 38Z" fill="#F8FBFF" opacity={0.82} />
+          <SvgRect x="53" y="3" width="18" height="8" rx="3" fill="#FFF8E1" stroke="#A16207" strokeWidth="1.5" />
+          <SvgPath d="M56 6H68" stroke="#B45309" strokeWidth="2" strokeLinecap="round" />
+          <SvgEllipse cx="27" cy="72" rx="7" ry="8" fill="#101820" stroke="#A8B3BE" strokeWidth="2" />
+          <SvgEllipse cx="97" cy="72" rx="7" ry="8" fill="#101820" stroke="#A8B3BE" strokeWidth="2" />
+          <SvgPath d="M24 56L33 56M91 56L100 56" stroke="#FFF7D6" strokeWidth="4" strokeLinecap="round" />
+          <SvgPath d="M40 30Q62 24 83 30" stroke="#FFFFFF" strokeWidth="2" opacity={0.65} fill="none" />
+        </Svg>
       </Animated.View>
     </Marker>
   );
 }
-
 
 function NearbyProviderGlyph({ modelType, id }: { modelType: string; id: string }) {
   const gradientId = `nearby-car-${id.replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -335,25 +352,17 @@ function NearbyProviderGlyph({ modelType, id }: { modelType: string; id: string 
 }
 
 function LocationTargetMarker({ coordinate, title, kind = "customer" }: { coordinate: Coordinates; title: string; kind?: "customer" | "provider" }) {
-  const isProvider = kind === "provider";
-  const main = isProvider ? "#087653" : "#2563EB";
-  const light = isProvider ? "#8BE3C2" : "#93C5FD";
-  return (
-    <Marker coordinate={coordinate} title={title} anchor={{ x: 0.5, y: 0.88 }} tracksViewChanges>
-      <View style={{ width: 54, height: 62, alignItems: "center", justifyContent: "flex-start" }}>
-        <View style={{ position: "absolute", top: 42, width: 27, height: 8, borderRadius: 14, backgroundColor: "#0F172A", opacity: 0.2 }} />
-        <View style={{ width: 46, height: 46, borderRadius: 18, backgroundColor: main, borderWidth: 2.5, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 10, shadowColor: "#0F172A", shadowOpacity: 0.28, shadowRadius: 5, shadowOffset: { width: 0, height: 3 } }}>
-          <View style={{ position: "absolute", top: 3, left: 5, right: 5, height: 14, borderRadius: 12, backgroundColor: light, opacity: 0.75 }} />
-          <Svg width={31} height={31} viewBox="0 0 31 31">
-            <SvgCircle cx="15.5" cy="10" r="5.2" fill="#FFFFFF" />
-            <SvgPath d="M5.5 26C6.2 18.8 10 15.5 15.5 15.5C21 15.5 24.8 18.8 25.5 26Z" fill="#FFFFFF" />
-            <SvgPath d="M10.5 7.5C11.5 3.4 19.5 3.4 20.5 7.5" fill="none" stroke={light} strokeWidth="1.8" strokeLinecap="round" />
-          </Svg>
-        </View>
-        <View style={{ width: 10, height: 10, marginTop: -3, backgroundColor: main, borderRightWidth: 2, borderBottomWidth: 2, borderColor: "#FFFFFF", transform: [{ rotate: "45deg" }] }} />
-      </View>
-    </Marker>
-  );
+  const main = kind === "provider" ? "#087653" : "#1769D2";
+  const light = kind === "provider" ? "#9CF3D2" : "#BFE2FF";
+  return <Marker coordinate={coordinate} title={title} anchor={{ x: 0.5, y: 1 }} tracksViewChanges>
+    <Svg width={54} height={64} viewBox="0 0 108 128">
+      <SvgEllipse cx="54" cy="118" rx="22" ry="7" fill="#0B1724" opacity={0.22}/>
+      <SvgPath d="M54 6C28 6 8 26 8 52C8 84 54 112 54 112C54 112 100 84 100 52C100 26 80 6 54 6Z" fill={main} stroke="#FFFFFF" strokeWidth="6"/>
+      <SvgEllipse cx="39" cy="29" rx="17" ry="8" fill="#FFFFFF" opacity={0.24}/>
+      <SvgCircle cx="54" cy="51" r="24" fill="#FFFFFF" stroke={light} strokeWidth="4"/>
+      <SvgCircle cx="54" cy="51" r="11" fill={main}/><SvgCircle cx="50" cy="47" r="4" fill="#FFFFFF" opacity={0.8}/>
+    </Svg>
+  </Marker>;
 }
 
 function ServicePhotoMarker({ coordinate, imageSource, title }: { coordinate: Coordinates; imageSource: any; title: string }) {
@@ -599,11 +608,16 @@ export default function RequestDetail() {
     return () => { active = false; if (timer) clearInterval(timer); };
   }, [searchingMapMode, isCustomer, request?.id, request?.pickup_lat, request?.pickup_lng, request?.type, request?.vehicle_category, request?.service_id]);
   const providerLiveLocation = isCustomer ? otherLocation : myLocation;
+  // Keep the tracking sheet open while realtime/request refreshes update status.
+  // Reset only when navigating to a different request, never on status refresh.
   useEffect(() => {
     setTrackingSheetExpanded(false);
+  }, [request?.id]);
+
+  useEffect(() => {
     setCustomerSearchSheetExpanded(false);
     customerSearchSheetProgress.setValue(0);
-  }, [request?.id, request?.status, customerSearchSheetProgress]);
+  }, [request?.id, customerSearchSheetProgress]);
   const driverLocationFresh = Boolean(providerLiveLocation?.updatedAt && Number.isFinite(Date.parse(providerLiveLocation.updatedAt)) && freshnessClock - Date.parse(providerLiveLocation.updatedAt) < 25000);
   const currentUserId = user?.id;
   useEffect(() => {
@@ -768,9 +782,21 @@ export default function RequestDetail() {
       setAttachmentUrl(null);
     }
     if (data?.type === "taxi" && data.provider_id) {
-      const { data: vehicle } = await (supabase as any).from("provider_vehicle_public").select("vehicle_make, vehicle_model, vehicle_year, vehicle_color, vehicle_plate").eq("provider_id", data.provider_id).maybeSingle();
-      setVehicleDetails(vehicle ?? null);
-    } else { setVehicleDetails(null); }
+      const { data: vehicle, error: vehicleError } = await (supabase as any)
+        .from("provider_vehicle_public")
+        .select("vehicle_make, vehicle_model, vehicle_year, vehicle_color, vehicle_plate")
+        .eq("provider_id", data.provider_id)
+        .maybeSingle();
+      if (!vehicleError && vehicle) {
+        setVehicleDetails(vehicle);
+      } else if (vehicleError) {
+        // Keep the last successful vehicle identity visible during temporary
+        // view/RLS/network failures instead of blanking the driver's card.
+        console.warn("[driver vehicle] public vehicle details unavailable:", vehicleError.message);
+      }
+    } else if (data?.type !== "taxi" || ["completed", "cancelled"].includes(data?.status ?? "")) {
+      setVehicleDetails(null);
+    }
     if (data?.status === "completed" && user?.id && data.provider_id && data.customer_id) {
       const { data: existingRating } = await supabase.from("ratings").select("id").eq("request_id", id).eq("rater_id", user.id).maybeSingle();
       if (existingRating) {
@@ -891,7 +917,8 @@ export default function RequestDetail() {
         : request.customer_id
       : null;
     if (!otherId) {
-      setOtherProfile(null);
+      // Do not erase a loaded identity during a transient request refresh.
+      if (request && ["completed", "cancelled"].includes(request.status)) setOtherProfile(null);
       return;
     }
     let active = true;
@@ -901,7 +928,8 @@ export default function RequestDetail() {
       .eq("id", otherId)
       .maybeSingle()
       .then(({ data, error }) => {
-        if (active) setOtherProfile(error ? null : data);
+        // Preserve the last known profile on temporary RLS/network errors.
+        if (active && !error && data) setOtherProfile(data);
       });
     return () => { active = false; };
   }, [request?.customer_id, request?.provider_id, request?.status, user?.id]);
@@ -2161,12 +2189,7 @@ export default function RequestDetail() {
                     coordinate={(isProvider ? myLocation : otherLocation)!}
                     heading={(isProvider ? myLocation : otherLocation)?.heading}
                     imageSource={undefined}
-                    imageUri={request.vehicle_category === "large"
-                      ? "https://raw.githubusercontent.com/ali8102000/mamnoonChatGPT/main/public/images/" +
-                        (request.vehicle_type === "kia_cargo" ? "kia-cargo" : "kia-passenger") + ".svg"
-                      : "https://raw.githubusercontent.com/ali8102000/mamnoonChatGPT/main/public/vehicle-icons/" +
-                        (["economy", "premium", "luxury"].includes(request.vehicle_category ?? "") ? request.vehicle_category : "economy") + ".svg"}
-                  />
+                    />
                 )}
                 {(isProvider ? otherLocation : myLocation) && (
                   <LocationTargetMarker coordinate={(isProvider ? otherLocation : myLocation)!} title={isProvider ? "موقع الزبون" : "موقعك"} kind={isProvider ? "customer" : "provider"} />
@@ -2315,6 +2338,21 @@ export default function RequestDetail() {
           >
             <Text style={{ color: "#0B63CE", fontSize: 26, fontWeight: "900" }}>◎</Text>
           </TouchableOpacity>
+        )}
+        {acceptedMapMode && isCustomer && request.status === "accepted" && (
+          <View
+            pointerEvents="none"
+            accessibilityLabel={driverEtaMinutes != null ? `الوصول المتوقع خلال ${driverEtaMinutes} دقيقة` : "جارٍ حساب وقت الوصول"}
+            style={{ position: "absolute", top: 178, left: 16, zIndex: 28, minWidth: 154, maxWidth: 230, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: "rgba(12, 29, 48, 0.94)", borderWidth: 1, borderColor: "rgba(255,255,255,0.22)", elevation: 8, shadowColor: "#000000", shadowOpacity: 0.22, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }}
+          >
+            <Text style={{ color: "#A9D2FF", fontSize: 10, fontWeight: "900", textAlign: "right" }}>وقت الوصول المتوقع</Text>
+            <Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "900", textAlign: "right", marginTop: 2 }}>
+              {driverEtaMinutes != null ? `${driverEtaMinutes} دقيقة` : driverLocationFresh ? "جارٍ حساب الطريق…" : "بانتظار موقع الكابتن"}
+            </Text>
+            <Text style={{ color: "#B8C6D8", fontSize: 9, fontWeight: "700", textAlign: "right", marginTop: 2 }}>
+              {liveRouteSource === "google_routes_traffic" ? "Google Routes · حركة المرور" : roadRoutePoints.length > 1 ? "مسار الطريق المحسوب" : "بانتظار خط الطريق"}
+            </Text>
+          </View>
         )}
         {!customerSearchScreen && (<View style={[styles.header, acceptedMapMode && styles.headerOnMap]}>
 
@@ -2964,16 +3002,16 @@ export default function RequestDetail() {
                 <Text style={styles.collapsedSheetArrow}>⌃</Text>
               </View>
             </TouchableOpacity>
-            {isCustomer && request.type === "taxi" && otherProfile && (
+            {isCustomer && request.type === "taxi" && request.provider_id && !["completed", "cancelled"].includes(request.status) && (
               <View style={styles.collapsedDriverCard}>
                 <View style={styles.collapsedDriverIdentity}>
                   <View style={styles.collapsedDriverAvatar}>
-                    {otherProfile.avatar_url && !avatarLoadFailed
+                    {otherProfile?.avatar_url && !avatarLoadFailed
                       ? <Image source={{ uri: otherProfile.avatar_url }} style={{ width: "100%", height: "100%" }} onError={() => setAvatarLoadFailed(true)} />
-                      : <Text style={{ color: palette.brand, fontSize: 17, fontWeight: "900" }}>{(otherProfile.full_name || "س")[0]}</Text>}
+                      : <Text style={{ color: palette.brand, fontSize: 17, fontWeight: "900" }}>{(otherProfile?.full_name || "س")[0]}</Text>}
                   </View>
                   <View style={{ flex: 1, alignItems: "flex-end", gap: 3 }}>
-                    <Text style={styles.collapsedDriverName}>{otherProfile.full_name || "السائق"}</Text>
+                    <Text style={styles.collapsedDriverName}>{otherProfile?.full_name || "السائق"}</Text>
                     <Text style={styles.collapsedDriverVehicle} numberOfLines={1}>
                       {vehicleDetails
                         ? [vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ") || "مركبة ممنون"
@@ -2983,7 +3021,7 @@ export default function RequestDetail() {
                   </View>
                 </View>
                 <View style={styles.collapsedDriverActions}>
-                  {!!otherProfile.phone && <TouchableOpacity onPress={() => callMamnoonPhone(otherProfile.phone!)} style={styles.collapsedDriverCall}><Text style={styles.collapsedDriverActionText}>اتصال</Text></TouchableOpacity>}
+                  {!!otherProfile?.phone && <TouchableOpacity onPress={() => callMamnoonPhone(otherProfile.phone!)} style={styles.collapsedDriverCall}><Text style={styles.collapsedDriverActionText}>اتصال</Text></TouchableOpacity>}
                   {!!chatId && <TouchableOpacity onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })} style={styles.collapsedDriverChat}><Text style={styles.collapsedDriverActionText}>مراسلة السائق</Text></TouchableOpacity>}
                 </View>
               </View>

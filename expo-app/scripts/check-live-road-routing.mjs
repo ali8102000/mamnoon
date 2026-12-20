@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const requestScreen = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
 const mapsProxy = readFileSync(new URL("../../supabase/functions/maps-proxy/index.ts", import.meta.url), "utf8");
+const mapComponent = readFileSync(new URL("../src/components/mamnoon-map.tsx", import.meta.url), "utf8");
 
 const proxyOrMapsProxy = mapsProxy;
 const checks = [
@@ -21,6 +22,11 @@ const checks = [
   ["passed road geometry is trimmed behind the latest provider position", requestScreen.includes("function trimRoadRouteBehindProvider") && requestScreen.includes("route.slice(nearestIndex)") && requestScreen.includes("nearestDistance > 180")],
   ["both tracking maps render the snapped road route, never a straight origin-destination fallback", (requestScreen.match(/coordinates={visibleRoadRoute\.points}/g) ?? []).length >= 2 && !requestScreen.includes("coordinates={[mapRouteOrigin, mapRouteTarget]}")],
   ["traffic intervals are retained for the Google route", requestScreen.includes("roadTrafficSegments.map") && requestScreen.includes("segment.startIndex") && requestScreen.includes("TRAFFIC_JAM")],
+  ["tracking basemap loads real street and building tiles without Google Maps tile credits", mapComponent.includes("https://tiles.openfreemap.org/styles/liberty")],
+  ["collapsed accepted tracking view displays live ETA to the customer", requestScreen.includes("وقت الوصول المتوقع") && requestScreen.includes("driverEtaMinutes") && requestScreen.includes("بانتظار موقع الكابتن")],
+  ["tracking vehicle marker uses local detailed vector artwork without remote legacy assets", requestScreen.includes("function TaxiCarMarker") && requestScreen.includes("SvgPath") && !requestScreen.includes("mamnoonChatGPT/main/public/vehicle-icons") && !requestScreen.includes("mamnoonChatGPT/main/src/assets/car-luxury.png")],
+  ["customer and provider positions use dimensional map pins", requestScreen.includes("function LocationTargetMarker") && requestScreen.includes("SvgPath") && /viewBox="0 0 108 128"|viewBox="0 0 116 140"/.test(requestScreen)],
+
 ];
 
 for (const [name, passed] of checks) console.log((passed ? "PASS " : "FAIL ") + name);
