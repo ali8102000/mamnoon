@@ -2971,20 +2971,27 @@ export default function RequestDetail() {
             </TouchableOpacity>
             {isCustomer && request.type === "taxi" && otherProfile && (
               <View style={styles.collapsedDriverCard}>
-                <View style={styles.collapsedDriverIdentity}>
-                  <View style={styles.collapsedDriverAvatar}>
-                    {otherProfile.avatar_url && !avatarLoadFailed
-                      ? <Image source={{ uri: otherProfile.avatar_url }} style={{ width: "100%", height: "100%" }} onError={() => setAvatarLoadFailed(true)} />
-                      : <Text style={{ color: palette.brand, fontSize: 17, fontWeight: "900" }}>{(otherProfile.full_name || "س")[0]}</Text>}
+                <View style={styles.acceptedDriverReferenceRow}>
+                  <View style={styles.acceptedPlateCard} accessibilityLabel={vehicleDetails?.vehicle_plate ? `رقم لوحة السيارة ${vehicleDetails.vehicle_plate}` : "رقم لوحة السيارة غير متوفر"}>
+                    <Text style={styles.acceptedPlateTop}>{vehicleDetails?.vehicle_plate || "—"}</Text>
+                    <View style={styles.acceptedPlateDivider} />
+                    <View style={styles.acceptedPlateFooter}>
+                      <Text style={styles.acceptedPlateCountry}>ط</Text>
+                      <Text style={styles.acceptedPlateCity}>بغداد</Text>
+                    </View>
                   </View>
-                  <View style={{ flex: 1, alignItems: "flex-end", gap: 3 }}>
-                    <Text style={styles.collapsedDriverName}>{otherProfile.full_name || "السائق"}</Text>
-                    <Text style={styles.collapsedDriverVehicle} numberOfLines={1}>
+                  <View style={styles.acceptedDriverDetails}>
+                    <Text style={styles.collapsedDriverName} numberOfLines={1}>{otherProfile.full_name || "السائق"}</Text>
+                    <Text style={styles.acceptedVehicleName} numberOfLines={1}>
                       {vehicleDetails
                         ? [vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ") || "مركبة ممنون"
                         : "مركبة ممنون"}
                     </Text>
-                    {!!vehicleDetails?.vehicle_plate && <Text style={styles.collapsedDriverPlate}>رقم اللوحة: {vehicleDetails.vehicle_plate}</Text>}
+                  </View>
+                  <View style={styles.acceptedDriverAvatar}>
+                    {otherProfile.avatar_url && !avatarLoadFailed
+                      ? <Image source={{ uri: otherProfile.avatar_url }} style={{ width: "100%", height: "100%" }} onError={() => setAvatarLoadFailed(true)} />
+                      : <Text style={{ color: palette.brand, fontSize: 19, fontWeight: "900" }}>{(otherProfile.full_name || "س")[0]}</Text>}
                   </View>
                 </View>
                 <View style={styles.collapsedDriverActions}>
@@ -3139,6 +3146,16 @@ const styles = StyleSheet.create({
   collapsedSheetArrow: { color: palette.brand, fontSize: 23, fontWeight: "900", marginTop: -5 },
   collapsedDriverCard: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: palette.line, gap: 9 },
   collapsedDriverIdentity: { flexDirection: "row-reverse", alignItems: "center", gap: 10 },
+  acceptedDriverReferenceRow: { width: "100%", minHeight: 92, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: 2, paddingVertical: 7 },
+  acceptedPlateCard: { width: 112, minHeight: 72, borderWidth: 1.5, borderColor: "#555B60", borderRadius: 7, backgroundColor: "#FFFFFF", paddingHorizontal: 7, paddingTop: 5, paddingBottom: 3, justifyContent: "space-between" },
+  acceptedPlateTop: { color: "#111827", fontSize: 17, fontWeight: "900", textAlign: "center", writingDirection: "rtl", letterSpacing: 1 },
+  acceptedPlateDivider: { height: 1, backgroundColor: "#6B7280", marginVertical: 3 },
+  acceptedPlateFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  acceptedPlateCountry: { color: "#111827", fontSize: 10, fontWeight: "900" },
+  acceptedPlateCity: { color: "#111827", fontSize: 10, fontWeight: "700" },
+  acceptedDriverDetails: { flex: 1, minWidth: 0, alignItems: "flex-end", justifyContent: "center", gap: 6 },
+  acceptedVehicleName: { color: palette.ink, fontSize: 13, fontWeight: "700", textAlign: "right" },
+  acceptedDriverAvatar: { width: 58, height: 58, borderRadius: 29, overflow: "hidden", backgroundColor: palette.surfaceSoft, alignItems: "center", justifyContent: "center" },
   collapsedDriverAvatar: { width: 44, height: 44, borderRadius: 22, overflow: "hidden", backgroundColor: palette.surfaceSoft, alignItems: "center", justifyContent: "center" },
   collapsedDriverName: { color: palette.ink, fontSize: 14, fontWeight: "900", textAlign: "right" },
   collapsedDriverVehicle: { color: palette.muted, fontSize: 12, textAlign: "right" },
