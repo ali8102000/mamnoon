@@ -154,3 +154,67 @@ COMMENT ON FUNCTION public.process_service_dispatch() IS
   'Processes technician dispatch in parallel-safe batches using request-row SKIP LOCKED; no global processing mutex.';
 COMMENT ON FUNCTION public.dispatch_service_request(uuid) IS
   'Enqueues technician requests and ensures two independent pg_cron dispatch workers are active.';
+
+
+-- Complete the shared-backend lock isolation for large-vehicle offer acceptance
+-- and request-scoped retry flows. This prevents unrelated providers/requests
+-- from serializing behind one global advisory lock.
+DO $migration$
+DECLARE
+  v_def text;
+  v_old text;
+  v_new text;
+BEGIN
+  SELECT pg_get_functiondef('public.accept_large_vehicle_offer(uuid)'::regprocedure)
+    INTO v_def;
+  v_old := $old$PERFORM pg_advisory_xact_lock(91840060);$old$;
+  v_new := $new$PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(o.provider_id::text || ':large_driver', 0)
+  );$new$;
+  IF position(v_old IN v_def) = 0 THEN
+    RAISE EXCEPTION 'accept_large_vehicle_offer global lock anchor missing; refusing unsafe replacement';
+  END IF;
+  v_def := replace(v_def, v_old, v_new);
+  EXECUTE v_def;
+
+  SELECT pg_get_functiondef('public.retry_taxi_dispatch(uuid)'::regprocedure)
+    INTO v_def;
+  v_old := $old$PERFORM pg_advisory_xact_lock(91840061);$old$;
+  v_new := $new$PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(_request_id::text || ':taxi_dispatch_retry', 0)
+  );$new$;
+  IF position(v_old IN v_def) = 0 THEN
+    RAISE EXCEPTION 'retry_taxi_dispatch global lock anchor missing; refusing unsafe replacement';
+  END IF;
+  v_def := replace(v_def, v_old, v_new);
+  EXECUTE v_def;
+
+  SELECT pg_get_functiondef('public.retry_large_vehicle_dispatch(uuid)'::regprocedure)
+    INTO v_def;
+  v_old := $old$PERFORM pg_advisory_xact_lock(91840061);$old$;
+  v_new := $new$PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(_request_id::text || ':large_vehicle_dispatch_retry', 0)
+  );$new$;
+  IF position(v_old IN v_def) = 0 THEN
+    RAISE EXCEPTION 'retry_large_vehicle_dispatch global lock anchor missing; refusing unsafe replacement';
+  END IF;
+  v_def := replace(v_def, v_old, v_new);
+  EXECUTE v_def;
+
+  -- The permanent taxi queue worker may run concurrently with retry RPCs.
+  -- Claim each request row once per transaction, without blocking on another
+  -- worker that has already claimed a different request.
+  SELECT pg_get_functiondef('public.process_taxi_dispatch()'::regprocedure)
+    INTO v_def;
+  v_old := $old$    LIMIT 100
+  LOOP$new$;
+  v_new := $new$    LIMIT 100
+    FOR UPDATE OF r SKIP LOCKED
+  LOOP$new$;
+  IF position(v_old IN v_def) = 0 THEN
+    RAISE EXCEPTION 'process_taxi_dispatch queue claim anchor missing; refusing unsafe replacement';
+  END IF;
+  v_def := replace(v_def, v_old, v_new);
+  EXECUTE v_def;
+END
+$migration$;
