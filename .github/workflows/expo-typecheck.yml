@@ -35,6 +35,8 @@ jobs:
           yarn install --frozen-lockfile
       - name: Customer search sheet regression checks
         run: yarn test:customer-search-sheet
+      - name: Customer trip privacy and branding regression checks
+        run: yarn test:customer-trip-privacy-brand
       - name: Verify all native screens use MapLibre
         run: |
           if grep -R -n 'react-native-maps' app src --include='*.ts' --include='*.tsx'; then
