@@ -2575,8 +2575,6 @@ export default function RequestDetail() {
               </View>
             )}
 
-              </View>
-            )}
           </View>
         )}
         {isCustomer && request.status === "cancelled" && request.payment_method === "zaincash" && (
