@@ -17,6 +17,10 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "tests/scale/**"
+      - "supabase/functions/auto-taxi-pricing/**"
+      - "supabase/functions/zaincash-webhook/**"
+      - "drizzle/migrations/0060_guard_provider_request_mutations.sql"
       - "package.json"
       - "bun.lock"
       - "tsconfig.json"
