@@ -5,6 +5,7 @@ on:
     paths:
       - "src/**"
       - "tests/scale/**"
+      - "docs/scale/**"
       - "supabase/functions/auto-taxi-pricing/**"
       - "supabase/functions/zaincash-webhook/**"
       - "supabase/migrations/20261127052529_role_isolation_dispatch_v1.sql"
@@ -19,6 +20,7 @@ on:
     paths:
       - "src/**"
       - "tests/scale/**"
+      - "docs/scale/**"
       - "supabase/functions/auto-taxi-pricing/**"
       - "supabase/functions/zaincash-webhook/**"
       - "supabase/migrations/20261127052529_role_isolation_dispatch_v1.sql"
