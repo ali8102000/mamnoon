@@ -2011,7 +2011,7 @@ export default function RequestDetail() {
     if (currentMultiplier !== 2 || !request) return;
 
     const basePrice = Number(
-      request.urgency_base_price ??
+      (request as any).urgency_base_price ??
       (request.type === "taxi" && request.vehicle_category !== "large"
         ? request.price_estimate
         : request.customer_price),
