@@ -72,7 +72,7 @@ assert.match(
 );
 assert.match(
   paymentWebhook,
-  /error\?\.code === "23505"[\s\S]*?duplicate:\s*true/,
+  /eventInsert\.error\?\.code==="23505"[\s\S]*?duplicate:true/,
   /eventInsert\.error\?\.code==="23505"[\s\S]*?duplicate:true/,
 );
 assert.match(
