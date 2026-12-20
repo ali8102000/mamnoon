@@ -55,7 +55,7 @@ import service_security_cameras from "../../assets/services/security_cameras.jpg
 import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
-import { TREASURE_MAP_IMAGE } from "@/assets/treasure-map-image";
+import { TREASURE_MAP_IMAGE } from "../../assets/treasure-map-image";
 
 let requestDetailChannelSequence = 0;
 
