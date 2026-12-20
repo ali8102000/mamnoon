@@ -39,6 +39,19 @@ The repositories expose root scripts for TypeScript checks, unit tests, lint, an
 
 The current scale-foundation PR adds an architecture blueprint and a staging-only k6 starter. Its initial static validation passed, but k6 has not run because no isolated staging endpoint exists. The load script is not a 100M-user simulator and does not certify capacity.
 
+## Request, dispatch, and payment path findings
+
+Read-only inspection of the customer repository's current migrations and Edge Functions found:
+
+- **Customer request creation:** the taxi Edge Function creates a row directly in `service_requests`; the inspected create path does not persist an idempotency key. A client retry after a timeout can therefore be a duplicate-action risk. The fix needs an additive, uniquely constrained request idempotency contract and must distinguish a retry from a new intentional request. Do not block a customer from creating a second legitimate request.
+- **Customer reminder:** `ActiveCustomerRequestBanner` queries open statuses and shows a shortcut to the latest open request. It does not block request creation. It currently surfaces one latest request rather than a count/list of all open requests.
+- **Standard provider acceptance:** the current role-isolation migration locks the request row and takes a provider-plus-role advisory lock. Its active-work check is scoped to the same `provider_role`, so separate roles remain independent. Do not replace this with a global cross-role restriction.
+- **Worker offer acceptance:** the later `accept_worker_service_offer` migration checks worker role, offer/request ownership, profile eligibility, team capacity, and existing worker assignments. It currently takes a fixed global advisory lock (`91840060`), which serializes worker-offer acceptances system-wide. This is a likely throughput hotspot; after migration provenance is reconciled, evaluate replacing it with a provider-scoped lock while preserving all row locks and eligibility checks.
+- **ZainCash webhook:** webhook event IDs are inserted into `zaincash_webhook_events`; unique violations are acknowledged as duplicates. Successful payments are finalized through `finalize_zaincash_payment`, which locks the payment row and returns early when it is already paid. The redirect callback and webhook still need replay/concurrency tests around the same payment.
+- **Important source-of-truth distinction:** the older consolidated `drizzle/migrations/0060` is not the latest role-isolation definition. Use the current Supabase migration history when reasoning about live behavior; never treat an older consolidated copy as authoritative without checksum/history reconciliation.
+
+These are code-path findings, not proof of live runtime behavior. The worker lock optimization and request idempotency require a canonical migration plan and regression tests before any schema rollout.
+
 ## No-cost next work order
 
 1. **Migration provenance and parity:** read-only inventory and reconciliation plan; no production SQL.
