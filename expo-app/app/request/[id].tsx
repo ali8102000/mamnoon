@@ -79,6 +79,30 @@ function AnimatedSearchLens() {
     <View style={{ position: "absolute", right: 8, bottom: 8, width: 12, height: 12, borderRadius: 6, backgroundColor: "#20A879", borderWidth: 2, borderColor: "#FFFFFF" }} />
   </View>;
 }
+function AnimatedMamnoonMark() {
+  const pulse = useSharedValue(1);
+  const orbit = useSharedValue(0);
+  useEffect(() => {
+    pulse.value = withRepeat(withTiming(1.055, { duration: 1700, easing: Easing.inOut(Easing.ease) }), -1, true);
+    orbit.value = withRepeat(withTiming(360, { duration: 14000, easing: Easing.linear }), -1, false);
+  }, [orbit, pulse]);
+  const logoStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
+  const orbitStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${orbit.value}deg` }] }));
+  return (
+    <View style={{ width: 46, height: 46, alignItems: "center", justifyContent: "center" }}>
+      <Animated.View style={[{ position: "absolute", width: 43, height: 43, borderRadius: 15, borderWidth: 1.5, borderColor: "#C9A65B", borderTopColor: "#087653" }, orbitStyle]} />
+      <Animated.Image source={require("../../assets/mamnoon-logo.png")} resizeMode="contain" style={[{ width: 31, height: 31 }, logoStyle]} accessibilityLabel="شعار ممنون المتحرك" />
+    </View>
+  );
+}
+
+function stripPlusCodeFromAddress(address: string) {
+  return address
+    .replace(/\\s*[23456789CFGHJMPQRVWX]{4,8}\\+[23456789CFGHJMPQRVWX]{2,3}\\s*$/i, "")
+    .replace(/[،,\\s]+$/g, "")
+    .trim();
+}
+
 function normalizeCashDigits(value: string) {
   return value
     .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
@@ -2227,7 +2251,7 @@ export default function RequestDetail() {
                 <View style={styles.customerSearchLiveDot} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.customerSearchTopTitle}>بحث ممنون المباشر · {searchProviderTitle}</Text>
-                  <Text numberOfLines={1} style={styles.customerSearchTopSubtitle}>{request.pickup_text || "موقعك الحالي"}</Text>
+                  <Text numberOfLines={1} style={styles.customerSearchTopSubtitle}>{stripPlusCodeFromAddress(request.pickup_text || "موقعك الحالي")}</Text>
                 </View>
                 <Text style={styles.customerSearchTopIcon}>⌕</Text>
               </View>
@@ -2318,6 +2342,9 @@ export default function RequestDetail() {
                   </TouchableOpacity>
                   <View style={styles.customerTripDetails}>
                     <Text style={styles.customerTripDetailsTitle}>مواصفات الرحلة</Text>
+                    <View style={{ width: "100%", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: "#F2F7F5", marginBottom: 8 }}>
+                      <Text style={{ color: "#087653", fontSize: 11, fontWeight: "900", textAlign: "right" }}>رقم الرحلة: {request.request_code || request.id.slice(0, 8).toUpperCase()}</Text>
+                    </View>
                     <View style={styles.customerTripLocationRow}>
                       <View style={[styles.customerTripDot, { backgroundColor: "#E87524" }]} />
                       <Text style={styles.customerTripLocationText}>{request.pickup_text || "موقع الانطلاق المحدد"}</Text>
@@ -2377,7 +2404,7 @@ export default function RequestDetail() {
           <View style={{ alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, flex: 1 }}><Text style={styles.headerTitle}>{request.type === "service" && request.status === "accepted" && remainingPeopleCount > 0 ? "اكتفى الزبون بالعدد المتوفر" : statusLabel[request.status] || request.status}</Text>{request.type === "taxi" && isCustomer && request.status === "accepted" && <Text style={styles.acceptedHint}>{otherLocation && request.pickup_lat != null && request.pickup_lng != null && (() => { const rad = (value: number) => value * Math.PI / 180; const dLat = rad(otherLocation.latitude - request.pickup_lat!); const dLng = rad(otherLocation.longitude - request.pickup_lng!); const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(request.pickup_lat!)) * Math.cos(rad(otherLocation.latitude)) * Math.sin(dLng / 2) ** 2; const meters = 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)); return !driverLocationFresh ? "بانتظار تحديث موقع السائق" : meters <= 50 ? "انا في نقطة الانطلاق" : driverEtaMinutes != null && driverEtaMinutes <= 2 ? "دقيقتين واوصل" : driverEtaMinutes != null ? `باقي ${driverEtaMinutes} دقيقة واوصل` : "الكابتن متجه إليك"; })()}</Text>}</View>
           <View style={{ width: 30 }} />
         </View>)}
-        {!customerSearchScreen && (<View style={{ paddingHorizontal: 16, paddingVertical: 7, backgroundColor: acceptedMapMode ? "rgba(7,21,37,0.88)" : palette.surface, borderBottomWidth: 1, borderBottomColor: palette.line }}>
+        {!customerSearchScreen && !isCustomer && (<View style={{ paddingHorizontal: 16, paddingVertical: 7, backgroundColor: acceptedMapMode ? "rgba(7,21,37,0.88)" : palette.surface, borderBottomWidth: 1, borderBottomColor: palette.line }}>
           <Text style={{ color: acceptedMapMode ? "#FFFFFF" : palette.ink, fontSize: 11, fontWeight: "900", textAlign: "center", writingDirection: "ltr" }}>رقم الطلب: {request.request_code || request.id.slice(0, 8).toUpperCase()}</Text>
         </View>)}
         {!customerSearchScreen && (!acceptedMapMode || trackingSheetExpanded) && (
@@ -3067,7 +3094,7 @@ export default function RequestDetail() {
             <View style={styles.cancelCard}>
               <View style={styles.feedbackHandle} />
               <View style={styles.feedbackHeader}>
-                <View style={styles.cancelIconBadge}><Text style={{ fontSize: 22 }}>✦</Text></View>
+                <View style={styles.cancelIconBadge}><AnimatedMamnoonMark /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.feedbackEyebrow}>MAMNOON • REQUEST CONTROL</Text>
                   <Text style={styles.cancelTitle}>{isCustomer ? (request.type === "taxi" ? "إلغاء الرحلة" : "إلغاء الطلب") : "الاعتذار عن الطلب"}</Text>
