@@ -2278,6 +2278,8 @@ export default function RequestDetail() {
                       {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
                     </Text>
                   </TouchableOpacity>
+              {customerSearchSheetExpanded && (
+                <>
                   <View style={styles.customerTripDetails}>
                     <Text style={styles.customerTripDetailsTitle}>مواصفات الرحلة</Text>
                     <View style={styles.customerTripLocationRow}>
@@ -2302,6 +2304,8 @@ export default function RequestDetail() {
                   <TouchableOpacity onPress={() => setShowCancelSheet(true)} style={styles.customerCancelSearch}>
                     <Text style={styles.customerCancelSearchText}>إلغاء الطلب</Text>
                   </TouchableOpacity>
+                </>
+              )}
               {!customerSearchSheetExpanded && (
                 <Text style={styles.customerSearchCollapsedHint}>اسحب للأعلى لعرض تفاصيل الطلب والخيارات</Text>
               )}
