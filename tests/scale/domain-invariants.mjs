@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+const [
+  activeRequestBanner,
+  taxiRequestFunction,
+  dispatchIsolation,
+  workerOfferAcceptance,
+  specialtyVisibility,
+  strictWorkerLevel,
+  dispatchConcurrency,
+  paymentWebhook,
+  loadTest,
+  customerRequestScreen,
+  urgencyGrantMigration,
+] = await Promise.all([
+  read("../../expo-app/src/components/active-customer-request-banner.tsx"),
+  read("../../supabase/functions/auto-taxi-pricing/index.ts"),
+  read("../../supabase/migrations/20261127052529_role_isolation_dispatch_v1.sql"),
+  read("../../supabase/migrations/20261201131505_fix_worker_offer_acceptance_provider_role_check.sql"),
+  read("../../supabase/migrations/20261115013510_enforce_exact_worker_specialty_visibility_and_acceptance.sql"),
+  read("../../supabase/migrations/20261123062840_strict_worker_expert_dispatch_eligibility.sql"),
+  read("../../supabase/migrations/20261221170000_scale_worker_dispatch_concurrency_and_presence.sql"),
+  read("../../supabase/functions/zaincash-webhook/index.ts"),
+  read("../load/mamnoon-api.js"),
+  read("../../expo-app/app/request/[id].tsx"),
+  read("../../supabase/migrations/20261221194500_customer_request_urgency_column_grants.sql"),
+]);
+
+// Customer contract: intentional requests are allowed; the banner is a reminder
+// and shortcut to the latest open request, not a one-open-request submission lock.
+assert.match(
+  activeRequestBanner,
+  /\.in\("status",\s*\["pending",\s*"searching",\s*"accepted",\s*"in_progress"\]\)/,
+  "The customer reminder must include every open request status.",
+);
+assert.match(
+  activeRequestBanner,
+  /\.order\("created_at",\s*\{\s*ascending:\s*false\s*\}\)[\s\S]*?\.limit\(1\)[\s\S]*?\.maybeSingle\(\)/,
+  "The reminder should navigate to the latest open request without blocking new requests.",
+);
+assert.match(
+  taxiRequestFunction,
+  /if\s*\(\s*body\.action\s*!==\s*"create"\s*\)\s*return json/,
+  "Taxi request creation must remain an explicit create action.",
+);
+assert.match(
+  taxiRequestFunction,
+  /\.from\("service_requests"\)\.insert\(insert\)/,
+  "The taxi request path must preserve intentional request creation.",
+);
+
+// Specialty contract: service requests require an explicit level and worker
+// visibility/acceptance must match the exact service_id, not just worker role.
+assert.match(specialtyVisibility, /ws\.service_id\s*=\s*r\.service_id/);
+assert.match(specialtyVisibility, /service_id\s+IS\s+NOT\s+NULL/);
+assert.match(strictWorkerLevel, /wp\.level\s*=\s*r\.level_required/);
+assert.match(strictWorkerLevel, /level_required\s+IS\s+NOT\s+NULL/);
+
+// Role isolation contract: independent roles use provider+role locks and
+// conflicting active work is checked only inside the matching role.
+assert.match(
+  dispatchIsolation,
+  /pg_advisory_xact_lock\(hashtextextended\(auth\.uid\(\)::text\|\|':'\|\|v_role,0\)\)/,
+  "Standard provider acceptance must use a provider-and-role scoped lock.",
+);
+assert.match(
+  dispatchIsolation,
+  /a\.provider_id=auth\.uid\(\) AND a\.provider_role=v_role AND a\.status IN \('accepted','in_progress'\)/,
+  "Standard provider acceptance must prevent conflicting work within the same role.",
+);
+assert.match(
+  dispatchIsolation,
+  /sr\.provider_role='large_driver'[\s\S]*?sr\.status IN \('accepted','in_progress'\)/,
+  "Large-driver acceptance must enforce its own role-specific active-work guard.",
+);
+
+// Worker offer acceptance keeps exact service/profile validation but replaces
+// the global mutex with the same provider+worker lock as direct acceptance.
+assert.match(workerOfferAcceptance, /ws\.service_id = r\.service_id/);
+assert.match(
+  dispatchConcurrency,
+  /(?:pg_catalog\.)?hashtextextended\(o\.provider_id::text \|\| ':worker', 0\)/,
+  "Customer-side worker offer acceptance must share the provider+worker lock.",
+);
+assert.match(
+  dispatchConcurrency,
+  /ar\.provider_role='worker'/,
+  "Worker team conflicts must not leak across provider roles.",
+);
+assert.match(
+  dispatchConcurrency,
+  /sr\.provider_role = 'worker'/,
+  "Customer-side worker-offer team conflicts must be role-scoped too.",
+);
+assert.match(
+  dispatchConcurrency,
+  /accuracy_m IS NOT NULL AND pp\.accuracy_m <= 100/,
+  "Stale or inaccurate GPS fixes must not enter the worker candidate pool.",
+);
+
+// Dispatch concurrency: lock the request row first, then let each worker skip
+// rows already claimed by another worker. Scheduler changes alone are serialized.
+assert.match(dispatchConcurrency, /FOR UPDATE OF r SKIP LOCKED/);
+assert.match(dispatchConcurrency, /mamnoon-service-dispatch-2/);
+assert.match(dispatchConcurrency, /pg_advisory_xact_lock\(91840062\)/);
+const serviceProcessor = dispatchConcurrency.match(
+  /CREATE OR REPLACE FUNCTION public\.process_service_dispatch\(\)[\s\S]*?\$function\$;/,
+)?.[0] ?? "";
+assert.ok(serviceProcessor, "The migration must define the service queue processor.");
+assert.doesNotMatch(
+  serviceProcessor,
+  /pg_advisory_xact_lock\(91840061\)/,
+  "The service queue processor must not retain the old global processing mutex.",
+);
+
+// Cross-role and retry locks must be scoped, never shared global mutexes.
+assert.match(
+  dispatchConcurrency,
+  /(?:pg_catalog\.)?hashtextextended\(o\.provider_id::text \|\| ':large_driver', 0\)/,
+  "Large-vehicle offer acceptance must use a provider+role scoped lock.",
+);
+assert.match(
+  dispatchConcurrency,
+  /hashtextextended\(_request_id::text \|\| ':taxi_dispatch_retry', 0\)/,
+  "Taxi retry locking must be scoped to the request.",
+);
+assert.match(
+  dispatchConcurrency,
+  /hashtextextended\(_request_id::text \|\| ':large_vehicle_dispatch_retry', 0\)/,
+  "Large-vehicle retry locking must be scoped to the request.",
+);
+assert.match(
+  dispatchConcurrency,
+  /process_taxi_dispatch[\s\S]*?FOR UPDATE OF r SKIP LOCKED/,
+  "Concurrent taxi queue workers must skip requests already claimed by another worker.",
+);
+
+
+// Customer urgent-search action must update only the owned, still-searching request.
+assert.match(
+  customerRequestScreen,
+  /\.in\("status", \["pending", "searching"\]\)[\s\S]*?\.is\("provider_id", null\)[\s\S]*?\.select\("id"\)/,
+  "Urgency can only be enabled while the customer's request is still searching and unassigned.",
+);
+assert.match(
+  customerRequestScreen,
+  /if \(!updatedRequest\) throw new Error\("urgency_only_available_while_searching"\)/,
+  "The UI must not report success when no eligible request row was updated.",
+);
+assert.match(
+  urgencyGrantMigration,
+  /GRANT UPDATE \([\s\S]*taxi_urgency_enabled,[\s\S]*service_urgency_enabled,[\s\S]*large_vehicle_urgency_enabled[\s\S]*\) ON TABLE public\.service_requests TO authenticated;/,
+  "Authenticated customers receive column-level update access to urgency flags only.",
+);
+assert.match(
+  urgencyGrantMigration,
+  /has_column_privilege\('authenticated', 'public\.service_requests', 'status', 'UPDATE'\)[\s\S]*has_column_privilege\('authenticated', 'public\.service_requests', 'customer_price', 'UPDATE'\)/,
+  "The migration must assert that sensitive request columns remain non-updatable.",
+);
+
+// Payment contract: webhook event IDs are deduplicated and successful payment
+// effects are delegated to the authoritative database finalizer.
+assert.match(
+  paymentWebhook,
+  /from\("zaincash_webhook_events"\)\.insert\(/,
+  "ZainCash webhook events must be recorded.",
+);
+assert.match(
+  paymentWebhook,
+  /eventInsert\.error\?\.code==="23505"[\s\S]*?duplicate:true/,
+  "Repeated webhook event IDs must be acknowledged as duplicates.",
+);
+assert.match(
+  paymentWebhook,
+  /rpc\("finalize_zaincash_payment"/,
+  "Successful payment must use the authoritative database finalizer.",
+);
+
+// Load test contract: staging-only, bounded VUs, and production project guard.
+assert.match(loadTest, /targetEnv !== 'staging'/);
+assert.match(loadTest, /peakVus < 1 \|\| peakVus > 500/);
+assert.match(loadTest, /enteiolvirenbhkyskgb/);
+
+console.log("Scale domain invariants: all checks passed.");

@@ -4,6 +4,12 @@ on:
     branches: [main, feature/personal-multi-use-coupons-v1]
     paths:
       - "src/**"
+      - "tests/scale/**"
+      - "docs/scale/**"
+      - "supabase/functions/auto-taxi-pricing/**"
+      - "supabase/functions/zaincash-webhook/**"
+      - "supabase/migrations/20261127052529_role_isolation_dispatch_v1.sql"
+      - "supabase/migrations/20261201131505_fix_worker_offer_acceptance_provider_role_check.sql"
       - "package.json"
       - "bun.lock"
       - "tsconfig.json"
@@ -13,6 +19,12 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "tests/scale/**"
+      - "docs/scale/**"
+      - "supabase/functions/auto-taxi-pricing/**"
+      - "supabase/functions/zaincash-webhook/**"
+      - "supabase/migrations/20261127052529_role_isolation_dispatch_v1.sql"
+      - "supabase/migrations/20261201131505_fix_worker_offer_acceptance_provider_role_check.sql"
       - "package.json"
       - "bun.lock"
       - "tsconfig.json"
@@ -28,6 +40,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Scale domain contract tests
+        run: bun run test:scale-contracts
       - name: TypeScript validation
         run: bun run typecheck
       - name: Unit tests
