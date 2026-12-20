@@ -22,6 +22,21 @@ BEGIN
   v_def := replace(v_def, v_old, v_new);
   EXECUTE v_def;
 
+  -- Customer-side worker-offer acceptance must apply the same role scope to
+  -- team assignments; other provider roles must not create false conflicts.
+  SELECT pg_get_functiondef('public.accept_worker_service_offer(uuid)'::regprocedure)
+    INTO v_def;
+  v_old := $old$WHERE srp.provider_id = o.provider_id
+      AND sr.status IN ('pending','searching','accepted','in_progress')$old$;
+  v_new := $new$WHERE srp.provider_id = o.provider_id
+      AND sr.provider_role = 'worker'
+      AND sr.status IN ('pending','searching','accepted','in_progress')$new$;
+  IF position(v_old IN v_def) = 0 THEN
+    RAISE EXCEPTION 'accept_worker_service_offer team-role anchor missing; refusing unsafe replacement';
+  END IF;
+  v_def := replace(v_def, v_old, v_new);
+  EXECUTE v_def;
+
   -- Team participation is role-scoped: an assignment in another provider role
   -- must not block a worker from accepting technician work.
   SELECT pg_get_functiondef('public.accept_service_request(uuid)'::regprocedure)
