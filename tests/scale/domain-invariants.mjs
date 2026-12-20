@@ -13,6 +13,8 @@ const [
   dispatchConcurrency,
   paymentWebhook,
   loadTest,
+  customerRequestScreen,
+  urgencyGrantMigration,
 ] = await Promise.all([
   read("../../expo-app/src/components/active-customer-request-banner.tsx"),
   read("../../supabase/functions/auto-taxi-pricing/index.ts"),
@@ -23,6 +25,8 @@ const [
   read("../../supabase/migrations/20261221170000_scale_worker_dispatch_concurrency_and_presence.sql"),
   read("../../supabase/functions/zaincash-webhook/index.ts"),
   read("../load/mamnoon-api.js"),
+  read("../../expo-app/app/request/[id].tsx"),
+  read("../../supabase/migrations/20261221194500_customer_request_urgency_column_grants.sql"),
 ]);
 
 // Customer contract: intentional requests are allowed; the banner is a reminder
@@ -132,6 +136,29 @@ assert.match(
   dispatchConcurrency,
   /process_taxi_dispatch[\s\S]*?FOR UPDATE OF r SKIP LOCKED/,
   "Concurrent taxi queue workers must skip requests already claimed by another worker.",
+);
+
+
+// Customer urgent-search action must update only the owned, still-searching request.
+assert.match(
+  customerRequestScreen,
+  /\.in\("status", \["pending", "searching"\]\)[\s\S]*?\.is\("provider_id", null\)[\s\S]*?\.select\("id"\)/,
+  "Urgency can only be enabled while the customer's request is still searching and unassigned.",
+);
+assert.match(
+  customerRequestScreen,
+  /if \(!updatedRequest\) throw new Error\("urgency_only_available_while_searching"\)/,
+  "The UI must not report success when no eligible request row was updated.",
+);
+assert.match(
+  urgencyGrantMigration,
+  /GRANT UPDATE \([\s\S]*taxi_urgency_enabled,[\s\S]*service_urgency_enabled,[\s\S]*large_vehicle_urgency_enabled[\s\S]*\) ON TABLE public\.service_requests TO authenticated;/,
+  "Authenticated customers receive column-level update access to urgency flags only.",
+);
+assert.match(
+  urgencyGrantMigration,
+  /has_column_privilege\('authenticated', 'public\.service_requests', 'status', 'UPDATE'\)[\s\S]*has_column_privilege\('authenticated', 'public\.service_requests', 'customer_price', 'UPDATE'\)/,
+  "The migration must assert that sensitive request columns remain non-updatable.",
 );
 
 // Payment contract: webhook event IDs are deduplicated and successful payment
