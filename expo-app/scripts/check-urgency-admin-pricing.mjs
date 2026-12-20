@@ -6,7 +6,7 @@ const source = readFileSync(new URL("../app/request/[id].tsx", import.meta.url),
 assert.match(source, /onPress=\{handleRequestUrgencyPress\}/, "The customer urgent button must invoke the pricing-aware urgency handler.");
 assert.match(source, /تأكيد زيادة الاستعجال/, "The second urgency increase must request explicit customer confirmation.");
 assert.match(source, /الأجرة بعد الموافقة راح تصير/, "The confirmation must show the final fare before applying the second increase.");
-assert.match(source, /نعم، أوافق على \\$\{formattedPrice\} دينار/, "The consent action must display the final IQD price.");
+assert.match(source, /نعم، أوافق على \\${formattedPrice} دينار/, "The consent action must display the final IQD price.");
 assert.doesNotMatch(source, /أنا مستعجل كثيراً · ×2|زيادة الاستعجال · ×3|تفعيل الاستعجال ×3/, "The customer UI must never expose urgency multipliers.");
 assert.match(source, /urgencyAdminPercent \* 3/, "The preview must use the administration-configured percentage for the final tier.");
 assert.match(source, /Math\.round\(\(basePrice \* \(1 \+ \(urgencyAdminPercent \* 3\) \/ 100\)\) \/ 250\) \* 250/, "The preview must use the nearest-250-IQD rounding rule.");
