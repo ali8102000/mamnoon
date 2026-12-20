@@ -8,6 +8,9 @@ const [
   taxiRequestFunction,
   dispatchIsolation,
   workerOfferAcceptance,
+  specialtyVisibility,
+  strictWorkerLevel,
+  dispatchConcurrency,
   paymentWebhook,
   loadTest,
 ] = await Promise.all([
@@ -15,6 +18,9 @@ const [
   read("../../supabase/functions/auto-taxi-pricing/index.ts"),
   read("../../supabase/migrations/20261127052529_role_isolation_dispatch_v1.sql"),
   read("../../supabase/migrations/20261201131505_fix_worker_offer_acceptance_provider_role_check.sql"),
+  read("../../supabase/migrations/20261115013510_enforce_exact_worker_specialty_visibility_and_acceptance.sql"),
+  read("../../supabase/migrations/20261123062840_strict_worker_expert_dispatch_eligibility.sql"),
+  read("../../supabase/migrations/20261221170000_scale_worker_dispatch_concurrency_and_presence.sql"),
   read("../../supabase/functions/zaincash-webhook/index.ts"),
   read("../load/mamnoon-api.js"),
 ]);
@@ -42,8 +48,15 @@ assert.match(
   "The taxi request path must preserve intentional request creation.",
 );
 
-// Role isolation contract: a provider may work independently in multiple roles,
-// while conflicting active work within the same role is serialized atomically.
+// Specialty contract: service requests require an explicit level and worker
+// visibility/acceptance must match the exact service_id, not just worker role.
+assert.match(specialtyVisibility, /ws\.service_id\s*=\s*r\.service_id/);
+assert.match(specialtyVisibility, /service_id\s+IS\s+NOT\s+NULL/);
+assert.match(strictWorkerLevel, /wp\.level\s*=\s*r\.level_required/);
+assert.match(strictWorkerLevel, /level_required\s+IS\s+NOT\s+NULL/);
+
+// Role isolation contract: independent roles use provider+role locks and
+// conflicting active work is checked only inside the matching role.
 assert.match(
   dispatchIsolation,
   /pg_advisory_xact_lock\(hashtextextended\(auth\.uid\(\)::text\|\|':'\|\|v_role,0\)\)/,
@@ -60,12 +73,35 @@ assert.match(
   "Large-driver acceptance must enforce its own role-specific active-work guard.",
 );
 
-// Worker offer acceptance must lock and revalidate the request/provider before
-// changing ownership, and must check the worker role and team participation.
-assert.match(workerOfferAcceptance, /PERFORM pg_advisory_xact_lock\(/);
-assert.match(workerOfferAcceptance, /sr\.provider_role = 'worker'/);
-assert.match(workerOfferAcceptance, /sr\.status IN \('pending','searching','accepted','in_progress'\)/);
-assert.match(workerOfferAcceptance, /service_request_providers/);
+// Worker offer acceptance keeps exact service/profile validation but replaces
+// the global mutex with the same provider+worker lock as direct acceptance.
+assert.match(workerOfferAcceptance, /ws\.service_id = r\.service_id/);
+assert.match(
+  dispatchConcurrency,
+  /hashtextextended\(o\.provider_id::text \|\| ':worker', 0\)/,
+  "Customer-side worker offer acceptance must share the provider+worker lock.",
+);
+assert.match(
+  dispatchConcurrency,
+  /ar\.provider_role='worker'/,
+  "Worker team conflicts must not leak across provider roles.",
+);
+assert.match(
+  dispatchConcurrency,
+  /accuracy_m IS NOT NULL AND pp\.accuracy_m <= 100/,
+  "Stale or inaccurate GPS fixes must not enter the worker candidate pool.",
+);
+
+// Dispatch concurrency: lock the request row first, then let each worker skip
+// rows already claimed by another worker. Scheduler changes alone are serialized.
+assert.match(dispatchConcurrency, /FOR UPDATE OF r SKIP LOCKED/);
+assert.match(dispatchConcurrency, /mamnoon-service-dispatch-2/);
+assert.match(dispatchConcurrency, /pg_advisory_xact_lock\(91840062\)/);
+assert.doesNotMatch(
+  dispatchConcurrency,
+  /pg_advisory_xact_lock\(91840061\)/,
+  "The queue processor must not retain the old global processing mutex.",
+);
 
 // Payment contract: webhook event IDs are deduplicated and successful payment
 // effects are delegated to the authoritative database finalizer.
