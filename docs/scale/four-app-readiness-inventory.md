@@ -118,3 +118,25 @@ These designs are not migrations and have not been applied. They must be impleme
 ## Exit criteria for the 100M MAU target
 
 100M MAU is a planning target, not a simultaneous-connection target and not a current capacity claim. Certification requires a forecast of DAU/MAU, peak concurrency, API RPS, dispatch fan-out, active trips, GPS updates/sec, Realtime sockets, payment callbacks, storage, and egress. Each regional cell must then pass staged normal/peak/spike/soak/failover tests against agreed SLOs before its tested capacity is counted.
+
+
+## Follow-up live technician-dispatch audit (2026-12-21)
+
+A second read-only audit of the deployed production definitions verified:
+
+- `advance_service_dispatch` joins `worker_services` on the exact request `service_id`, checks the worker role, approved/available state, suspension, and exact `worker_profiles.level = service_requests.level_required`. The service-request constraint requires an explicit supported level. The dispatch candidate query therefore does not intentionally cross-match a builder request to a carpenter solely because both accounts are workers.
+- `accept_worker_service_offer` repeats the exact service match and locks the selected `worker_profiles` row. The deployed function also used a fixed global advisory lock `91840060`, causing unrelated workers' offer acceptances to serialize.
+- `accept_service_request` already uses a provider-plus-role advisory lock. Its worker team-conflict subquery was not explicitly restricted to `provider_role = 'worker'`, which could create a false cross-role conflict if a provider is present in a team assignment from another role.
+- The live worker candidate presence query checked role, online status, and freshness (5 minutes), but did not reject missing or poor GPS accuracy. The provider offer insert triggers independently enforce the wallet commission affordability gate and regional-service availability; this wallet protection is present even though it is not in the candidate CTE itself.
+- `service_dispatch_queue` has a primary key on request ID and an index on `next_at`. The deployed processor used a global queue advisory lock `91840061` and a single cron worker, processing up to 100 requests serially per invocation. At the time of inspection the queue was empty, so no active queue backlog was observed. That snapshot does not measure peak throughput.
+
+### Proposed fix committed to the customer scale PR (not deployed)
+
+The scale PR now includes `20261221170000_scale_worker_dispatch_concurrency_and_presence.sql` and regression checks. The migration:
+1. Replaces the global worker-offer acceptance lock with the same provider+worker lock namespace used by direct provider acceptance, while retaining the worker profile row lock and all existing eligibility checks.
+2. Makes worker team-conflict checks explicitly role-scoped.
+3. Rejects worker GPS fixes with missing accuracy or accuracy above 100 metres.
+4. Removes the global queue-processing mutex and uses `FOR UPDATE OF service_requests SKIP LOCKED` so two independent cron workers can claim different requests without double-processing a request.
+5. Uses a separate short-lived advisory lock only around cron worker creation/removal, preventing the idle-worker cleanup from racing with a newly enqueued request.
+
+The migration is committed only to the open draft PR. It has **not** been applied to production or staging. Static regression checks passed in GitHub Actions; TypeScript, unit tests, and build were still running at the time of this note. A staging database concurrency test and k6 dispatch load test remain required before any deployment or capacity claim.
