@@ -14,7 +14,7 @@ assert.match(component, /source=\{\{ uri: TREASURE_MAP_IMAGE \}\}/, "search artw
 assert.match(component, /resizeMode="contain"/, "static artwork must preserve its aspect ratio");
 assert.doesNotMatch(component, /<Svg|<Animated|useSharedValue|withRepeat|withTiming/, "static artwork must not render SVG artwork or run animation loops");
 
-assert.match(requestScreen, /import \{ TREASURE_MAP_IMAGE \} from "@\/assets\/treasure-map-image"/, "request screen must import the bundled artwork");
+assert.match(requestScreen, /import \\{ TREASURE_MAP_IMAGE \\} from "\.\.\\/\.\.\\/assets\\/treasure-map-image"/, "request screen must import the bundled artwork");
 assert.match(imageModule, /data:image\/webp;base64,/, "artwork must be bundled locally as WebP data");
 assert.doesNotMatch(imageModule, /googleapis\.com|google\.com\/maps|mapbox|maptiler|carto/i, "static artwork must not request map tiles or consume map-provider credits");
 
