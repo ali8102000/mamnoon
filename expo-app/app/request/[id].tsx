@@ -254,7 +254,7 @@ type ChatMessage = {
 };
 
 
-function TaxiCarMarker({ coordinate, heading, imageSource, imageUri }: { coordinate: Coordinates; heading?: number | null; imageSource?: any; imageUri?: string }) {
+function TaxiCarMarker({ coordinate, heading }: { coordinate: Coordinates; heading?: number | null; imageSource?: any; imageUri?: string }) {
   const lastCoordinateRef = useRef(coordinate);
   const rotation = useSharedValue(Number.isFinite(heading) ? Number(heading) : 0);
 
@@ -277,30 +277,47 @@ function TaxiCarMarker({ coordinate, heading, imageSource, imageUri }: { coordin
     if (nextHeading == null) return;
     const current = rotation.value;
     const delta = ((nextHeading - current + 540) % 360) - 180;
-    rotation.value = withTiming(current + delta, {
-      duration: 700,
-      easing: Easing.out(Easing.cubic),
-    });
+    rotation.value = withTiming(current + delta, { duration: 700, easing: Easing.out(Easing.cubic) });
   }, [coordinate.latitude, coordinate.longitude, heading, rotation]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotation.value}deg` }],
-  }));
-
+  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
   return (
-    <Marker
-      coordinate={coordinate}
-      flat
-      anchor={{ x: 0.5, y: 0.5 }}
-      tracksViewChanges
-    >
-      <Animated.View style={[styles.luxuryCarMarker, animatedStyle]}>
-        {imageUri ? <SvgUri uri={imageUri} width={32} height={24} /> : <Image source={imageSource ?? { uri: "https://raw.githubusercontent.com/ali8102000/mamnoonChatGPT/main/src/assets/car-luxury.png" }} style={styles.luxuryCarPhoto} resizeMode="contain" />}
+    <Marker coordinate={coordinate} flat anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges>
+      <Animated.View style={[{ width: 62, height: 48, alignItems: "center", justifyContent: "center" }, animatedStyle]}>
+        <Svg width={62} height={48} viewBox="0 0 124 96">
+          <SvgDefs>
+            <SvgLinearGradient id="mamnoonCarBody" x1="0" y1="0" x2="0" y2="1">
+              <SvgStop offset="0" stopColor="#FFF2A8" />
+              <SvgStop offset="0.28" stopColor="#FBBF24" />
+              <SvgStop offset="0.72" stopColor="#E28A08" />
+              <SvgStop offset="1" stopColor="#8D4B06" />
+            </SvgLinearGradient>
+            <SvgLinearGradient id="mamnoonCarGlass" x1="0" y1="0" x2="1" y2="1">
+              <SvgStop offset="0" stopColor="#DFF7FF" />
+              <SvgStop offset="0.5" stopColor="#42677C" />
+              <SvgStop offset="1" stopColor="#152D40" />
+            </SvgLinearGradient>
+          </SvgDefs>
+          <SvgEllipse cx="62" cy="82" rx="43" ry="8" fill="#0B1724" opacity={0.25} />
+          <SvgRect x="20" y="20" width="12" height="54" rx="5" fill="#17212B" />
+          <SvgRect x="92" y="20" width="12" height="54" rx="5" fill="#17212B" />
+          <SvgPath d="M17 55L25 37Q31 31 42 29L51 13Q54 8 62 8Q70 8 73 13L82 29Q94 31 99 38L107 55L103 72Q62 85 21 72Z" fill="url(#mamnoonCarBody)" stroke="#7C4309" strokeWidth="2" />
+          <SvgPath d="M38 31L48 15Q62 11 76 15L86 31Z" fill="url(#mamnoonCarGlass)" stroke="#FFF4C2" strokeWidth="2" />
+          <SvgPath d="M34 36L90 36L96 54L28 54Z" fill="#F4B52E" stroke="#A85C08" strokeWidth="1.5" />
+          <SvgPath d="M31 57L93 57L91 68Q62 77 33 68Z" fill="#D97706" />
+          <SvgPath d="M37 38L47 38L43 50L32 50Z" fill="#F8FBFF" opacity={0.82} />
+          <SvgPath d="M87 38L94 50L81 50L77 38Z" fill="#F8FBFF" opacity={0.82} />
+          <SvgRect x="53" y="3" width="18" height="8" rx="3" fill="#FFF8E1" stroke="#A16207" strokeWidth="1.5" />
+          <SvgPath d="M56 6H68" stroke="#B45309" strokeWidth="2" strokeLinecap="round" />
+          <SvgEllipse cx="27" cy="72" rx="7" ry="8" fill="#101820" stroke="#A8B3BE" strokeWidth="2" />
+          <SvgEllipse cx="97" cy="72" rx="7" ry="8" fill="#101820" stroke="#A8B3BE" strokeWidth="2" />
+          <SvgPath d="M24 56L33 56M91 56L100 56" stroke="#FFF7D6" strokeWidth="4" strokeLinecap="round" />
+          <SvgPath d="M40 30Q62 24 83 30" stroke="#FFFFFF" strokeWidth="2" opacity={0.65} fill="none" />
+        </Svg>
       </Animated.View>
     </Marker>
   );
 }
-
 
 function NearbyProviderGlyph({ modelType, id }: { modelType: string; id: string }) {
   const gradientId = `nearby-car-${id.replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -336,21 +353,27 @@ function NearbyProviderGlyph({ modelType, id }: { modelType: string; id: string 
 
 function LocationTargetMarker({ coordinate, title, kind = "customer" }: { coordinate: Coordinates; title: string; kind?: "customer" | "provider" }) {
   const isProvider = kind === "provider";
-  const main = isProvider ? "#087653" : "#2563EB";
-  const light = isProvider ? "#8BE3C2" : "#93C5FD";
+  const main = isProvider ? "#087653" : "#1769D2";
+  const light = isProvider ? "#9CF3D2" : "#BFE2FF";
+  const gradientId = isProvider ? "mamnoonProviderPin" : "mamnoonCustomerPin";
   return (
-    <Marker coordinate={coordinate} title={title} anchor={{ x: 0.5, y: 0.88 }} tracksViewChanges>
-      <View style={{ width: 54, height: 62, alignItems: "center", justifyContent: "flex-start" }}>
-        <View style={{ position: "absolute", top: 42, width: 27, height: 8, borderRadius: 14, backgroundColor: "#0F172A", opacity: 0.2 }} />
-        <View style={{ width: 46, height: 46, borderRadius: 18, backgroundColor: main, borderWidth: 2.5, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 10, shadowColor: "#0F172A", shadowOpacity: 0.28, shadowRadius: 5, shadowOffset: { width: 0, height: 3 } }}>
-          <View style={{ position: "absolute", top: 3, left: 5, right: 5, height: 14, borderRadius: 12, backgroundColor: light, opacity: 0.75 }} />
-          <Svg width={31} height={31} viewBox="0 0 31 31">
-            <SvgCircle cx="15.5" cy="10" r="5.2" fill="#FFFFFF" />
-            <SvgPath d="M5.5 26C6.2 18.8 10 15.5 15.5 15.5C21 15.5 24.8 18.8 25.5 26Z" fill="#FFFFFF" />
-            <SvgPath d="M10.5 7.5C11.5 3.4 19.5 3.4 20.5 7.5" fill="none" stroke={light} strokeWidth="1.8" strokeLinecap="round" />
-          </Svg>
-        </View>
-        <View style={{ width: 10, height: 10, marginTop: -3, backgroundColor: main, borderRightWidth: 2, borderBottomWidth: 2, borderColor: "#FFFFFF", transform: [{ rotate: "45deg" }] }} />
+    <Marker coordinate={coordinate} title={title} anchor={{ x: 0.5, y: 1 }} tracksViewChanges>
+      <View style={{ width: 58, height: 70, alignItems: "center", justifyContent: "flex-start" }}>
+        <Svg width={58} height={70} viewBox="0 0 116 140">
+          <SvgDefs>
+            <SvgLinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+              <SvgStop offset="0" stopColor={light} />
+              <SvgStop offset="0.35" stopColor={main} />
+              <SvgStop offset="1" stopColor="#092A55" />
+            </SvgLinearGradient>
+          </SvgDefs>
+          <SvgEllipse cx="58" cy="128" rx="23" ry="7" fill="#0B1724" opacity={0.22} />
+          <SvgPath d="M58 8C31 8 10 29 10 56C10 91 58 121 58 121C58 121 106 91 106 56C106 29 85 8 58 8Z" fill={`url(#${gradientId})`} stroke="#FFFFFF" strokeWidth="6" />
+          <SvgEllipse cx="43" cy="34" rx="18" ry="9" fill="#FFFFFF" opacity={0.22} />
+          <SvgCircle cx="58" cy="55" r="25" fill="#FFFFFF" stroke="#DCEBFA" strokeWidth="4" />
+          <SvgCircle cx="58" cy="55" r="12" fill={main} />
+          <SvgCircle cx="54" cy="51" r="4" fill="#FFFFFF" opacity={0.75} />
+        </Svg>
       </View>
     </Marker>
   );
@@ -2161,12 +2184,7 @@ export default function RequestDetail() {
                     coordinate={(isProvider ? myLocation : otherLocation)!}
                     heading={(isProvider ? myLocation : otherLocation)?.heading}
                     imageSource={undefined}
-                    imageUri={request.vehicle_category === "large"
-                      ? "https://raw.githubusercontent.com/ali8102000/mamnoonChatGPT/main/public/images/" +
-                        (request.vehicle_type === "kia_cargo" ? "kia-cargo" : "kia-passenger") + ".svg"
-                      : "https://raw.githubusercontent.com/ali8102000/mamnoonChatGPT/main/public/vehicle-icons/" +
-                        (["economy", "premium", "luxury"].includes(request.vehicle_category ?? "") ? request.vehicle_category : "economy") + ".svg"}
-                  />
+                    />
                 )}
                 {(isProvider ? otherLocation : myLocation) && (
                   <LocationTargetMarker coordinate={(isProvider ? otherLocation : myLocation)!} title={isProvider ? "موقع الزبون" : "موقعك"} kind={isProvider ? "customer" : "provider"} />
