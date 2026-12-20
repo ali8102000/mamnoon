@@ -43,7 +43,7 @@ jobs:
       ANDROID_KEY_ALIAS: mamnoon-customer-upload
       ANDROID_KEY_PASSWORD: ${{ secrets.NEW_UPLOAD_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.CUSTOMER_UPLOAD_KEYSTORE_B64 || secrets.ANDROID_KEYSTORE_BASE64 }}
-      EXPECTED_UPLOAD_CERT_SHA256: "9C:D7:23:51:14:8F:B9:F2:A8:B5:B6:65:D7:39:E4:61:DE:80:E9:1F:F4:3D:EE:1D:30:F7:BD:82:06:62:DF:9A"
+      EXPECTED_UPLOAD_CERT_SHA256: "9D:31:D8:79:1D:97:1B:1E:B8:1D:5D:94:2A:ED:9A:6D:87:9B:DC:C0:3F:49:B9:F1:1F:86:D4:6B:17:97:6A:7E"
     steps:
       - name: Check out app source
         uses: actions/checkout@v4
@@ -130,8 +130,7 @@ jobs:
 
       - name: Convert launch image to Android-compatible PNG
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends ffmpeg
+          command -v ffmpeg >/dev/null || { echo 'ffmpeg is required on the GitHub runner'; exit 1; }
           if ! ffmpeg -hide_banner -loglevel error -y -i assets/mamnoon-launch.webp -frames:v 1 -vf format=rgb24 assets/mamnoon-launch.png; then
             echo 'Splash WebP is not decodable; using the bundled PNG logo as a safe native splash fallback.'
             cp assets/mamnoon-logo.png assets/mamnoon-launch.png
@@ -181,10 +180,10 @@ jobs:
       - name: Build standalone release APK
         working-directory: expo-app/android
         run: |
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5 6; do
             if ./gradlew assembleRelease --no-daemon --stacktrace; then exit 0; fi
             echo "Gradle attempt ${attempt} failed (often a Maven Central 429); retrying in 45s"
-            sleep 45
+            sleep 90
           done
           exit 1
         shell: bash
