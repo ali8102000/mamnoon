@@ -352,31 +352,17 @@ function NearbyProviderGlyph({ modelType, id }: { modelType: string; id: string 
 }
 
 function LocationTargetMarker({ coordinate, title, kind = "customer" }: { coordinate: Coordinates; title: string; kind?: "customer" | "provider" }) {
-  const isProvider = kind === "provider";
-  const main = isProvider ? "#087653" : "#1769D2";
-  const light = isProvider ? "#9CF3D2" : "#BFE2FF";
-  const gradientId = isProvider ? "mamnoonProviderPin" : "mamnoonCustomerPin";
-  return (
-    <Marker coordinate={coordinate} title={title} anchor={{ x: 0.5, y: 1 }} tracksViewChanges>
-      <View style={{ width: 58, height: 70, alignItems: "center", justifyContent: "flex-start" }}>
-        <Svg width={58} height={70} viewBox="0 0 116 140">
-          <SvgDefs>
-            <SvgLinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-              <SvgStop offset="0" stopColor={light} />
-              <SvgStop offset="0.35" stopColor={main} />
-              <SvgStop offset="1" stopColor="#092A55" />
-            </SvgLinearGradient>
-          </SvgDefs>
-          <SvgEllipse cx="58" cy="128" rx="23" ry="7" fill="#0B1724" opacity={0.22} />
-          <SvgPath d="M58 8C31 8 10 29 10 56C10 91 58 121 58 121C58 121 106 91 106 56C106 29 85 8 58 8Z" fill={`url(#${gradientId})`} stroke="#FFFFFF" strokeWidth="6" />
-          <SvgEllipse cx="43" cy="34" rx="18" ry="9" fill="#FFFFFF" opacity={0.22} />
-          <SvgCircle cx="58" cy="55" r="25" fill="#FFFFFF" stroke="#DCEBFA" strokeWidth="4" />
-          <SvgCircle cx="58" cy="55" r="12" fill={main} />
-          <SvgCircle cx="54" cy="51" r="4" fill="#FFFFFF" opacity={0.75} />
-        </Svg>
-      </View>
-    </Marker>
-  );
+  const main = kind === "provider" ? "#087653" : "#1769D2";
+  const light = kind === "provider" ? "#9CF3D2" : "#BFE2FF";
+  return <Marker coordinate={coordinate} title={title} anchor={{ x: 0.5, y: 1 }} tracksViewChanges>
+    <Svg width={54} height={64} viewBox="0 0 108 128">
+      <SvgEllipse cx="54" cy="118" rx="22" ry="7" fill="#0B1724" opacity={0.22}/>
+      <SvgPath d="M54 6C28 6 8 26 8 52C8 84 54 112 54 112C54 112 100 84 100 52C100 26 80 6 54 6Z" fill={main} stroke="#FFFFFF" strokeWidth="6"/>
+      <SvgEllipse cx="39" cy="29" rx="17" ry="8" fill="#FFFFFF" opacity={0.24}/>
+      <SvgCircle cx="54" cy="51" r="24" fill="#FFFFFF" stroke={light} strokeWidth="4"/>
+      <SvgCircle cx="54" cy="51" r="11" fill={main}/><SvgCircle cx="50" cy="47" r="4" fill="#FFFFFF" opacity={0.8}/>
+    </Svg>
+  </Marker>;
 }
 
 function ServicePhotoMarker({ coordinate, imageSource, title }: { coordinate: Coordinates; imageSource: any; title: string }) {
