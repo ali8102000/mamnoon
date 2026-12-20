@@ -79,6 +79,22 @@ Read-only inspection of the connected production database and active Edge Functi
 
 This verifies the taxi retry gap and worker-acceptance serialization hotspot against production definitions, without writing to production. A correct request idempotency change needs a new schema contract, unique constraint, client key lifecycle, and retry tests; it must not reuse `request_code` or block a genuinely new customer request.
 
+### Proposed implementation contracts (design only; not deployed)
+
+**Request idempotency**
+1. The client creates a UUID once per user intent and persists it until the request result is known. A deliberate new request always gets a new UUID.
+2. The server stores the key with the authenticated customer, operation, normalized-payload hash, and resulting request ID under a unique constraint.
+3. A retry with the same key and same payload returns the original request ID; the same key with a different payload is rejected. The database insert and idempotency record must commit atomically.
+4. Do not use the generated `request_code` as the idempotency key. Do not query for or block other open customer requests.
+
+**Worker offer lock optimization**
+- In `accept_worker_service_offer`, replace the fixed global lock only after migration reconciliation with a lock keyed to the offer owner and role: `hashtextextended(o.provider_id::text || ':worker', 0)`.
+- This must use the same lock namespace as the provider-side worker acceptance path (`auth.uid()::text || ':worker'`) so both entry points serialize for the same worker, while unrelated workers proceed concurrently.
+- Keep the existing row locks, offer expiry/ownership checks, worker profile and service eligibility, team capacity checks, active assignment checks, and the unique same-role active-request index.
+- Add database concurrency tests for two customers accepting offers from one worker, one worker accepting two requests, and races between customer-side offer acceptance and provider-side acceptance.
+
+These designs are not migrations and have not been applied. They must be implemented only after the canonical migration source is established and verified on an isolated database.
+
 ## No-cost next work order
 
 1. **Migration provenance and parity:** read-only inventory and reconciliation plan; no production SQL.
