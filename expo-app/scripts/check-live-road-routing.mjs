@@ -4,7 +4,12 @@ import { readFileSync } from "node:fs";
 const requestScreen = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
 const mapsProxy = readFileSync(new URL("../../supabase/functions/maps-proxy/index.ts", import.meta.url), "utf8");
 
+const proxyOrMapsProxy = mapsProxy;
 const checks = [
+  ["customer collapsed tracking sheet shows driver photo, name, vehicle and plate", requestScreen.includes("collapsedDriverCard") && requestScreen.includes("otherProfile.avatar_url") && requestScreen.includes("otherProfile.full_name") && requestScreen.includes("vehicleDetails?.vehicle_plate")],
+  ["customer collapsed tracking sheet keeps driver call and message actions", requestScreen.includes("collapsedDriverCall") && requestScreen.includes("callMamnoonPhone(otherProfile.phone!)") && requestScreen.includes("collapsedDriverChat") && requestScreen.includes('pathname: "/request/chat/[id]"')],
+  ["live tracking fails closed instead of falling back from Google traffic routing", proxyOrMapsProxy.includes("if(includeGeometry&&!routed)") && proxyOrMapsProxy.includes("if(!includeGeometry&&!routed&&osrmBase)") && proxyOrMapsProxy.indexOf("if(includeGeometry&&!routed)") < proxyOrMapsProxy.indexOf("if(!routed)")],
+  ["Waze remains available as external navigation", requestScreen.includes('openTaxiNavigation("waze")') && requestScreen.includes("https://waze.com/ul?ll=")],
   ["Google Routes API computes road geometry on the backend", mapsProxy.includes("https://routes.googleapis.com/directions/v2:computeRoutes") && mapsProxy.includes("routes.polyline.encodedPolyline")],
   ["live route requests prefer traffic-aware driving geometry", mapsProxy.includes('routingPreference:"TRAFFIC_AWARE_OPTIMAL"') && mapsProxy.includes('extraComputations:["TRAFFIC_ON_POLYLINE"]')],
   ["Google encoded polylines are decoded into real road coordinates", mapsProxy.includes("function decodeGooglePolyline") && mapsProxy.includes("decodeGooglePolyline(selected.polyline.encodedPolyline)")],
