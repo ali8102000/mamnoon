@@ -62,11 +62,21 @@ assert.match(
   /\.from\("service_requests"\)\.insert\(requestInsert\)/,
   "The taxi request path must preserve intentional request creation.",
 );
-assert.match(taxiRequestScreen, /getTaxiRequestIdempotencyRecord\(savedIdempotencyRecord, taxiCreatePayload\)/);
+assert.match(taxiRequestScreen, /getTaxiRequestIdempotencyRecord\(savedIdempotencyRecord, taxiRequestIntent\)/);
 assert.match(taxiRequestScreen, /clientRequestId: idempotencyRecord\.key/);
 assert.match(taxiRequestFunction, /client_request_key: clientRequestId/);
 assert.match(taxiRequestFunction, /client_request_hash: payloadHash/);
 assert.match(taxiRequestFunction, /IDEMPOTENCY_KEY_REUSED/);
+assert.ok(
+  taxiRequestFunction.indexOf("if (clientRequestId && idempotencyPayloadHash)") <
+    taxiRequestFunction.indexOf("route(body.from, body.to, admin)"),
+  "An identical retry must resolve before current route traffic and fare are recalculated.",
+);
+const intentHashBlock = taxiRequestFunction.slice(
+  taxiRequestFunction.indexOf("const idempotencyPayloadHash"),
+  taxiRequestFunction.indexOf("if (clientRequestId && idempotencyPayloadHash)"),
+);
+assert.doesNotMatch(intentHashBlock, /expectedPriceEstimate|trafficPercent|routeData/);
 assert.match(taxiIdempotencyMigration, /char_length\(client_request_hash\)\s*=\s*64/);
 assert.match(
   taxiIdempotencyMigration,
