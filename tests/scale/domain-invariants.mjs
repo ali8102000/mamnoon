@@ -139,11 +139,16 @@ assert.match(
 );
 
 
-// Customer urgent-search action must update only the owned, still-searching request.
+// Customer urgency must be restricted in the UI and enforced by the owner-scoped RPC.
 assert.match(
   customerRequestScreen,
-  /\.in\("status", \["pending", "searching"\]\)[\s\S]*?\.is\("provider_id", null\)[\s\S]*?\.select\("id"\)/,
-  "Urgency can only be enabled while the customer's request is still searching and unassigned.",
+  /if \(!\["pending", "searching"\]\.includes\(request\.status\) \|\| request\.provider_id\)/,
+  "Urgency must be blocked in the UI after assignment or when the request is no longer searching.",
+);
+assert.match(
+  customerRequestScreen,
+  /\.rpc\("apply_request_urgency",\s*\{\s*_request_id: id,\s*_multiplier: multiplier,/,
+  "Urgency price changes must use the database RPC instead of direct client-side updates.",
 );
 assert.match(
   customerRequestScreen,
