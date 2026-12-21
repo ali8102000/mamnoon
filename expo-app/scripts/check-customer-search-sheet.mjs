@@ -4,8 +4,18 @@ import { readFileSync } from "node:fs";
 const source = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
 const checks = [
   ["uses an animated native bottom sheet", source.includes("RNAnimated.spring") && source.includes("customerSearchSheetHeight")],
-  ["uses bundled static parchment artwork with a glass magnifier", source.includes("source={{ uri: TREASURE_MAP_IMAGE }}") && source.includes("borderColor: \"#087A5B\"") && source.includes("Animated.View")],
-  ["lens sweeps around all four map edges", source.includes("interpolate(sweep.value") && source.includes("[0, 0.25, 0.5, 0.75, 1]") && source.includes("[-76, 64, 64, -76, -76]") && source.includes("[-39, -39, 40, 40, -39]")],
+  ["shows clear bundled treasure-map artwork without a magnifier or blur", (() => {
+    const mapStart = source.indexOf("function SearchingMapArtwork()");
+    const mapEnd = source.indexOf("\\ntype Coordinates", mapStart);
+    const mapArtwork = source.slice(mapStart, mapEnd);
+    return mapStart >= 0 && mapEnd > mapStart
+      && mapArtwork.includes("source={{ uri: TREASURE_MAP_IMAGE }}")
+      && mapArtwork.includes("fadeDuration={0}")
+      && mapArtwork.includes("opacity: 1")
+      && !mapArtwork.includes("lensStyle")
+      && !mapArtwork.includes("Animated.View")
+      && !mapArtwork.includes("blurRadius");
+  })()],
   ["upward drag moves compact to default and default to expanded", source.includes('setCustomerSearchSheet(currentLevel === "compact" ? "default" : "expanded");')],
   ["downward drag moves expanded to default and default to compact", source.includes('setCustomerSearchSheet(currentLevel === "expanded" ? "default" : "compact");')],
   ["starts at screenshot-matched medium height with compact and expanded snap points", source.includes('useState<"compact" | "default" | "expanded">("default")') && source.includes("new RNAnimated.Value(0.5)") && source.includes("inputRange: [0, 0.5, 1]") && source.includes("Math.min(windowHeight * 0.42, 430)") && source.includes("Math.min(windowHeight * 0.88, 820)")],
