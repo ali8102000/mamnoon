@@ -15,6 +15,7 @@ const [
   loadTest,
   customerRequestScreen,
   urgencyGrantMigration,
+  urgencyPricingMigration,
 ] = await Promise.all([
   read("../../expo-app/src/components/active-customer-request-banner.tsx"),
   read("../../supabase/functions/auto-taxi-pricing/index.ts"),
@@ -27,6 +28,7 @@ const [
   read("../load/mamnoon-api.js"),
   read("../../expo-app/app/request/[id].tsx"),
   read("../../supabase/migrations/20261221194500_customer_request_urgency_column_grants.sql"),
+  read("../../supabase/migrations/20261118045835_request_waiting_urgency_multipliers.sql"),
 ]);
 
 // Customer contract: intentional requests are allowed; the banner is a reminder
@@ -150,11 +152,9 @@ assert.match(
   /\.rpc\("apply_request_urgency",\s*\{\s*_request_id: id,\s*_multiplier: multiplier,/,
   "Urgency price changes must use the database RPC instead of direct client-side updates.",
 );
-assert.match(
-  customerRequestScreen,
-  /if \(!updatedRequest\) throw new Error\("urgency_only_available_while_searching"\)/,
-  "The UI must not report success when no eligible request row was updated.",
-);
+assert.match(urgencyPricingMigration, /CREATE OR REPLACE FUNCTION public\.apply_request_urgency/);
+assert.match(urgencyPricingMigration, /r\.customer_id <> auth\.uid\(\)/);
+assert.match(urgencyPricingMigration, /r\.status NOT IN \('pending','searching'\) OR r\.provider_id IS NOT NULL/);
 assert.match(
   urgencyGrantMigration,
   /GRANT UPDATE \([\s\S]*taxi_urgency_enabled,[\s\S]*service_urgency_enabled,[\s\S]*large_vehicle_urgency_enabled[\s\S]*\) ON TABLE public\.service_requests TO authenticated;/,
