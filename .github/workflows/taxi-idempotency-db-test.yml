@@ -1,0 +1,38 @@
+name: Taxi request idempotency database contract
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261221213000_taxi_request_idempotency.sql"
+      - "tests/scale/taxi-request-idempotency.sql"
+      - ".github/workflows/taxi-idempotency-db-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mamnoon_contracts
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mamnoon_contracts"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply migration twice and verify constraints
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mamnoon_contracts
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/scale/taxi-request-idempotency.sql
