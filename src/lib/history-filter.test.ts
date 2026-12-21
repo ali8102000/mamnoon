@@ -1,5 +1,17 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { filterRequestsToLastHour } from "../../expo-app/src/lib/history-filter.js";
+
+const helperSource = readFileSync(
+  resolve(process.cwd(), "expo-app/src/lib/history-filter.js"),
+  "utf8",
+).replace(/^export /gm, "");
+const filterRequestsToLastHour = new Function(
+  helperSource + "\nreturn filterRequestsToLastHour;",
+)() as <T extends { created_at: string | null | undefined }>(
+  requests: readonly T[],
+  nowMs?: number,
+) => T[];
 
 const NOW = Date.parse("2026-12-21T12:00:00.000Z");
 
