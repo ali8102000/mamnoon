@@ -2021,7 +2021,8 @@ export default function RequestDetail() {
       return;
     }
 
-    const grossPrice = Math.round((basePrice * (1 + (urgencyAdminPercent * 3) / 100)) / 250) * 250;
+    const finalTierPercent = Math.min(300, Math.max(0, urgencyAdminPercent * 3));
+    const grossPrice = Math.round((basePrice * (1 + finalTierPercent / 100)) / 250) * 250;
     const discount = (request as any).coupon_id ? Number((request as any).coupon_discount ?? 0) : 0;
     const finalPrice = Math.max(grossPrice - discount, 0);
     const formattedPrice = Math.round(finalPrice).toLocaleString("en");
