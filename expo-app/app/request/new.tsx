@@ -1302,7 +1302,22 @@ export default function NewRequest() {
         };
         const idempotencyStorageKey = "mamnoon_taxi_create_v1:" + user.id;
         const savedIdempotencyRecord = await SecureStore.getItemAsync(idempotencyStorageKey);
-        const idempotencyRecord = getTaxiRequestIdempotencyRecord(savedIdempotencyRecord, taxiCreatePayload);
+        const taxiRequestIntent = {
+          from: taxiCreatePayload.from,
+          to: taxiCreatePayload.to,
+          pickupText: taxiCreatePayload.pickupText,
+          destinationText: taxiCreatePayload.destinationText,
+          notes: taxiCreatePayload.notes,
+          tripType: taxiCreatePayload.tripType,
+          extraMinutes: taxiCreatePayload.extraMinutes,
+          isIntercity: taxiCreatePayload.isIntercity,
+          vehicleCategory: taxiCreatePayload.vehicleCategory,
+          urgencyEnabled: taxiCreatePayload.urgencyEnabled,
+          couponCode: taxiCreatePayload.couponCode ?? null,
+          pickupGovernorateKey: taxiCreatePayload.pickupGovernorateKey,
+          destinationGovernorateKey: taxiCreatePayload.destinationGovernorateKey ?? null,
+        };
+        const idempotencyRecord = getTaxiRequestIdempotencyRecord(savedIdempotencyRecord, taxiRequestIntent);
         await SecureStore.setItemAsync(
           idempotencyStorageKey,
           serializeTaxiRequestIdempotencyRecord(idempotencyRecord),
