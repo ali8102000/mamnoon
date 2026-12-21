@@ -145,8 +145,13 @@ export default function AdminUsersScreen() {
     if (asset.fileSize && asset.fileSize > 5 * 1024 * 1024) { Alert.alert("حجم الصورة", "اختر صورة أقل من 5 ميغابايت."); return; }
     const optimized = await compressPickedImage(asset, { maxDimension: 1000, quality: 0.78, includeBase64: true, preserveGif: false });
     if (!optimized.base64) { Alert.alert("تعذر ضغط الصورة", "اختَر صورة أخرى وحاول مجدداً."); return; }
+    const supportedMimeTypes = ["image/jpeg", "image/png", "image/webp"] as const;
+    if (!supportedMimeTypes.includes(optimized.mimeType as (typeof supportedMimeTypes)[number])) {
+      Alert.alert("تعذر تجهيز الصورة", "صيغة الصورة غير مدعومة. اختَر صورة JPEG أو PNG أو WebP وحاول مرة ثانية.");
+      return;
+    }
     setAvatarBase64(optimized.base64);
-    setAvatarMime("image/webp");
+    setAvatarMime(optimized.mimeType as (typeof supportedMimeTypes)[number]);
     setAvatarPreview(optimized.uri);
   };
 
