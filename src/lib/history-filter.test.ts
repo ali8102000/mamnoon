@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterRequestsToLastHour } from "../../expo-app/src/lib/history-filter";
+import { filterRequestsToLastHour } from "../../expo-app/src/lib/history-filter.js";
 
 const NOW = Date.parse("2026-12-21T12:00:00.000Z");
 
