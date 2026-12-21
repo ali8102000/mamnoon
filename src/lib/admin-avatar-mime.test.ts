@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getSupportedAvatarMimeType } from "../../expo-app/src/lib/admin-avatar-mime";
+import { getSupportedAvatarMimeType } from "../../expo-app/src/lib/admin-avatar-mime.js";
 
 describe("getSupportedAvatarMimeType", () => {
   it.each(["image/jpeg", "image/png", "image/webp"] as const)(
