@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 const source = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
 const checks = [
   ["uses an animated native bottom sheet", source.includes("RNAnimated.spring") && source.includes("customerSearchSheetHeight")],
-  ["uses detailed parchment map artwork and glass lens", source.includes("searchLensGlass") && source.includes("searchMapEdge") && source.includes("searchLensMetal")],
-  ["lens sweeps around all four map edges", source.includes("interpolate(sweep.value") && source.includes("[0, 0.25, 0.5, 0.75, 1]")],
+  ["uses bundled static parchment artwork with a glass magnifier", source.includes("source={{ uri: TREASURE_MAP_IMAGE }}") && source.includes("borderColor: \"#087A5B\"") && source.includes("Animated.View")],
+  ["lens sweeps around all four map edges", source.includes("interpolate(sweep.value") && source.includes("[0, 0.25, 0.5, 0.75, 1]") && source.includes("[-76, 64, 64, -76, -76]") && source.includes("[-39, -39, 40, 40, -39]")],
   ["upward drag expands the search panel", source.includes("if (gesture.dy < -28) setCustomerSearchSheet(true);")],
   ["downward drag collapses the search panel", source.includes("else if (gesture.dy > 28) setCustomerSearchSheet(false);")],
   ["starts collapsed with a compact panel and large map", source.includes("useState(false);") && source.includes("new RNAnimated.Value(0)") && source.includes("outputRange: [Math.min(windowHeight * 0.22, 190), Math.min(windowHeight * 0.88, 820)]")],
