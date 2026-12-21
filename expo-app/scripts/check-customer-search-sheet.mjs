@@ -25,6 +25,11 @@ const checks = [
   ["accepted collapsed tracking sheet retains payment action", source.includes("collapsedPaymentRow") && source.includes("payRequestFromWallet") && source.includes("مبلغ الرحلة")],
   ["accepted tracking sheet shows the authoritative customer wallet balance", source.includes('rpc("get_my_account_wallet")') && source.includes("customerWalletBalance.toLocaleString") && source.includes("رصيد محفظتك")],
   ["route line follows roads with a street-width blue stroke and white casing", source.includes('strokeColor="#FFFFFF" strokeWidth={18}') && source.includes('strokeColor="#123BFA" strokeWidth={12}')],
+  ["service requests retain technician and requested-service identification", source.includes("البحث عن أقرب فني") && source.includes("request.services?.name_ar")],
+  ["normal taxi requests retain driver-search identification", source.includes("\"البحث عن أقرب سائق\"")],
+  ["large-vehicle requests retain carrier-search identification", source.includes("\"البحث عن أقرب ناقل\"") && source.includes("\"ناقل حمولة\"")],
+  ["live geographic map remains implemented independently of treasure artwork", source.includes("<MapView") && source.includes("<Polyline") && source.includes("callMamnoonMapsApi")],
+  ["nearby-provider geographic pins remain connected to the location-map query", source.includes("nearbyProviderPins.length") && source.includes("find_nearby_provider_map_pins")],
   ["urgent search action remains connected to the request", source.includes("handleRequestUrgencyPress") && source.includes("applyRequestUrgency(2)") && source.includes("apply_request_urgency")],
 ];
 
