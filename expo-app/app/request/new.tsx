@@ -1406,6 +1406,7 @@ export default function NewRequest() {
             initialRegion={region}
             onMapReady={handleMapReady}
             testID="mamnoon-taxi-map"
+            enableTreasureMagnifier
             mapPadding={{ top: 158, right: 0, bottom: taxiSheetHeight, left: 0 }}
             onPanDrag={() => { userPannedMapRef.current = true; }}
             onRegionChangeComplete={handleRegionChangeComplete}
@@ -1978,6 +1979,7 @@ export default function NewRequest() {
               <MapView
                 ref={mapRef}
                 style={styles.map}
+                enableTreasureMagnifier
                 provider={PROVIDER_GOOGLE}
                 initialRegion={region}
             onMapReady={handleMapReady}
@@ -2048,6 +2050,7 @@ export default function NewRequest() {
             <MapView
               ref={mapRef}
               style={StyleSheet.absoluteFillObject}
+              enableTreasureMagnifier
               provider={PROVIDER_GOOGLE}
               initialRegion={region}
             onMapReady={handleMapReady}

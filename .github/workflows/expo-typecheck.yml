@@ -55,5 +55,7 @@ jobs:
         run: node scripts/check-live-traffic-overlay.mjs
       - name: Run animated splash regression checks
         run: yarn test:animated-splash
+      - name: Live treasure magnifier regression checks
+        run: yarn test:live-treasure-magnifier
       - name: TypeScript validation
         run: yarn tsc --noEmit
