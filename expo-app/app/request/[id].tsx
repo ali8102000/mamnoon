@@ -53,7 +53,7 @@ import service_gardener from "../../assets/services/gardener.jpg";
 import service_internet_install from "../../assets/services/internet_install.jpg";
 import service_phone_repair from "../../assets/services/phone_repair.jpg";
 import service_security_cameras from "../../assets/services/security_cameras.jpg";
-import { TREASURE_MAP_IMAGE } from "../../assets/treasure-map-image";
+import { TREASURE_MAP_IMAGE, SEARCH_LENS_IMAGE } from "../../assets/treasure-map-image";
 import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
@@ -154,7 +154,7 @@ function SearchingMapArtwork() {
   return (
     <View style={{ width: "100%", height: 238, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
       <Image
-        source={require("../../assets/treasure-map-search.webp")}
+        source={{ uri: TREASURE_MAP_IMAGE }}
         resizeMode="contain"
         fadeDuration={0}
         style={{ width: "100%", height: 238 }}
@@ -178,7 +178,7 @@ function SearchingMapArtwork() {
         ]}
       >
         <Image
-          source={require("../../assets/search-lens-gold.webp")}
+          source={{ uri: SEARCH_LENS_IMAGE }}
           resizeMode="contain"
           fadeDuration={0}
           style={{ width: 104, height: 70 }}
