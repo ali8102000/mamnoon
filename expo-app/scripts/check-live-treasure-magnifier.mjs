@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { clampMagnifierOrigin, getMagnifierSamplePoint, getTreasureMagnifierZoom } from "../../src/lib/treasure-map-geometry.js";
 
 const mapSource = readFileSync(new URL("../src/components/mamnoon-map.tsx", import.meta.url), "utf8");
 const requestScreen = readFileSync(new URL("../app/request/new.tsx", import.meta.url), "utf8");
@@ -21,5 +22,13 @@ assert.ok(trackingScreen.includes('style={styles.fullScreenTrackingMap}\n       
 assert.ok(trackingScreen.includes("visibleRoadRoute.points"), "tracking screen must provide the live road route");
 assert.ok(trackingScreen.includes("<TaxiCarMarker"), "tracking screen must provide the live vehicle marker");
 assert.ok(trackingScreen.includes("<LocationTargetMarker"), "tracking screen must provide the customer/provider endpoint marker");
+
+assert.equal(getTreasureMagnifierZoom(12), 12 + Math.log2(3), "lens zoom must provide a real 3x scale");
+assert.deepEqual(getMagnifierSamplePoint({ x: 20, y: 40 }, 160), { x: 100, y: 120 }, "lens must sample its center point");
+assert.deepEqual(
+  clampMagnifierOrigin({ x: 900, y: -40 }, { width: 400, height: 700 }, 220),
+  { x: 180, y: 0 },
+  "dragging must keep the lens within the visible viewport",
+);
 
 console.log("Live treasure magnifier regression checks passed.");
