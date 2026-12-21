@@ -151,7 +151,12 @@ export default function HistoryScreen() {
     : tab === "done"
       ? requests.filter((request) => ["completed", "cancelled"].includes(request.status))
       : requests;
-  const visibleRequests = tabRequests;
+  const visibleRequests = showAllRequests
+    ? tabRequests
+    : tabRequests.filter((request) => {
+        const createdAt = Date.parse(request.created_at);
+        return Number.isFinite(createdAt) && createdAt >= Date.now() - 60 * 60 * 1000;
+      });
 
   const loadMore = () => {
     if (hasMore && !loadingMore) void load(nextOffset, true);
