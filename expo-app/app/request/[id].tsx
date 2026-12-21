@@ -412,12 +412,15 @@ export default function RequestDetail() {
   const [mapFollowEnabled, setMapFollowEnabled] = useState(true);
   const [trackingSheetExpanded, setTrackingSheetExpanded] = useState(false);
   const { height: windowHeight } = useWindowDimensions();
-  const [customerSearchSheetExpanded, setCustomerSearchSheetExpanded] = useState(false);
-  const customerSearchSheetProgress = useRef(new RNAnimated.Value(0)).current;
-  const setCustomerSearchSheet = useCallback((expanded: boolean) => {
-    setCustomerSearchSheetExpanded(expanded);
+  const [customerSearchSheetLevel, setCustomerSearchSheetLevel] = useState<"compact" | "default" | "expanded">("default");
+  const customerSearchSheetLevelRef = useRef<"compact" | "default" | "expanded">("default");
+  const customerSearchSheetExpanded = customerSearchSheetLevel !== "compact";
+  const customerSearchSheetProgress = useRef(new RNAnimated.Value(0.5)).current;
+  const setCustomerSearchSheet = useCallback((level: "compact" | "default" | "expanded") => {
+    customerSearchSheetLevelRef.current = level;
+    setCustomerSearchSheetLevel(level);
     RNAnimated.spring(customerSearchSheetProgress, {
-      toValue: expanded ? 1 : 0,
+      toValue: level === "compact" ? 0 : level === "default" ? 0.5 : 1,
       useNativeDriver: false,
       damping: 24,
       stiffness: 190,
@@ -425,8 +428,12 @@ export default function RequestDetail() {
     }).start();
   }, [customerSearchSheetProgress]);
   const customerSearchSheetHeight = customerSearchSheetProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [Math.min(windowHeight * 0.22, 190), Math.min(windowHeight * 0.88, 820)],
+    inputRange: [0, 0.5, 1],
+    outputRange: [
+      Math.min(windowHeight * 0.22, 190),
+      Math.min(windowHeight * 0.42, 430),
+      Math.min(windowHeight * 0.88, 820),
+    ],
   });
   const customerSearchPanResponder = useRef(PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_event, gesture) =>
@@ -435,8 +442,12 @@ export default function RequestDetail() {
       Math.abs(gesture.dy) > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.15,
     onPanResponderTerminationRequest: () => false,
     onPanResponderRelease: (_event, gesture) => {
-      if (gesture.dy < -28) setCustomerSearchSheet(true);
-      else if (gesture.dy > 28) setCustomerSearchSheet(false);
+      const currentLevel = customerSearchSheetLevelRef.current;
+      if (gesture.dy < -28) {
+        setCustomerSearchSheet(currentLevel === "compact" ? "default" : "expanded");
+      } else if (gesture.dy > 28) {
+        setCustomerSearchSheet(currentLevel === "expanded" ? "default" : "compact");
+      }
     },
   })).current;
   const trackingSheetPanResponder = useRef(PanResponder.create({
@@ -609,8 +620,9 @@ export default function RequestDetail() {
   }, [request?.id]);
 
   useEffect(() => {
-    setCustomerSearchSheetExpanded(false);
-    customerSearchSheetProgress.setValue(0);
+    customerSearchSheetLevelRef.current = "default";
+    setCustomerSearchSheetLevel("default");
+    customerSearchSheetProgress.setValue(0.5);
   }, [request?.id, customerSearchSheetProgress]);
   const driverLocationFresh = Boolean(providerLiveLocation?.updatedAt && Number.isFinite(Date.parse(providerLiveLocation.updatedAt)) && freshnessClock - Date.parse(providerLiveLocation.updatedAt) < 25000);
   const currentUserId = user?.id;
