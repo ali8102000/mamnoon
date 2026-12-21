@@ -234,6 +234,16 @@ Deno.serve(async (req) => {
     return json({ error: "يجب أن تكون نقطتا الانطلاق والوجهة داخل حدود العراق", code: "ROUTE_VALIDATION_FAILED" }, 400);
   }
   const isIntercity = fromGovernorate !== toGovernorate;
+  if ((suppliedPickupKey && suppliedPickupKey !== fromGovernorate) ||
+      (suppliedDestinationKey && suppliedDestinationKey !== toGovernorate)) {
+    return json({ error: "المحافظة المحددة لا تطابق موقع الرحلة الفعلي. حدّد المحافظات من جديد." }, 400);
+  }
+  if (body.action !== "quote" && isIntercity && !suppliedDestinationKey) {
+    return json({ error: "أنت خارج محافظتك، يرجى تحديد المحافظة المراد التوجه إليها." }, 400);
+  }
+  if (typeof body.isIntercity === "boolean" && body.isIntercity !== isIntercity) {
+    return json({ error: "المحافظة المحددة لا تطابق مسار الرحلة. حدّد محافظة الوجهة من جديد." }, 400);
+  }
   if (body.action !== "quote" && body.action !== "create") {
     return json({ error: "نوع العملية غير مدعوم" }, 400);
   }
@@ -284,19 +294,9 @@ Deno.serve(async (req) => {
       !Number.isFinite(Number(routeData.durationMin)) || Number(routeData.durationMin) <= 0) {
     return json({ error: "سنصل إليك قريباً. بيانات الطريق أو المسافة غير صالحة، لذلك لم نعرض سعراً.", code: "ROUTE_VALIDATION_FAILED" }, 503);
   }
-  if ((suppliedPickupKey && suppliedPickupKey !== fromGovernorate) ||
-      (suppliedDestinationKey && suppliedDestinationKey !== toGovernorate)) {
-    return json({ error: "المحافظة المحددة لا تطابق موقع الرحلة الفعلي. حدّد المحافظات من جديد." }, 400);
-  }
   // Quotes already derive the exact destination governorate from the
   // submitted coordinates. Do not force an extra client lookup before showing
   // the price; request creation still requires the returned exact key.
-  if (body.action !== "quote" && isIntercity && !suppliedDestinationKey) {
-    return json({ error: "أنت خارج محافظتك، يرجى تحديد المحافظة المراد التوجه إليها." }, 400);
-  }
-  if (typeof body.isIntercity === "boolean" && body.isIntercity !== isIntercity) {
-    return json({ error: "المحافظة المحددة لا تطابق مسار الرحلة. حدّد محافظة الوجهة من جديد." }, 400);
-  }
   const {data:controlRows,error:controlError}=await admin.from("taxi_pricing_auto_controls")
     .select("governorate_key,auto_monitor_enabled,traffic_surcharge_cap_percent,demand_increase_cap_percent,demand_discount_cap_percent,auto_demand_percent")
     .in("governorate_key",[fromGovernorate,"all"]);
