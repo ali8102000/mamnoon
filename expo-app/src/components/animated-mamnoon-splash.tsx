@@ -1,67 +1,151 @@
 import { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 
+const LETTER_STROKES = [
+  { width: 43, pause: 110 },
+  { width: 86, pause: 150 },
+  { width: 129, pause: 95 },
+  { width: 172, pause: 145 },
+  { width: 215, pause: 105 },
+  { width: 258, pause: 0 },
+] as const;
+
 export function AnimatedMamnoonSplash() {
   const revealWidth = useRef(new Animated.Value(0)).current;
   const penOffset = useRef(new Animated.Value(0)).current;
+  const penLean = useRef(new Animated.Value(0)).current;
   const underlineWidth = useRef(new Animated.Value(0)).current;
   const penOpacity = useRef(new Animated.Value(1)).current;
-  const glowOpacity = useRef(new Animated.Value(0.25)).current;
+  const glowOpacity = useRef(new Animated.Value(0.22)).current;
+  const tipGlowOpacity = useRef(new Animated.Value(0.55)).current;
 
   useEffect(() => {
-    const writing = Animated.parallel([
-      Animated.timing(revealWidth, {
-        toValue: 258,
-        duration: 1850,
-        easing: Easing.inOut(Easing.cubic),
+    const writingStrokes = LETTER_STROKES.flatMap((stroke, index) => {
+      const targetOffset = -stroke.width;
+      const leanTarget = index % 2 === 0 ? 1 : -1;
+      return [
+        Animated.parallel([
+          Animated.timing(revealWidth, {
+            toValue: stroke.width,
+            duration: 285,
+            easing: Easing.inOut(Easing.cubic),
+            useNativeDriver: false,
+          }),
+          Animated.timing(penOffset, {
+            toValue: targetOffset,
+            duration: 285,
+            easing: Easing.inOut(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(penLean, {
+            toValue: leanTarget,
+            duration: 285,
+            easing: Easing.inOut(Easing.quad),
+            useNativeDriver: true,
+          }),
+        ]),
+        ...(stroke.pause > 0 ? [Animated.delay(stroke.pause)] : []),
+      ];
+    });
+
+    const writing = Animated.sequence([
+      Animated.delay(180),
+      ...writingStrokes,
+      Animated.delay(100),
+      Animated.timing(underlineWidth, {
+        toValue: 232,
+        duration: 780,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: false,
       }),
-      Animated.timing(penOffset, {
-        toValue: -258,
-        duration: 1850,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.sequence([
-        Animated.delay(520),
-        Animated.timing(underlineWidth, {
-          toValue: 232,
-          duration: 1050,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: false,
-        }),
-      ]),
     ]);
+
     const finish = Animated.sequence([
-      Animated.delay(1850),
+      Animated.delay(3550),
       Animated.timing(penOpacity, {
         toValue: 0,
-        duration: 260,
+        duration: 320,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
     ]);
-    const glow = Animated.loop(Animated.sequence([
-      Animated.timing(glowOpacity, { toValue: 0.75, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      Animated.timing(glowOpacity, { toValue: 0.25, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-    ]));
+
+    const glow = Animated.loop(
+      Animated.sequence([
+        Animated.timing(glowOpacity, {
+          toValue: 0.62,
+          duration: 1250,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(glowOpacity, {
+          toValue: 0.22,
+          duration: 1250,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    const tipGlow = Animated.loop(
+      Animated.sequence([
+        Animated.timing(tipGlowOpacity, {
+          toValue: 1,
+          duration: 420,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(tipGlowOpacity, {
+          toValue: 0.48,
+          duration: 520,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
 
     writing.start();
     finish.start();
     glow.start();
+    tipGlow.start();
 
     return () => {
       writing.stop();
       finish.stop();
       glow.stop();
-      [revealWidth, penOffset, underlineWidth, penOpacity, glowOpacity].forEach((value) => value.stopAnimation());
+      tipGlow.stop();
+      [
+        revealWidth,
+        penOffset,
+        penLean,
+        underlineWidth,
+        penOpacity,
+        glowOpacity,
+        tipGlowOpacity,
+      ].forEach((value) => value.stopAnimation());
     };
-  }, [glowOpacity, penOffset, penOpacity, revealWidth, underlineWidth]);
+  }, [
+    glowOpacity,
+    penOffset,
+    penLean,
+    penOpacity,
+    revealWidth,
+    tipGlowOpacity,
+    underlineWidth,
+  ]);
+
+  const penRotation = penLean.interpolate({
+    inputRange: [-1, 0, 1],
+    outputRange: ["35deg", "38deg", "41deg"],
+  });
 
   return (
     <View style={styles.root}>
       <View style={styles.brandStage}>
-        <Animated.View pointerEvents="none" style={[styles.halo, { opacity: glowOpacity }]} />
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.halo, { opacity: glowOpacity }]}
+        />
         <View style={styles.wordCanvas}>
           <Animated.View style={[styles.revealWindow, { width: revealWidth }]}>
             <Text
@@ -77,18 +161,26 @@ export function AnimatedMamnoonSplash() {
             pointerEvents="none"
             style={[
               styles.pen,
-              { opacity: penOpacity, transform: [{ translateX: penOffset }, { rotate: "38deg" }] },
+              {
+                opacity: penOpacity,
+                transform: [
+                  { translateX: penOffset },
+                  { rotate: penRotation },
+                ],
+              },
             ]}
           >
             <View style={styles.penBody} />
             <View style={styles.penBand} />
             <View style={styles.penNib} />
+            <Animated.View
+              style={[styles.nibGlow, { opacity: tipGlowOpacity }]}
+            />
           </Animated.View>
-          <Animated.View style={[styles.goldStroke, { width: underlineWidth }]} />
+          <Animated.View
+            style={[styles.goldStroke, { width: underlineWidth }]}
+          />
         </View>
-      </View>
-      <View style={styles.loadingTrack}>
-        <View style={styles.loadingLine} />
       </View>
     </View>
   );
@@ -102,7 +194,11 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: "#0800FF",
   },
-  brandStage: { width: "100%", alignItems: "center", justifyContent: "center" },
+  brandStage: {
+    width: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   halo: {
     position: "absolute",
     width: 260,
@@ -113,7 +209,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.8,
     shadowRadius: 34,
   },
-  wordCanvas: { width: 270, height: 126, justifyContent: "center", position: "relative" },
+  wordCanvas: {
+    width: 270,
+    height: 126,
+    justifyContent: "center",
+    position: "relative",
+  },
   revealWindow: {
     position: "absolute",
     right: 0,
@@ -171,6 +272,18 @@ const styles = StyleSheet.create({
     borderRightColor: "transparent",
     borderTopColor: "#E7B83D",
   },
+  nibGlow: {
+    position: "absolute",
+    bottom: 0,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#FFF2B2",
+    shadowColor: "#FFD76A",
+    shadowOpacity: 1,
+    shadowRadius: 9,
+    elevation: 6,
+  },
   goldStroke: {
     position: "absolute",
     right: 15,
@@ -183,13 +296,4 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 5,
   },
-  loadingTrack: {
-    width: 160,
-    height: 4,
-    borderRadius: 3,
-    marginTop: 44,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    overflow: "hidden",
-  },
-  loadingLine: { width: "100%", height: 4, borderRadius: 3, backgroundColor: "#FFFFFF" },
 });
