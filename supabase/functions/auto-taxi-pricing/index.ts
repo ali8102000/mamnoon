@@ -15,6 +15,56 @@ async function sha256HexJson(value: unknown): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value)));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+
+async function replayTaxiRequestIfPresent(
+  admin: any,
+  userClient: any,
+  userId: string,
+  requestKey: string,
+  payloadHash: string,
+  couponCode: string | null,
+): Promise<Response | null> {
+  const { data: existing, error: existingError } = await admin.from("service_requests")
+    .select("id,coupon_code,client_request_hash,coupon_discount,customer_payable,price_estimate,distance_km,duration_min,taxi_auto_percent")
+    .eq("customer_id", userId)
+    .eq("client_request_key", requestKey)
+    .maybeSingle();
+
+  if (existingError) {
+    console.error("[auto-taxi-pricing] idempotency lookup failed:", existingError.code || "unknown");
+    return json({ error: "تعذر التحقق من نتيجة إرسال الطلب. أعد المحاولة بنفس الطلب.", code: "IDEMPOTENCY_LOOKUP_FAILED" }, 503);
+  }
+  if (!existing) return null;
+  if (existing.client_request_hash !== payloadHash) {
+    return json({ error: "تم استخدام معرّف المحاولة مع بيانات طلب مختلفة.", code: "IDEMPOTENCY_KEY_REUSED" }, 409);
+  }
+
+  let replayCouponResult: any = null;
+  let couponWarning: string | null = null;
+  if (couponCode && !existing.coupon_code) {
+    const { data: applied, error: applyError } = await userClient.rpc("apply_coupon_to_existing_request", {
+      p_request_id: existing.id,
+      p_code: couponCode,
+    });
+    if (applyError) couponWarning = "تم إنشاء الطلب، لكن تعذّر تطبيق الكوبون. يمكنك متابعة الطلب دون الخصم.";
+    else replayCouponResult = applied;
+  }
+
+  return json({
+    requestId: existing.id,
+    distanceKm: Number(existing.distance_km),
+    durationMin: Number(existing.duration_min),
+    priceEstimate: Number(existing.price_estimate),
+    autoPercent: Number(existing.taxi_auto_percent ?? 0),
+    trafficPercent: 0,
+    demandPercent: 0,
+    routeSource: "idempotent_replay",
+    couponDiscount: Number(replayCouponResult?.discount ?? existing.coupon_discount ?? 0),
+    customerPayable: replayCouponResult?.payable ?? existing.customer_payable ?? null,
+    couponWarning,
+    replayed: true,
+  });
+}
 type Category = "economy" | "premium" | "luxury";
 type Point = { lat: number; lng: number };
 const names: Record<string,string> = {
@@ -184,6 +234,45 @@ Deno.serve(async (req) => {
     return json({ error: "يجب أن تكون نقطتا الانطلاق والوجهة داخل حدود العراق", code: "ROUTE_VALIDATION_FAILED" }, 400);
   }
   const isIntercity = fromGovernorate !== toGovernorate;
+  if (body.action !== "quote" && body.action !== "create") {
+    return json({ error: "نوع العملية غير مدعوم" }, 400);
+  }
+
+  const clientRequestId = body.action === "create" && body.clientRequestId != null
+    ? String(body.clientRequestId).trim().toLowerCase()
+    : null;
+  if (body.action === "create" && body.clientRequestId != null && !TAXI_REQUEST_IDEMPOTENCY_UUID.test(clientRequestId ?? "")) {
+    return json({ error: "معرّف محاولة الطلب غير صالح", code: "INVALID_IDEMPOTENCY_KEY" }, 400);
+  }
+  const couponCode = typeof body.couponCode === "string" && body.couponCode.trim()
+    ? body.couponCode.trim().toUpperCase()
+    : null;
+  const idempotencyPayloadHash = clientRequestId
+    ? await sha256HexJson({
+        customerId: user.id,
+        category,
+        pickup: { lat: Number(body.from.lat), lng: Number(body.from.lng) },
+        destination: { lat: Number(body.to.lat), lng: Number(body.to.lng) },
+        pickupText: String(body.pickupText || "موقع محدد على الخريطة").slice(0, 300),
+        destinationText: String(body.destinationText || "الوجهة المحددة على الخريطة").slice(0, 300),
+        notes: typeof body.notes === "string" ? body.notes.slice(0, 2000) : null,
+        tripType,
+        extraMinutes,
+        urgencyEnabled: body.urgencyEnabled === true,
+        couponCode,
+        suppliedPickupKey,
+        suppliedDestinationKey,
+        isIntercity,
+      })
+    : null;
+
+  if (clientRequestId && idempotencyPayloadHash) {
+    const replayResponse = await replayTaxiRequestIfPresent(
+      admin, userClient, user.id, clientRequestId, idempotencyPayloadHash, couponCode,
+    );
+    if (replayResponse) return replayResponse;
+  }
+
   let routeData: any;
   try {
     routeData = await route(body.from, body.to, admin);
@@ -291,19 +380,12 @@ Deno.serve(async (req) => {
   const urgencyAllowed=Boolean(quoteData.urgencyAllowed);
   const urgencyIsEnabled=Boolean(quoteData.urgencyEnabled);
   if(body.action==="quote") return json({...routed,priceEstimate,categoryPrices,currency:"IQD",vehicleCategory:category,peakPercent,regionalPercent,autoPercent:quotedAutoPercent,trafficPercent,demandPercent,trafficRatio,urgencyEnabled:urgencyIsEnabled,urgencyAllowed,urgencyPercent,governorateKey:fromGovernorate,fromGovernorateKey:fromGovernorate,toGovernorateKey:toGovernorate,isIntercity});
-  if(body.action!=="create") return json({error:"نوع العملية غير مدعوم"},400);
-  const clientRequestId = body.clientRequestId == null
-    ? null
-    : String(body.clientRequestId).trim().toLowerCase();
-  if (body.clientRequestId != null && !TAXI_REQUEST_IDEMPOTENCY_UUID.test(clientRequestId ?? "")) {
-    return json({ error: "معرّف محاولة الطلب غير صالح", code: "INVALID_IDEMPOTENCY_KEY" }, 400);
-  }
+  if (body.action !== "create") return json({ error: "نوع العملية غير مدعوم" }, 400);
   const expectedPrice=Number(body.expectedPriceEstimate);
   if(!Number.isSafeInteger(expectedPrice)||expectedPrice!==priceEstimate) {
     return json({error:"تغيّر السعر بعد آخر عرض. حدّث السعر وراجعه قبل إرسال الطلب.",code:"FARE_CHANGED",currentPrice:priceEstimate},409);
   }
   const governorate=fromGovernorate;
-  const couponCode=typeof body.couponCode==="string"&&body.couponCode.trim()?body.couponCode.trim().toUpperCase():null;
   if(couponCode) {
     const {data:preview,error:previewError}=await userClient.rpc("preview_my_coupon",{p_code:couponCode,p_amount:priceEstimate});
     const previewRow=Array.isArray(preview)?preview[0]:preview;
@@ -324,8 +406,8 @@ Deno.serve(async (req) => {
     regional_peak_percent:regionalPercent,
     taxi_urgency_enabled:urgencyPercent>0,taxi_urgency_percent:urgencyPercent,taxi_peak_percent:peakPercent
   };
-  const payloadHash = clientRequestId ? await sha256HexJson(insert) : null;
-  const requestInsert = clientRequestId
+  const payloadHash = idempotencyPayloadHash;
+  const requestInsert = clientRequestId && payloadHash
     ? { ...insert, client_request_key: clientRequestId, client_request_hash: payloadHash }
     : insert;
   const {data:created,error:createError}=await admin.from("service_requests").insert(requestInsert)
@@ -333,44 +415,10 @@ Deno.serve(async (req) => {
     .single();
 
   if (createError?.code === "23505" && clientRequestId && payloadHash) {
-    const { data: existing, error: existingError } = await admin.from("service_requests")
-      .select("id,coupon_code,client_request_hash,coupon_discount,customer_payable,price_estimate,distance_km,duration_min")
-      .eq("customer_id", user.id)
-      .eq("client_request_key", clientRequestId)
-      .maybeSingle();
-    if (existingError) {
-      console.error("[auto-taxi-pricing] idempotency lookup failed:", existingError.code || "unknown");
-      return json({ error: "تعذر التحقق من نتيجة إرسال الطلب. أعد المحاولة بنفس الطلب.", code: "IDEMPOTENCY_LOOKUP_FAILED" }, 503);
-    }
-    if (existing) {
-      if (existing.client_request_hash !== payloadHash) {
-        return json({ error: "تم استخدام معرّف المحاولة مع بيانات طلب مختلفة.", code: "IDEMPOTENCY_KEY_REUSED" }, 409);
-      }
-      let replayCouponResult: any = null;
-      let couponWarning: string | null = null;
-      if (couponCode && !existing.coupon_code) {
-        const { data: applied, error: applyError } = await userClient.rpc("apply_coupon_to_existing_request", {
-          p_request_id: existing.id,
-          p_code: couponCode,
-        });
-        if (applyError) couponWarning = "تم إنشاء الطلب، لكن تعذّر تطبيق الكوبون. يمكنك متابعة الطلب دون الخصم.";
-        else replayCouponResult = applied;
-      }
-      return json({
-        requestId: existing.id,
-        distanceKm: Number(existing.distance_km),
-        durationMin: Number(existing.duration_min),
-        priceEstimate: Number(existing.price_estimate),
-        autoPercent: quotedAutoPercent,
-        trafficPercent,
-        demandPercent,
-        routeSource: routed.routeSource,
-        couponDiscount: Number(replayCouponResult?.discount ?? existing.coupon_discount ?? 0),
-        customerPayable: replayCouponResult?.payable ?? existing.customer_payable ?? null,
-        couponWarning,
-        replayed: true,
-      });
-    }
+    const replayResponse = await replayTaxiRequestIfPresent(
+      admin, userClient, user.id, clientRequestId, payloadHash, couponCode,
+    );
+    if (replayResponse) return replayResponse;
   }
 
   if(createError||!created){console.error("[auto-taxi-pricing] request insert failed:",createError?.code||"unknown");return json({error:"سنصل إليك قريباً. تعذّر اعتماد الطريق والسعر النهائي، ولم نرسل الطلب."},400);}
