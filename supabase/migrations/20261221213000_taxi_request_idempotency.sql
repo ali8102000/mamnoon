@@ -16,25 +16,12 @@ BEGIN
       ADD CONSTRAINT service_requests_client_request_hash_pair
       CHECK (
         (client_request_key IS NULL AND client_request_hash IS NULL)
-        OR
-        (client_request_key IS NOT NULL AND client_request_hash IS NOT NULL AND client_request_hash ~ '^[0-9a-f]{64}
-      ) NOT VALID;
-  END IF;
-END
-$migration$;
-
-ALTER TABLE public.service_requests
-  VALIDATE CONSTRAINT service_requests_client_request_hash_pair;
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_service_requests_customer_client_request_key
-  ON public.service_requests (customer_id, client_request_key)
-  WHERE client_request_key IS NOT NULL;
-
-COMMENT ON COLUMN public.service_requests.client_request_key IS
-  'Client-generated UUID v4 reused only for retries of the same taxi request intent.';
-COMMENT ON COLUMN public.service_requests.client_request_hash IS
-  'SHA-256 of normalized taxi request payload; prevents reusing one key for changed request data.';
-)
+        OR (
+          client_request_key IS NOT NULL
+          AND client_request_hash IS NOT NULL
+          AND char_length(client_request_hash) = 64
+          AND client_request_hash !~ '[^0-9a-f]'
+        )
       ) NOT VALID;
   END IF;
 END
