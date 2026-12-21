@@ -141,6 +141,12 @@ jobs:
           NODE
           node -e "if(!process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY) throw new Error('Missing GitHub secret EXPO_PUBLIC_GOOGLE_MAPS_API_KEY'); console.log('Google Maps key is present (value hidden)')"
 
+      - name: Install ffmpeg for Android splash conversion
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y ffmpeg
+          command -v ffmpeg
+
       - name: Convert launch image to Android-compatible PNG
         run: |
           command -v ffmpeg >/dev/null || { echo 'ffmpeg is required on the GitHub runner'; exit 1; }
