@@ -18,7 +18,8 @@
     "test:live-road-routing": "node scripts/check-live-road-routing.mjs",
     "test:animated-splash": "node scripts/check-animated-splash.mjs",
     "test:live-tracking-map": "node scripts/check-live-tracking-map-ui.mjs",
-    "test:customer-trip-privacy-brand": "node scripts/check-customer-trip-privacy-and-brand.mjs"
+    "test:customer-trip-privacy-brand": "node scripts/check-customer-trip-privacy-and-brand.mjs",
+    "test:urgency-admin-pricing": "node scripts/check-urgency-admin-pricing.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/tajawal": "0.4.1",

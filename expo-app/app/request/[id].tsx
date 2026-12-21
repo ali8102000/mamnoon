@@ -509,7 +509,6 @@ export default function RequestDetail() {
   const [cancelReason, setCancelReason] = useState("");
   const [cancelOtherReason, setCancelOtherReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
-  const [urgentSearchBusy, setUrgentSearchBusy] = useState(false);
   const [cancelError, setCancelError] = useState("");
   const [showReportForm, setShowReportForm] = useState(false);
   const [reportReason, setReportReason] = useState("مشكلة أثناء الرحلة أو الخدمة");
@@ -526,6 +525,7 @@ export default function RequestDetail() {
   const [searchSweepRadius, setSearchSweepRadius] = useState(180);
   const [nearbyProviderPins, setNearbyProviderPins] = useState<Array<{ pin_id: string; lat: number; lng: number; heading: number | null; model_type: string }>>([]);
   const [urgencyAllowed, setUrgencyAllowed] = useState(false);
+  const [urgencyAdminPercent, setUrgencyAdminPercent] = useState(0);
   const [urgencyBusy, setUrgencyBusy] = useState(false);
 
   const [retryPriceIncrease, setRetryPriceIncrease] = useState("0");
@@ -707,7 +707,9 @@ export default function RequestDetail() {
       const { data, error } = await (supabase as any).from("taxi_pricing_controls")
         .select("urgency_enabled,urgency_max_percent").eq("governorate_key","all").maybeSingle();
       if (!active || error) return;
-      setUrgencyAllowed(Boolean(data?.urgency_enabled) && Number(data?.urgency_max_percent) > 0);
+      const adminPercent = Number(data?.urgency_max_percent ?? 0);
+      setUrgencyAdminPercent(adminPercent);
+      setUrgencyAllowed(Boolean(data?.urgency_enabled) && adminPercent > 0);
     })();
     return () => { active = false; };
   }, []);
@@ -724,7 +726,7 @@ export default function RequestDetail() {
     const { data, error } = await (supabase as any)
       .from("service_requests")
       .select(
-        "id, provider_id, provider_role, customer_id, status, type, pickup_text, dest_text, price_estimate, customer_payable, payment_method, customer_price, pricing_mode, work_hours, work_description, workers_count, taxi_urgency_enabled, taxi_urgency_percent, service_urgency_enabled, large_vehicle_urgency_enabled, services(name_ar, slug), service_id, pickup_lat, pickup_lng, dest_lat, dest_lng, vehicle_category, vehicle_type, notes, attachment_path, created_at, searching_started_at, provider_arrived_at, cancellation_reason, distance_km, urgency_base_price, urgency_multiplier, urgency_percent, urgency_amount, staffing_search_paused_at, cash_change_iqd, coupon_discount",
+        "id, provider_id, provider_role, customer_id, status, type, pickup_text, dest_text, price_estimate, customer_payable, payment_method, customer_price, pricing_mode, work_hours, work_description, workers_count, taxi_urgency_enabled, taxi_urgency_percent, service_urgency_enabled, large_vehicle_urgency_enabled, services(name_ar, slug), service_id, pickup_lat, pickup_lng, dest_lat, dest_lng, vehicle_category, vehicle_type, notes, attachment_path, created_at, searching_started_at, provider_arrived_at, cancellation_reason, distance_km, urgency_base_price, urgency_multiplier, urgency_percent, urgency_amount, staffing_search_paused_at, cash_change_iqd, coupon_id, coupon_discount",
       )
       .eq("id", id)
       .maybeSingle();
@@ -1994,7 +1996,9 @@ export default function RequestDetail() {
       await loadRequest();
     } catch (error: any) {
       const message = String(error?.message ?? "");
-      if (message.includes("urgency_only_available_while_searching")) {
+      if (message.includes("urgency_disabled_by_admin")) {
+        Alert.alert("الاستعجال متوقف", "الإدارة لم تفعّل الاستعجال حالياً أو نسبة الزيادة تساوي صفراً.");
+      } else if (message.includes("urgency_only_available_while_searching")) {
         await loadRequest();
         Alert.alert("تغيّرت حالة الطلب", "لم يعد الطلب قيد البحث، لذلك لم يتم رفع السعر. حدّثنا حالة الطلب.");
       } else {
@@ -2024,8 +2028,38 @@ export default function RequestDetail() {
 
   function handleRequestUrgencyPress() {
     const currentMultiplier = Number(request?.urgency_multiplier ?? 1);
-    if (currentMultiplier <= 1) void applyRequestUrgency(2);
-    else if (currentMultiplier === 2) void applyRequestUrgency(3);
+    if (currentMultiplier <= 1) {
+      void applyRequestUrgency(2);
+      return;
+    }
+    if (currentMultiplier !== 2 || !request) return;
+
+    const basePrice = Number(
+      (request as any).urgency_base_price ??
+      (request.type === "taxi" && request.vehicle_category !== "large"
+        ? request.price_estimate
+        : request.customer_price),
+    );
+    if (!Number.isFinite(basePrice) || basePrice <= 0 || urgencyAdminPercent <= 0) {
+      Alert.alert("تعذر حساب الأجرة", "ما قدرنا نحدد السعر الجديد حالياً. حدّث الطلب وحاول مرة ثانية.");
+      return;
+    }
+
+    const finalTierPercent = Math.min(300, Math.max(0, urgencyAdminPercent * 3));
+    const grossPrice = Math.round((basePrice * (1 + finalTierPercent / 100)) / 250) * 250;
+    const discount = (request as any).coupon_id ? Number((request as any).coupon_discount ?? 0) : 0;
+    const finalPrice = Math.max(grossPrice - discount, 0);
+    const formattedPrice = Math.round(finalPrice).toLocaleString("en");
+
+    Alert.alert(
+      "تأكيد تعديل الأجرة",
+      `الأجرة بعد الموافقة راح تصير ${formattedPrice} دينار عراقي. توافق؟`,
+      [
+        { text: "لا، إبقاء السعر الحالي", style: "cancel" },
+        { text: `نعم، أوافق على ${formattedPrice} دينار`, onPress: () => void applyRequestUrgency(3) },
+      ],
+      { cancelable: true },
+    );
   }
 
   async function submitUserReport() {
@@ -2298,46 +2332,20 @@ export default function RequestDetail() {
                   </Text>
                   <TouchableOpacity
                     activeOpacity={0.88}
-                    disabled={urgentSearchBusy || Boolean(request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled)}
-                    onPress={async () => {
-                      if (!request || urgentSearchBusy) return;
-                      setUrgentSearchBusy(true);
-                      const urgencyField = request.type === "taxi"
-                        ? request.vehicle_category === "large" ? "large_vehicle_urgency_enabled" : "taxi_urgency_enabled"
-                        : "service_urgency_enabled";
-                      try {
-                        if (!["pending", "searching"].includes(request.status) || request.provider_id) {
-                          throw new Error("urgency_only_available_while_searching");
-                        }
-                        const { data: updatedRequest, error } = await (supabase as any)
-                          .from("service_requests")
-                          .update({ [urgencyField]: true })
-                          .eq("id", request.id)
-                          .eq("customer_id", user?.id)
-                          .in("status", ["pending", "searching"])
-                          .is("provider_id", null)
-                          .select("id")
-                          .maybeSingle();
-                        if (error) throw error;
-                        if (!updatedRequest) throw new Error("urgency_only_available_while_searching");
-                        await loadRequest();
-                        Alert.alert("تم تفعيل الاستعجال", "تم تحديث طلبك بعلامة الاستعجال.");
-                      } catch (error: any) {
-                        const message = String(error?.message ?? "");
-                        Alert.alert(
-                          "تعذر تفعيل الاستعجال",
-                          message.includes("urgency_only_available_while_searching")
-                            ? "ما نكدر نفعّل الاستعجال بعد قبول الطلب أو انتهاء البحث."
-                            : "صار خلل مؤقت. حاول مرة ثانية.",
-                        );
-                      } finally {
-                        setUrgentSearchBusy(false);
-                      }
-                    }}
-                    style={[styles.customerUrgentButton, (urgentSearchBusy || request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) && { opacity: 0.58 }]}
+                    disabled={urgencyBusy || !urgencyAllowed || Number(request.urgency_multiplier ?? 1) >= 3}
+                    onPress={handleRequestUrgencyPress}
+                    style={[styles.customerUrgentButton, (urgencyBusy || !urgencyAllowed || Number(request.urgency_multiplier ?? 1) >= 3) && { opacity: 0.58 }]}
                   >
                     <Text style={styles.customerUrgentButtonText}>
-                      {urgentSearchBusy ? "جارٍ التفعيل…" : (request.taxi_urgency_enabled || request.service_urgency_enabled || request.large_vehicle_urgency_enabled) ? "الطلب مستعجل" : "أنا مستعجل كثيراً"}
+                      {urgencyBusy
+                        ? "جارٍ تطبيق نسبة الاستعجال..."
+                        : !urgencyAllowed
+                          ? "الاستعجال غير متاح حالياً"
+                          : Number(request.urgency_multiplier ?? 1) === 1
+                            ? "أنا مستعجل كثيراً"
+                            : Number(request.urgency_multiplier ?? 1) === 2
+                              ? "زيادة الاستعجال"
+                              : "تم تفعيل الاستعجال"}
                     </Text>
                   </TouchableOpacity>
                   <View style={styles.customerTripDetails}>
@@ -2580,39 +2588,7 @@ export default function RequestDetail() {
                 ><Text style={{ color: "#FFFFFF", fontWeight: "900", textAlign: "center" }}>البحث عن الفنيين الباقين ({remainingPeopleCount})</Text></TouchableOpacity>
               </View>
             )}
-            {urgencyAllowed && Number(request.customer_price ?? request.price_estimate ?? 0) > 0 && (
-              <View style={{ width: "100%", marginTop: 8, alignItems: "stretch" }}>
-                <TouchableOpacity
-                  disabled={urgencyBusy || Number(request.urgency_multiplier ?? 1) >= 3}
-                  onPress={handleRequestUrgencyPress}
-                  style={{
-                    minHeight: 42,
-                    paddingHorizontal: 14,
-                    paddingVertical: 9,
-                    borderRadius: 11,
-                    borderWidth: 1,
-                    borderColor: Number(request.urgency_multiplier ?? 1) > 1 ? palette.success : palette.gold,
-                    backgroundColor: Number(request.urgency_multiplier ?? 1) > 1 ? palette.goldSoft : palette.surface,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    opacity: urgencyBusy || Number(request.urgency_multiplier ?? 1) >= 3 ? 0.65 : 1,
-                  }}
-                >
-                  <Text style={{ color: palette.ink, fontSize: 13, fontWeight: "900" }}>
-                    {urgencyBusy ? "جارٍ تحديث السعر..." : Number(request.urgency_multiplier ?? 1) === 1 ? "رفع السعر" : Number(request.urgency_multiplier ?? 1) === 2 ? "رفع السعر مرة ثانية" : "تم رفع السعر"}
-                  </Text>
-                </TouchableOpacity>
-                {Number(request.urgency_multiplier ?? 1) > 1 && (
-                  <TouchableOpacity
-                    disabled={urgencyBusy}
-                    onPress={() => void cancelRequestUrgency()}
-                    style={{ alignSelf: "flex-end", paddingHorizontal: 10, paddingVertical: 7, marginTop: 3, opacity: urgencyBusy ? 0.5 : 1 }}
-                  >
-                    <Text style={{ color: palette.danger, fontSize: 11, fontWeight: "800" }}>إلغاء الرفع</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
+
           </View>
         )}
         {isCustomer && request.status === "cancelled" && request.payment_method === "zaincash" && (

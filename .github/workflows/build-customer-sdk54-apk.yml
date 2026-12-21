@@ -63,6 +63,12 @@ jobs:
           npm install --global yarn@1.22.22
           yarn install --frozen-lockfile
 
+      - name: Install ffmpeg for Android splash conversion
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y ffmpeg
+          command -v ffmpeg
+
       - name: Prepare Expo splash PNG before config validation
         run: |
           command -v ffmpeg >/dev/null || { echo 'ffmpeg is required on the GitHub runner'; exit 1; }
