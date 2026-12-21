@@ -21,7 +21,7 @@ const checks = [
   ["service requests identify the technician and requested service", source.includes("البحث عن أقرب فني") && source.includes("request.services?.name_ar")],
   ["normal taxi requests identify the driver", source.includes('"البحث عن أقرب سائق"')],
   ["large vehicle requests identify the carrier", source.includes('"البحث عن أقرب ناقل"') && source.includes('"ناقل حمولة"')],
-  ["urgent search action remains connected to the request", source.includes("setUrgentSearchBusy(true)") && source.includes("service_urgency_enabled")],
+  ["urgent search action remains connected to the request", source.includes("handleRequestUrgencyPress") && source.includes("applyRequestUrgency(2)") && source.includes("apply_request_urgency")],
   ["live nearby-provider pins remain connected", source.includes("nearbyProviderPins.length") && source.includes("find_nearby_provider_map_pins")],
 ];
 
