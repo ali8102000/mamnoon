@@ -13,6 +13,7 @@ const [
   taxiRequestFunction,
   taxiRequestScreen,
   taxiIdempotencyMigration,
+  supabaseEdgeCheckWorkflow,
   dispatchIsolation,
   workerOfferAcceptance,
   specialtyVisibility,
@@ -28,6 +29,7 @@ const [
   read("../../supabase/functions/auto-taxi-pricing/index.ts"),
   read("../../expo-app/app/request/new.tsx"),
   read("../../supabase/migrations/20261221213000_taxi_request_idempotency.sql"),
+  read("../../.github/workflows/supabase-edge-function-check.yml"),
   read("../../supabase/migrations/20261127052529_role_isolation_dispatch_v1.sql"),
   read("../../supabase/migrations/20261201131505_fix_worker_offer_acceptance_provider_role_check.sql"),
   read("../../supabase/migrations/20261115013510_enforce_exact_worker_specialty_visibility_and_acceptance.sql"),
@@ -66,6 +68,12 @@ assert.match(taxiRequestScreen, /getTaxiRequestIdempotencyRecord\(savedIdempoten
 assert.match(taxiRequestScreen, /clientRequestId: idempotencyRecord\.key/);
 assert.match(taxiRequestFunction, /client_request_key: clientRequestId/);
 assert.match(taxiRequestFunction, /client_request_hash: payloadHash/);
+assert.match(supabaseEdgeCheckWorkflow, /supabase\/functions\/auto-taxi-pricing\/index\.ts/);
+const clientIntentBlock = taxiRequestScreen.slice(
+  taxiRequestScreen.indexOf("const taxiRequestIntent"),
+  taxiRequestScreen.indexOf("const idempotencyRecord"),
+);
+assert.doesNotMatch(clientIntentBlock, /expectedPriceEstimate/);
 assert.match(taxiRequestFunction, /IDEMPOTENCY_KEY_REUSED/);
 assert.ok(
   taxiRequestFunction.indexOf("if (clientRequestId && idempotencyPayloadHash)") <
