@@ -6,7 +6,7 @@ const checks = [
   ["uses an animated native bottom sheet", source.includes("RNAnimated.spring") && source.includes("customerSearchSheetHeight")],
   ["shows clear bundled treasure-map artwork without a magnifier or blur", (() => {
     const mapStart = source.indexOf("function SearchingMapArtwork()");
-    const mapEnd = source.indexOf("\\ntype Coordinates", mapStart);
+    const mapEnd = source.indexOf("\ntype Coordinates", mapStart);
     const mapArtwork = source.slice(mapStart, mapEnd);
     return mapStart >= 0 && mapEnd > mapStart
       && mapArtwork.includes("source={{ uri: TREASURE_MAP_IMAGE }}")
