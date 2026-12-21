@@ -52,6 +52,7 @@ import service_gardener from "../../assets/services/gardener.jpg";
 import service_internet_install from "../../assets/services/internet_install.jpg";
 import service_phone_repair from "../../assets/services/phone_repair.jpg";
 import service_security_cameras from "../../assets/services/security_cameras.jpg";
+import { TREASURE_MAP_IMAGE } from "../../assets/treasure-map-image";
 import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
@@ -72,10 +73,10 @@ function AnimatedSearchLens() {
   const sweepStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   return <View style={{ width: 88, height: 88, alignItems: "center", justifyContent: "center" }}>
-    <Animated.View style={[{ position: "absolute", width: 82, height: 82, borderRadius: 41, borderWidth: 1.5, borderColor: "#8B7CF6", backgroundColor: "#8B7CF615" }, pulseStyle]} />
-    <View style={{ position: "absolute", width: 62, height: 62, borderRadius: 31, borderWidth: 1, borderColor: "#B8B0F5", backgroundColor: "#8B7CF620" }} />
-    <Animated.View style={[{ position: "absolute", width: 62, height: 62, alignItems: "center" }, sweepStyle]}><View style={{ width: 2, height: 30, borderRadius: 2, backgroundColor: "#7566D8" }} /></Animated.View>
-    <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", borderWidth: 3, borderColor: "#7566D8", alignItems: "center", justifyContent: "center", elevation: 4 }}><Text style={{ fontSize: 23, color: "#5142B8" }}>⌕</Text></View>
+    <Animated.View style={[{ position: "absolute", width: 82, height: 82, borderRadius: 41, borderWidth: 1.5, borderColor: "#087A5B", backgroundColor: "#087A5B15" }, pulseStyle]} />
+    <View style={{ position: "absolute", width: 62, height: 62, borderRadius: 31, borderWidth: 1, borderColor: "#35B58A", backgroundColor: "#087A5B20" }} />
+    <Animated.View style={[{ position: "absolute", width: 62, height: 62, alignItems: "center" }, sweepStyle]}><View style={{ width: 2, height: 30, borderRadius: 2, backgroundColor: "#065B45" }} /></Animated.View>
+    <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", borderWidth: 3, borderColor: "#065B45", alignItems: "center", justifyContent: "center", elevation: 4 }}><Text style={{ fontSize: 23, color: "#064E3B" }}>⌕</Text></View>
     <View style={{ position: "absolute", right: 8, bottom: 8, width: 12, height: 12, borderRadius: 6, backgroundColor: "#20A879", borderWidth: 2, borderColor: "#FFFFFF" }} />
   </View>;
 }
@@ -154,51 +155,18 @@ function SearchingMapArtwork() {
     ],
   }));
   return (
-    <View style={{ width: "100%", height: 238, alignItems: "center", justifyContent: "center" }}>
-      <Svg width="100%" height={226} viewBox="0 0 330 226">
-        <SvgDefs>
-          <SvgLinearGradient id="searchMapPaper" x1="0%" y1="0%" x2="100%" y2="100%">
-            <SvgStop offset="0%" stopColor="#F8EBCB" /><SvgStop offset="48%" stopColor="#E8D2A6" /><SvgStop offset="100%" stopColor="#C9A978" />
-          </SvgLinearGradient>
-          <SvgLinearGradient id="searchMapEdge" x1="0%" y1="0%" x2="0%" y2="100%">
-            <SvgStop offset="0%" stopColor="#F6E7C2" /><SvgStop offset="50%" stopColor="#C49A61" /><SvgStop offset="100%" stopColor="#F2DDB2" />
-          </SvgLinearGradient>
-          <SvgLinearGradient id="searchLensGlass" x1="0%" y1="0%" x2="100%" y2="100%">
-            <SvgStop offset="0%" stopColor="#FFFFFF" stopOpacity="0.78" /><SvgStop offset="45%" stopColor="#B9D8D1" stopOpacity="0.38" /><SvgStop offset="100%" stopColor="#527A72" stopOpacity="0.58" />
-          </SvgLinearGradient>
-          <SvgLinearGradient id="searchLensMetal" x1="0%" y1="0%" x2="100%" y2="100%">
-            <SvgStop offset="0%" stopColor="#F8E8C4" /><SvgStop offset="35%" stopColor="#75502E" /><SvgStop offset="70%" stopColor="#38271D" /><SvgStop offset="100%" stopColor="#A77A45" />
-          </SvgLinearGradient>
-        </SvgDefs>
-        <SvgEllipse cx="165" cy="211" rx="143" ry="8" fill="#4A3825" opacity={0.18} />
-        <SvgPath d="M26 22Q18 8 34 12L292 12Q310 8 304 28L307 188Q315 207 296 205L34 205Q15 210 22 188Z" fill="#76512F" opacity={0.22} />
-        <SvgPath d="M24 19Q16 3 34 8L296 8Q313 5 306 25L309 190Q315 210 294 207L35 207Q14 211 20 188Z" fill="url(#searchMapPaper)" stroke="#8D673D" strokeWidth={2.2} />
-        <SvgPath d="M29 25L301 25L301 190L29 190Z" fill="none" stroke="#8C6237" strokeWidth={2.2} />
-        <SvgPath d="M35 31L295 31L295 184L35 184Z" fill="none" stroke="#B18A59" strokeWidth={1} />
-        <SvgPath d="M25 18Q35 30 30 48L24 74Q35 87 25 105L29 132Q18 149 27 169L22 190M305 18Q295 31 303 49L308 76Q297 93 307 111L301 140Q312 158 303 174L309 193" fill="none" stroke="#B68D58" strokeWidth={3} opacity={0.75} />
-        <SvgPath d="M47 54Q73 36 94 52T139 49T184 55T229 48T282 53M43 143Q72 128 97 142T148 139T197 145T248 136T286 143" fill="none" stroke="#B99A6C" strokeWidth={1.5} opacity={0.8} />
-        <SvgPath d="M66 90L81 72L97 82L112 68L126 87L113 101L94 98L82 111Z M184 76L202 59L218 67L231 55L247 75L231 91L211 87L198 99Z M143 151L157 133L172 143L188 128L203 147L190 162L169 158Z" fill="#C4A77A" stroke="#94734B" strokeWidth={1.6} />
-        <SvgPath d="M50 117Q78 101 105 118T160 119T215 114T275 118M60 166Q85 151 109 165T158 164T208 168T271 160" fill="none" stroke="#A88A5D" strokeWidth={1.5} />
-        <SvgPath d="M74 126C105 104 133 109 156 126S205 150 238 117" fill="none" stroke="#8B342B" strokeWidth={2.4} strokeDasharray="6 6" strokeLinecap="round" />
-        <SvgPath d="M231 107L245 121M245 107L231 121" stroke="#9E2927" strokeWidth={4} strokeLinecap="round" />
-        <SvgPath d="M54 43L60 31L66 43M60 31V59M49 48L60 40L71 48" fill="none" stroke="#6E5739" strokeWidth={1.7} />
-        <SvgPath d="M263 157L263 177M253 167L273 167M256 160L270 174M270 160L256 174" stroke="#765C3B" strokeWidth={1.5} />
-        <SvgPath d="M145 41Q151 27 158 41L155 49L148 49Z M153 41L153 30M146 35L160 35" fill="none" stroke="#80603A" strokeWidth={1.5} />
-        <SvgRect x="8" y="12" width="22" height="188" rx="10" fill="url(#searchMapEdge)" stroke="#A77B48" strokeWidth={1.4} />
-        <SvgRect x="300" y="12" width="22" height="188" rx="10" fill="url(#searchMapEdge)" stroke="#A77B48" strokeWidth={1.4} />
-        <SvgPath d="M12 28Q22 21 27 31M12 181Q22 173 27 183M303 31Q312 22 318 32M303 181Q312 173 318 183" fill="none" stroke="#F9E8C2" strokeWidth={2.2} opacity={0.8} />
-      </Svg>
-      <Animated.View style={[{ position: "absolute", width: 126, height: 126, top: 46, left: "50%", marginLeft: -63, alignItems: "center", justifyContent: "center" }, lensStyle]}>
-        <Svg width={126} height={126} viewBox="0 0 126 126">
-          <SvgEllipse cx="57" cy="57" rx="44" ry="44" fill="#231A12" opacity={0.2} />
-          <SvgCircle cx="52" cy="49" r="40" fill="#33271C" stroke="url(#searchLensMetal)" strokeWidth={9} />
-          <SvgCircle cx="52" cy="49" r="34" fill="url(#searchLensGlass)" stroke="#E8D9B7" strokeWidth={2} />
-          <SvgPath d="M25 35C37 18 59 14 75 28" stroke="#FFFFFF" strokeWidth={4} strokeLinecap="round" opacity={0.85} fill="none" />
-          <SvgPath d="M29 57Q49 43 72 56" stroke="#FFFFFF" strokeWidth={1.4} opacity={0.38} fill="none" />
-          <SvgPath d="M78 78L111 111" stroke="#241A13" strokeWidth={19} strokeLinecap="round" />
-          <SvgPath d="M76 76L109 109" stroke="url(#searchLensMetal)" strokeWidth={14} strokeLinecap="round" />
-          <SvgPath d="M81 81L105 105" stroke="#E6C99A" strokeWidth={2.2} strokeLinecap="round" opacity={0.7} />
-        </Svg>
+    <View style={{ width: "100%", height: 238, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+      <Image
+        source={{ uri: TREASURE_MAP_IMAGE }}
+        resizeMode="contain"
+        style={{ width: "100%", height: 238 }}
+        accessible
+        accessibilityLabel="خريطة كنز ثابتة بمخطوطة ومسار بحث"
+      />
+      <Animated.View style={[{ position: "absolute", left: "50%", top: "50%", width: 58, height: 58, marginLeft: -29, marginTop: -29, alignItems: "center", justifyContent: "center" }, lensStyle]}>
+        <View style={{ width: 54, height: 54, borderRadius: 27, borderWidth: 4, borderColor: "#087A5B", backgroundColor: "#BDE9D9AA", elevation: 5, shadowColor: "#064E3B", shadowOpacity: 0.28, shadowRadius: 7, shadowOffset: { width: 0, height: 3 } }} />
+        <View style={{ position: "absolute", width: 9, height: 31, borderRadius: 5, right: -3, bottom: -22, backgroundColor: "#76502E", borderWidth: 1, borderColor: "#D8B77D", transform: [{ rotate: "-12deg" }] }} />
+        <View style={{ position: "absolute", top: 8, left: 11, width: 15, height: 4, borderRadius: 2, backgroundColor: "#FFFFFFAA", transform: [{ rotate: "-35deg" }] }} />
       </Animated.View>
     </View>
   );
@@ -2204,8 +2172,8 @@ export default function RequestDetail() {
           >
             {searchingMapMode && request.pickup_lat != null && request.pickup_lng != null && (
               <>
-                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={searchSweepRadius} fillColor="#7566D814" strokeColor="#7566D866" strokeWidth={1.5} />
-                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={2600} fillColor="#7566D80A" strokeColor="#7566D855" strokeWidth={1} />
+                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={searchSweepRadius} fillColor="#065B4514" strokeColor="#065B4566" strokeWidth={1.5} />
+                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={2600} fillColor="#065B450A" strokeColor="#065B4555" strokeWidth={1} />
               </>
             )}
             {visibleRoadRoute.points.length > 1 && (
