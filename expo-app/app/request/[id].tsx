@@ -139,16 +139,53 @@ const SERVICE_IMAGES: Record<string, number> = {
 }
 
 function SearchingMapArtwork() {
+  const rotation = useSharedValue(0);
+  useEffect(() => {
+    rotation.value = withRepeat(
+      withTiming(360, { duration: 12000, easing: Easing.linear }),
+      -1,
+      false,
+    );
+    return () => { rotation.value = 0; };
+  }, [rotation]);
+  const lensStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotation.value}deg` }],
+  }));
   return (
     <View style={{ width: "100%", height: 238, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
       <Image
-        source={{ uri: TREASURE_MAP_IMAGE }}
+        source={require("../../assets/treasure-map-search.webp")}
         resizeMode="contain"
         fadeDuration={0}
-        style={{ width: "100%", height: 238, opacity: 1 }}
+        style={{ width: "100%", height: 238 }}
         accessible
-        accessibilityLabel="خريطة كنز واضحة بمخطوطة ومسار بحث دون عدسة أو تشويش"
+        accessibilityLabel="خريطة كنز واضحة بمسار ثابت ونقطتي الانطلاق والوصول"
       />
+      <Animated.View
+        style={[
+          {
+            position: "absolute",
+            left: "58%",
+            top: "38%",
+            width: 104,
+            height: 70,
+            marginLeft: -52,
+            marginTop: -35,
+            alignItems: "center",
+            justifyContent: "center",
+          },
+          lensStyle,
+        ]}
+      >
+        <Image
+          source={require("../../assets/search-lens-gold.webp")}
+          resizeMode="contain"
+          fadeDuration={0}
+          style={{ width: 104, height: 70 }}
+          accessible
+          accessibilityLabel="عدسة مكبرة ذهبية تدور في مكانها"
+        />
+      </Animated.View>
     </View>
   );
 }
