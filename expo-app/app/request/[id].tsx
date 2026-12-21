@@ -73,10 +73,10 @@ function AnimatedSearchLens() {
   const sweepStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   return <View style={{ width: 88, height: 88, alignItems: "center", justifyContent: "center" }}>
-    <Animated.View style={[{ position: "absolute", width: 82, height: 82, borderRadius: 41, borderWidth: 1.5, borderColor: "#8B7CF6", backgroundColor: "#8B7CF615" }, pulseStyle]} />
-    <View style={{ position: "absolute", width: 62, height: 62, borderRadius: 31, borderWidth: 1, borderColor: "#B8B0F5", backgroundColor: "#8B7CF620" }} />
-    <Animated.View style={[{ position: "absolute", width: 62, height: 62, alignItems: "center" }, sweepStyle]}><View style={{ width: 2, height: 30, borderRadius: 2, backgroundColor: "#7566D8" }} /></Animated.View>
-    <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", borderWidth: 3, borderColor: "#7566D8", alignItems: "center", justifyContent: "center", elevation: 4 }}><Text style={{ fontSize: 23, color: "#5142B8" }}>⌕</Text></View>
+    <Animated.View style={[{ position: "absolute", width: 82, height: 82, borderRadius: 41, borderWidth: 1.5, borderColor: "#087A5B", backgroundColor: "#087A5B15" }, pulseStyle]} />
+    <View style={{ position: "absolute", width: 62, height: 62, borderRadius: 31, borderWidth: 1, borderColor: "#35B58A", backgroundColor: "#087A5B20" }} />
+    <Animated.View style={[{ position: "absolute", width: 62, height: 62, alignItems: "center" }, sweepStyle]}><View style={{ width: 2, height: 30, borderRadius: 2, backgroundColor: "#065B45" }} /></Animated.View>
+    <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", borderWidth: 3, borderColor: "#065B45", alignItems: "center", justifyContent: "center", elevation: 4 }}><Text style={{ fontSize: 23, color: "#064E3B" }}>⌕</Text></View>
     <View style={{ position: "absolute", right: 8, bottom: 8, width: 12, height: 12, borderRadius: 6, backgroundColor: "#20A879", borderWidth: 2, borderColor: "#FFFFFF" }} />
   </View>;
 }
@@ -2172,8 +2172,8 @@ export default function RequestDetail() {
           >
             {searchingMapMode && request.pickup_lat != null && request.pickup_lng != null && (
               <>
-                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={searchSweepRadius} fillColor="#7566D814" strokeColor="#7566D866" strokeWidth={1.5} />
-                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={2600} fillColor="#7566D80A" strokeColor="#7566D855" strokeWidth={1} />
+                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={searchSweepRadius} fillColor="#065B4514" strokeColor="#065B4566" strokeWidth={1.5} />
+                <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={2600} fillColor="#065B450A" strokeColor="#065B4555" strokeWidth={1} />
               </>
             )}
             {visibleRoadRoute.points.length > 1 && (
