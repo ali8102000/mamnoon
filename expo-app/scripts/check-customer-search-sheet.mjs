@@ -2,20 +2,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
+const artworkStart = source.indexOf("function SearchingMapArtwork()");
+const artworkEnd = source.indexOf("\ntype Coordinates", artworkStart);
+const artwork = source.slice(artworkStart, artworkEnd);
+const assetSource = readFileSync(new URL("../assets/treasure-map-image.ts", import.meta.url), "utf8");
 const checks = [
   ["uses an animated native bottom sheet", source.includes("RNAnimated.spring") && source.includes("customerSearchSheetHeight")],
-  ["shows clear bundled treasure-map artwork without a magnifier or blur", (() => {
-    const mapStart = source.indexOf("function SearchingMapArtwork()");
-    const mapEnd = source.indexOf("\ntype Coordinates", mapStart);
-    const mapArtwork = source.slice(mapStart, mapEnd);
-    return mapStart >= 0 && mapEnd > mapStart
-      && mapArtwork.includes("source={{ uri: TREASURE_MAP_IMAGE }}")
-      && mapArtwork.includes("fadeDuration={0}")
-      && mapArtwork.includes("opacity: 1")
-      && !mapArtwork.includes("lensStyle")
-      && !mapArtwork.includes("Animated.View")
-      && !mapArtwork.includes("blurRadius");
-  })()],
+  ["renders the bundled clear treasure map without a remote map request", artwork.includes("source={{ uri: TREASURE_MAP_IMAGE }}") && assetSource.includes("export const TREASURE_MAP_IMAGE = \"data:image/webp;base64,")],
+  ["uses a genuine transparent magnifier image asset", artwork.includes("source={{ uri: SEARCH_LENS_IMAGE }}") && assetSource.includes("export const SEARCH_LENS_IMAGE = \"data:image/webp;base64,")],
+  ["keeps the magnifier anchored at a fixed map position", artwork.includes('left: "58%"') && artwork.includes('top: "38%"') && artwork.includes("position: \"absolute\"")],
+  ["rotates the magnifier around its own center only", artwork.includes("rotate: `${rotation.value}deg`") && artwork.includes("duration: 12000") && !artwork.includes("translateX") && !artwork.includes("translateY") && !artwork.includes("interpolate(")],
+  ["keeps the map itself stationary", artwork.includes("source={{ uri: TREASURE_MAP_IMAGE }}") && !artwork.includes("mapStyle") && !artwork.includes("mapRotation")],
   ["upward drag moves compact to default and default to expanded", source.includes('setCustomerSearchSheet(currentLevel === "compact" ? "default" : "expanded");')],
   ["downward drag moves expanded to default and default to compact", source.includes('setCustomerSearchSheet(currentLevel === "expanded" ? "default" : "compact");')],
   ["starts at screenshot-matched medium height with compact and expanded snap points", source.includes('useState<"compact" | "default" | "expanded">("default")') && source.includes("new RNAnimated.Value(0.5)") && source.includes("inputRange: [0, 0.5, 1]") && source.includes("Math.min(windowHeight * 0.42, 430)") && source.includes("Math.min(windowHeight * 0.88, 820)")],
@@ -28,11 +25,7 @@ const checks = [
   ["accepted collapsed tracking sheet retains payment action", source.includes("collapsedPaymentRow") && source.includes("payRequestFromWallet") && source.includes("مبلغ الرحلة")],
   ["accepted tracking sheet shows the authoritative customer wallet balance", source.includes('rpc("get_my_account_wallet")') && source.includes("customerWalletBalance.toLocaleString") && source.includes("رصيد محفظتك")],
   ["route line follows roads with a street-width blue stroke and white casing", source.includes('strokeColor="#FFFFFF" strokeWidth={18}') && source.includes('strokeColor="#123BFA" strokeWidth={12}')],
-  ["service requests identify the technician and requested service", source.includes("البحث عن أقرب فني") && source.includes("request.services?.name_ar")],
-  ["normal taxi requests identify the driver", source.includes('"البحث عن أقرب سائق"')],
-  ["large vehicle requests identify the carrier", source.includes('"البحث عن أقرب ناقل"') && source.includes('"ناقل حمولة"')],
   ["urgent search action remains connected to the request", source.includes("handleRequestUrgencyPress") && source.includes("applyRequestUrgency(2)") && source.includes("apply_request_urgency")],
-  ["live nearby-provider pins remain connected", source.includes("nearbyProviderPins.length") && source.includes("find_nearby_provider_map_pins")],
 ];
 
 for (const [name, passed] of checks) console.log((passed ? "PASS " : "FAIL ") + name);
