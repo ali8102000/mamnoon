@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import {
+  createTaxiRequestIdempotencyKey,
+  getTaxiRequestIdempotencyRecord,
+  serializeTaxiRequestIdempotencyRecord,
+} from "../../expo-app/src/lib/taxi-request-idempotency.js";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 const [
   activeRequestBanner,
   taxiRequestFunction,
+  taxiRequestScreen,
+  taxiIdempotencyMigration,
   dispatchIsolation,
   workerOfferAcceptance,
   specialtyVisibility,
@@ -19,6 +26,8 @@ const [
 ] = await Promise.all([
   read("../../expo-app/src/components/active-customer-request-banner.tsx"),
   read("../../supabase/functions/auto-taxi-pricing/index.ts"),
+  read("../../expo-app/app/request/new.tsx"),
+  read("../../supabase/migrations/20261221213000_taxi_request_idempotency.sql"),
   read("../../supabase/migrations/20261127052529_role_isolation_dispatch_v1.sql"),
   read("../../supabase/migrations/20261201131505_fix_worker_offer_acceptance_provider_role_check.sql"),
   read("../../supabase/migrations/20261115013510_enforce_exact_worker_specialty_visibility_and_acceptance.sql"),
@@ -50,9 +59,39 @@ assert.match(
 );
 assert.match(
   taxiRequestFunction,
-  /\.from\("service_requests"\)\.insert\(insert\)/,
+  /\.from\("service_requests"\)\.insert\(requestInsert\)/,
   "The taxi request path must preserve intentional request creation.",
 );
+assert.match(taxiRequestScreen, /getTaxiRequestIdempotencyRecord\(savedIdempotencyRecord, taxiCreatePayload\)/);
+assert.match(taxiRequestScreen, /clientRequestId: idempotencyRecord\.key/);
+assert.match(taxiRequestFunction, /client_request_key: clientRequestId/);
+assert.match(taxiRequestFunction, /client_request_hash: payloadHash/);
+assert.match(taxiRequestFunction, /IDEMPOTENCY_KEY_REUSED/);
+assert.match(
+  taxiIdempotencyMigration,
+  /CREATE UNIQUE INDEX IF NOT EXISTS uq_service_requests_customer_client_request_key/,
+  "The database must enforce one request per customer and idempotency key.",
+);
+
+// UUID formatting, same-intent retry reuse, and changed-intent isolation.
+const deterministicKey = createTaxiRequestIdempotencyKey((bytes) => bytes.fill(0));
+assert.equal(deterministicKey, "00000000-0000-4000-8000-000000000000");
+const taxiIntent = { action: "create", pickup: "A", destination: "B" };
+const savedTaxiRecord = serializeTaxiRequestIdempotencyRecord({
+  key: deterministicKey,
+  fingerprint: JSON.stringify(taxiIntent),
+  reused: false,
+});
+const retriedTaxiRecord = getTaxiRequestIdempotencyRecord(savedTaxiRecord, taxiIntent);
+assert.equal(retriedTaxiRecord.key, deterministicKey);
+assert.equal(retriedTaxiRecord.reused, true);
+const changedTaxiRecord = getTaxiRequestIdempotencyRecord(
+  savedTaxiRecord,
+  { ...taxiIntent, destination: "C" },
+  () => "11111111-1111-4111-8111-111111111111",
+);
+assert.notEqual(changedTaxiRecord.key, deterministicKey);
+assert.equal(changedTaxiRecord.reused, false);
 
 // Specialty contract: service requests require an explicit level and worker
 // visibility/acceptance must match the exact service_id, not just worker role.
