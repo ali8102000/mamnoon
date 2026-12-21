@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { Linking } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Appearance, Linking } from "react-native";
 import {
   View,
   Text,
@@ -387,6 +388,7 @@ function DestinationMarker({ coordinate }: { coordinate: Coordinates }) {
 
 export default function RequestDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   const { user, roles, activeRole } = useAuth();
   const [request, setRequest] = useState<RequestRecord | null>(null);
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
@@ -2260,7 +2262,7 @@ export default function RequestDetail() {
             </View>
             <RNAnimated.View
               {...customerSearchPanResponder.panHandlers}
-              style={[styles.customerSearchPanel, { height: customerSearchSheetHeight }]}
+              style={[styles.customerSearchPanel, { height: customerSearchSheetHeight, bottom: Math.max(insets.bottom, 12) }]}
               accessibilityLabel="لوحة البحث القابلة للسحب"
             >
               <View
@@ -2386,7 +2388,7 @@ export default function RequestDetail() {
         {!customerSearchScreen && (!acceptedMapMode || trackingSheetExpanded) && (
         <ScrollView
           ref={scrollRef}
-          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll]}
+          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
           contentContainerStyle={styles.requestScrollContent}
           showsVerticalScrollIndicator
           keyboardShouldPersistTaps="handled"
@@ -2976,7 +2978,7 @@ export default function RequestDetail() {
         </ScrollView>
         )}
         {acceptedMapMode && !trackingSheetExpanded && (
-          <View style={styles.collapsedTrackingSheet} {...trackingSheetPanResponder.panHandlers}>
+          <View style={[styles.collapsedTrackingSheet, { bottom: Math.max(insets.bottom, 12) }]} {...trackingSheetPanResponder.panHandlers}>
             <TouchableOpacity activeOpacity={0.9} onPress={() => setTrackingSheetExpanded(true)} style={styles.collapsedSheetTouch} accessibilityRole="button" accessibilityLabel="فتح تفاصيل التتبع">
               <View style={styles.sheetHandleBar} />
               <View style={styles.collapsedSheetRow}>
