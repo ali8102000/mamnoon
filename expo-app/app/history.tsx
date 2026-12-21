@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Alert } from "react-native";
 import { Image } from "expo-image";
 import * as SecureStore from "expo-secure-store";
+import { filterRequestsToLastHour } from "@/lib/history-filter";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { palette, radius } from "@/styles/theme";
@@ -151,7 +152,9 @@ export default function HistoryScreen() {
     : tab === "done"
       ? requests.filter((request) => ["completed", "cancelled"].includes(request.status))
       : requests;
-  const visibleRequests = tabRequests;
+  const visibleRequests = showAllRequests
+    ? tabRequests
+    : filterRequestsToLastHour(tabRequests);
 
   const loadMore = () => {
     if (hasMore && !loadingMore) void load(nextOffset, true);
