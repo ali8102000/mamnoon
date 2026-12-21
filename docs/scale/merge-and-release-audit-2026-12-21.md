@@ -24,7 +24,7 @@ The recent groups include tracking-map and ETA improvements, traffic-aware route
 
 ## Open PRs
 
-The GitHub PR search returned **zero open PRs** in each of the four repositories at audit time. Older closed/unmerged PRs were not reopened or merged blindly: several overlap with newer merged replacements, and the rest require a file-level comparison before any recovery.
+The GitHub PR search returned **zero open PRs** in each of the four repositories immediately before this audit's follow-up work. This audit then opened [customer PR #96](https://github.com/ali8102000/mamnoon/pull/96) for taxi retry idempotency. Older closed/unmerged PRs were not reopened or merged blindly: several overlap with newer merged replacements, and the rest require a file-level comparison before any recovery.
 
 ## CI, APK and AAB verification
 
@@ -51,7 +51,7 @@ Direct APK assets:
 
 1. **Supabase migration provenance:** the existing read-only inventory records 354 applied production migration versions and materially different local migration version sets across the four repositories. The prefix/count comparison is not a checksum or semantic comparison. Reconcile filenames, SQL bodies, checksums, dependencies, and live function definitions before applying any migration. Do not copy or replay migrations based on counts.
 2. **Load testing:** the k6 workflow is staging-only and read-only, with a conservative 1–500 VU ceiling. It has not been run because no isolated staging endpoint was verified. It is not a dispatch/GPS simulation or a 100M-user certification.
-3. **Retry correctness:** the taxi create endpoint had no persisted client idempotency key. A same-intent retry after a lost response could create another request. A new PR adds a per-customer UUID key, payload hash, unique database index, client persistence, and contract tests. It must pass CI and be reviewed before merge; the schema migration must be tested on isolated staging before any production rollout.
+3. **Retry correctness:** the taxi create endpoint had no persisted client idempotency key. A same-intent retry after a lost response could create another request. The [follow-up PR #96](https://github.com/ali8102000/mamnoon/pull/96) adds a per-customer UUID key, payload hash, unique database index, client persistence, and contract tests. It must pass CI and be reviewed before merge; the schema migration must be tested on isolated staging before any production rollout.
 4. **Operational certification:** measured peak RPS, concurrent trips, GPS update fan-out, Realtime socket capacity, database saturation, payment replay/concurrency, backup restore, failover, observability, and SLO/error-budget evidence are still required.
 
 ## Safety boundaries
