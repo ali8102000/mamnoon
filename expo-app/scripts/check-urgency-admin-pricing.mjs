@@ -8,8 +8,8 @@ assert.match(source, /تأكيد تعديل الأجرة/, "The second urgency i
 assert.match(source, /الأجرة بعد الموافقة راح تصير/, "The confirmation must show the final fare before applying the second increase.");
 assert.ok(source.includes("نعم، أوافق على ${formattedPrice} دينار"), "The consent action must display the final IQD price.");
 assert.doesNotMatch(source, /أنا مستعجل كثيراً · ×2|زيادة الاستعجال · ×3|تفعيل الاستعجال ×3/, "The customer UI must never expose urgency multipliers.");
-assert.match(source, /urgencyAdminPercent \* 3/, "The preview must use the administration-configured percentage for the final tier.");
-assert.match(source, /Math\.round\(\(basePrice \* \(1 \+ \(urgencyAdminPercent \* 3\) \/ 100\)\) \/ 250\) \* 250/, "The preview must use the nearest-250-IQD rounding rule.");
+assert.match(source, /finalTierPercent = Math\\.min\\(300, Math\\.max\\(0, urgencyAdminPercent \\* 3\\)\\)/, "The preview must apply the same 300% cap as the server RPC.");
+assert.match(source, /Math\\.round\\(\\(basePrice \\* \\(1 \\+ finalTierPercent \\/ 100\\)\\) \\/ 250\\) \\* 250/, "The preview must use the nearest-250-IQD rounding rule.");
 assert.match(source, /لا، إبقاء السعر الحالي/, "The customer must be able to decline the second increase.");
 assert.match(source, /rpc\("apply_request_urgency"/, "Urgency must use the server-authoritative admin percentage pricing RPC.");
 assert.match(source, /_multiplier:\s*multiplier/, "The server RPC must receive the selected urgency tier.");
