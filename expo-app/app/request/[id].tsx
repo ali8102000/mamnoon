@@ -2992,26 +2992,65 @@ export default function RequestDetail() {
             </TouchableOpacity>
             {isCustomer && request.type === "taxi" && request.provider_id && !["completed", "cancelled"].includes(request.status) && (
               <View style={styles.collapsedDriverCard}>
-                <View style={styles.collapsedDriverIdentity}>
-                  <View style={styles.collapsedDriverAvatar}>
-                    {otherProfile?.avatar_url && !avatarLoadFailed
-                      ? <Image source={{ uri: otherProfile.avatar_url }} style={{ width: "100%", height: "100%" }} onError={() => setAvatarLoadFailed(true)} />
-                      : <Text style={{ color: palette.brand, fontSize: 17, fontWeight: "900" }}>{(otherProfile?.full_name || "س")[0]}</Text>}
+                <View style={styles.acceptedDriverReferenceRow}>
+                  <View style={styles.acceptedPlateCard} accessibilityLabel={vehicleDetails?.vehicle_plate ? `رقم لوحة السيارة ${vehicleDetails.vehicle_plate}` : "رقم لوحة السيارة غير متوفر"}>
+                    <Text style={styles.acceptedPlateTop}>{vehicleDetails?.vehicle_plate || "—"}</Text>
+                    <View style={styles.acceptedPlateDivider} />
+                    <View style={styles.acceptedPlateFooter}>
+                      <Text style={styles.acceptedPlateCountry}>ط</Text>
+                      <Text style={styles.acceptedPlateCity}>العراق</Text>
+                    </View>
                   </View>
-                  <View style={{ flex: 1, alignItems: "flex-end", gap: 3 }}>
-                    <Text style={styles.collapsedDriverName}>{otherProfile?.full_name || "السائق"}</Text>
-                    <Text style={styles.collapsedDriverVehicle} numberOfLines={1}>
+                  <View style={styles.acceptedDriverDetails}>
+                    <Text style={styles.collapsedDriverName} numberOfLines={1}>{otherProfile?.full_name || "السائق"}</Text>
+                    <Text style={styles.acceptedVehicleName} numberOfLines={2}>
                       {vehicleDetails
-                        ? [vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ") || "مركبة ممنون"
+                        ? [
+                            [vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ") || "مركبة ممنون",
+                            vehicleDetails.vehicle_color ? `اللون: ${vehicleDetails.vehicle_color}` : null,
+                          ].filter(Boolean).join(" · ")
                         : "مركبة ممنون"}
                     </Text>
-                    {!!vehicleDetails?.vehicle_plate && <Text style={styles.collapsedDriverPlate}>رقم اللوحة: {vehicleDetails.vehicle_plate}</Text>}
+                  </View>
+                  <View style={styles.acceptedDriverAvatar}>
+                    {otherProfile?.avatar_url && !avatarLoadFailed
+                      ? <Image source={{ uri: otherProfile.avatar_url }} style={{ width: "100%", height: "100%" }} onError={() => setAvatarLoadFailed(true)} />
+                      : <Text style={{ color: palette.brand, fontSize: 19, fontWeight: "900" }}>{(otherProfile?.full_name || "س")[0]}</Text>}
                   </View>
                 </View>
                 <View style={styles.collapsedDriverActions}>
-                  {!!otherProfile?.phone && <TouchableOpacity onPress={() => callMamnoonPhone(otherProfile.phone!)} style={styles.collapsedDriverCall}><Text style={styles.collapsedDriverActionText}>اتصال</Text></TouchableOpacity>}
-                  {!!chatId && <TouchableOpacity onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })} style={styles.collapsedDriverChat}><Text style={styles.collapsedDriverActionText}>مراسلة السائق</Text></TouchableOpacity>}
+                  {!!otherProfile?.phone && (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="الاتصال بالسائق"
+                      onPress={() => callMamnoonPhone(otherProfile.phone!)}
+                      style={styles.collapsedDriverCall}
+                    >
+                      <LinearGradient colors={["#2447F4", "#142CCB"]} style={styles.collapsedDriverCallGradient}>
+                        <Svg width={27} height={27} viewBox="0 0 24 24">
+                          <SvgPath d="M6.6 3.8 9 3.3l2 4.8-2 1.5a15 15 0 0 0 5.4 5.4l1.5-2 4.8 2-.5 2.4a2 2 0 0 1-2 1.6A15.5 15.5 0 0 1 5 5.8a2 2 0 0 1 1.6-2Z" fill="none" stroke="#FFFFFF" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+                        </Svg>
+                      </LinearGradient>
+                    </TouchableOpacity>
+                  )}
+                  {!!chatId && (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="مراسلة السائق"
+                      onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })}
+                      style={styles.collapsedDriverChat}
+                    >
+                      <LinearGradient colors={["#F1F4FF", "#E8EDFF"]} style={styles.collapsedDriverChatIconWrap}>
+                        <Svg width={25} height={25} viewBox="0 0 24 24">
+                          <SvgPath d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.8A2.5 2.5 0 0 1 4 13.5Z" fill="none" stroke="#1737D5" strokeWidth={1.8} strokeLinejoin="round" />
+                          <SvgPath d="M8 8h8M8 11.5h5" stroke="#1737D5" strokeWidth={1.8} strokeLinecap="round" />
+                        </Svg>
+                      </LinearGradient>
+                      <Text style={styles.collapsedDriverActionText}>مراسلة السائق</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
+
               </View>
             )}
             {isCustomer && ["accepted", "in_progress"].includes(request.status) && (
@@ -3160,14 +3199,26 @@ const styles = StyleSheet.create({
   collapsedSheetArrow: { color: palette.brand, fontSize: 23, fontWeight: "900", marginTop: -5 },
   collapsedDriverCard: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: palette.line, gap: 9 },
   collapsedDriverIdentity: { flexDirection: "row-reverse", alignItems: "center", gap: 10 },
+  acceptedDriverReferenceRow: { width: "100%", minHeight: 92, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: 2, paddingVertical: 7 },
+  acceptedPlateCard: { width: 112, minHeight: 72, borderWidth: 1.5, borderColor: "#555B60", borderRadius: 7, backgroundColor: "#FFFFFF", paddingHorizontal: 7, paddingTop: 5, paddingBottom: 3, justifyContent: "space-between" },
+  acceptedPlateTop: { color: "#111827", fontSize: 17, fontWeight: "900", textAlign: "center", writingDirection: "rtl", letterSpacing: 1 },
+  acceptedPlateDivider: { height: 1, backgroundColor: "#6B7280", marginVertical: 3 },
+  acceptedPlateFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  acceptedPlateCountry: { color: "#111827", fontSize: 10, fontWeight: "900" },
+  acceptedPlateCity: { color: "#111827", fontSize: 10, fontWeight: "700" },
+  acceptedDriverDetails: { flex: 1, minWidth: 0, alignItems: "flex-end", justifyContent: "center", gap: 6 },
+  acceptedVehicleName: { color: palette.ink, fontSize: 13, fontWeight: "700", textAlign: "right" },
+  acceptedDriverAvatar: { width: 58, height: 58, borderRadius: 29, overflow: "hidden", backgroundColor: palette.surfaceSoft, alignItems: "center", justifyContent: "center" },
   collapsedDriverAvatar: { width: 44, height: 44, borderRadius: 22, overflow: "hidden", backgroundColor: palette.surfaceSoft, alignItems: "center", justifyContent: "center" },
   collapsedDriverName: { color: palette.ink, fontSize: 14, fontWeight: "900", textAlign: "right" },
   collapsedDriverVehicle: { color: palette.muted, fontSize: 12, textAlign: "right" },
   collapsedDriverPlate: { color: palette.ink, fontSize: 11, fontWeight: "800", textAlign: "right" },
-  collapsedDriverActions: { flexDirection: "row-reverse", gap: 8 },
-  collapsedDriverCall: { flex: 1, minHeight: 40, borderRadius: 13, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" },
-  collapsedDriverChat: { flex: 2, minHeight: 40, borderRadius: 13, backgroundColor: "#EEF2FF", alignItems: "center", justifyContent: "center" },
-  collapsedDriverActionText: { color: palette.brand, fontSize: 12, fontWeight: "900" },
+  collapsedDriverActions: { flexDirection: "row-reverse", alignItems: "center", gap: 12, marginTop: 5 },
+  collapsedDriverCall: { width: 62, height: 62, borderRadius: 31, overflow: "hidden", alignItems: "center", justifyContent: "center", elevation: 4, shadowColor: "#1737D5", shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
+  collapsedDriverCallGradient: { width: "100%", height: "100%", alignItems: "center", justifyContent: "center" },
+  collapsedDriverChat: { flex: 1, minHeight: 62, borderRadius: 31, backgroundColor: "#F5F7FF", borderWidth: 1, borderColor: "#E5EAFE", flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 18, elevation: 2, shadowColor: "#263B9B", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+  collapsedDriverChatIconWrap: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
+  collapsedDriverActionText: { color: "#1737D5", fontSize: 17, fontWeight: "800" },
   collapsedPaymentRow: { flexDirection: "row-reverse", alignItems: "center", gap: 12, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: palette.line },
   collapsedPaymentTitle: { color: palette.ink, fontSize: 13, fontWeight: "900", textAlign: "right" },
   collapsedPaymentHint: { color: palette.muted, fontSize: 10, marginTop: 3, textAlign: "right" },

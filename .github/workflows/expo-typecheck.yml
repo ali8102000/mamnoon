@@ -47,6 +47,8 @@ jobs:
           fi
       - name: Request screen safe-area regression checks
         run: node scripts/check-request-safe-area.mjs
+      - name: Accepted driver vehicle card regression checks
+        run: node scripts/check-accepted-driver-card.mjs
       - name: Run live road-routing regression checks
         run: yarn test:live-road-routing
       - name: Run animated splash regression checks
