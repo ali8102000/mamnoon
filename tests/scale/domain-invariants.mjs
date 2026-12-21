@@ -67,6 +67,7 @@ assert.match(taxiRequestScreen, /clientRequestId: idempotencyRecord\.key/);
 assert.match(taxiRequestFunction, /client_request_key: clientRequestId/);
 assert.match(taxiRequestFunction, /client_request_hash: payloadHash/);
 assert.match(taxiRequestFunction, /IDEMPOTENCY_KEY_REUSED/);
+assert.match(taxiIdempotencyMigration, /char_length\(client_request_hash\)\s*=\s*64/);
 assert.match(
   taxiIdempotencyMigration,
   /CREATE UNIQUE INDEX IF NOT EXISTS uq_service_requests_customer_client_request_key/,
