@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
   pen: {
     position: "absolute",
     left: -7,
-    top: -28,
+    top: -66,
     zIndex: 3,
     width: 18,
     height: 66,
