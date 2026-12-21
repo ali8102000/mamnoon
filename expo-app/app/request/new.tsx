@@ -1,5 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import * as SecureStore from "expo-secure-store";
+import {
+  getTaxiRequestIdempotencyRecord,
+  serializeTaxiRequestIdempotencyRecord,
+} from "@/lib/taxi-request-idempotency";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   View,
@@ -1278,23 +1282,46 @@ export default function NewRequest() {
         requestId = largeRequest.id;
         // The database trigger starts the nearby large-driver offer flow.
       } else if (isTaxi) {
+        const taxiCreatePayload = {
+          action: "create",
+          couponCode: couponCode.trim().toUpperCase() || undefined,
+          tripType,
+          extraMinutes,
+          isIntercity,
+          from: { lat: pickupCoords.latitude, lng: pickupCoords.longitude },
+          to: { lat: destinationCoords!.latitude, lng: destinationCoords!.longitude },
+          pickupText: pickup,
+          destinationText: destination,
+          governorateKey: effectivePickupGovernorateKey,
+          pickupGovernorateKey: effectivePickupGovernorateKey,
+          destinationGovernorateKey: destinationGovernorateKey ?? undefined,
+          vehicleCategory: vehicleCat,
+          urgencyEnabled,
+          expectedPriceEstimate: serverTaxiFares[vehicleCat as Exclude<VehicleCategory, "large">] ?? serverTaxiFare,
+          notes,
+        };
+        const idempotencyStorageKey = "mamnoon_taxi_create_v1:" + user.id;
+        const savedIdempotencyRecord = await SecureStore.getItemAsync(idempotencyStorageKey);
+        const idempotencyRecord = getTaxiRequestIdempotencyRecord(savedIdempotencyRecord, taxiCreatePayload);
+        await SecureStore.setItemAsync(
+          idempotencyStorageKey,
+          serializeTaxiRequestIdempotencyRecord(idempotencyRecord),
+        );
+
         const { data: taxiRequest, error: taxiError } = await supabase.functions.invoke("auto-taxi-pricing", {
-          body: {
-            action: "create", couponCode: couponCode.trim().toUpperCase() || undefined,
-            tripType, extraMinutes, isIntercity,
-            from: { lat: pickupCoords.latitude, lng: pickupCoords.longitude },
-            to: { lat: destinationCoords!.latitude, lng: destinationCoords!.longitude },
-            pickupText: pickup, destinationText: destination,
-            governorateKey: effectivePickupGovernorateKey,
-            pickupGovernorateKey: effectivePickupGovernorateKey,
-            destinationGovernorateKey: destinationGovernorateKey ?? undefined,
-            vehicleCategory: vehicleCat, urgencyEnabled,
-            expectedPriceEstimate: serverTaxiFares[vehicleCat as Exclude<VehicleCategory, "large">] ?? serverTaxiFare,
-            notes,
-          },
+          body: { ...taxiCreatePayload, clientRequestId: idempotencyRecord.key },
         });
         if (taxiError) {
-          if ((taxiError as any).context?.status === 409) {
+          const errorResponse = (taxiError as any).context;
+          let taxiErrorBody: any = null;
+          if (errorResponse && typeof errorResponse.clone === "function") {
+            taxiErrorBody = await errorResponse.clone().json().catch(() => null);
+          }
+          if (taxiErrorBody?.code === "IDEMPOTENCY_KEY_REUSED") {
+            throw new Error("تعذر تأكيد الطلب السابق لأن بيانات المحاولة تغيّرت. راجع طلباتك النشطة قبل إرسال طلب جديد.");
+          }
+          if (taxiErrorBody?.code === "FARE_CHANGED" || (errorResponse?.status === 409 && !taxiErrorBody?.code)) {
+            await SecureStore.deleteItemAsync(idempotencyStorageKey).catch(() => {});
             setRouteRetry((value) => value + 1);
             throw new Error("تغيّر سعر الإدارة بعد آخر عرض. حدّثت الحساب؛ راجع السعر الجديد ثم أرسل الطلب مرة ثانية.");
           }
@@ -1302,6 +1329,7 @@ export default function NewRequest() {
         }
         if (!taxiRequest?.requestId) throw new Error(taxiRequest?.error || "تعذّر إنشاء طلب التكسي.");
         requestId = taxiRequest.requestId;
+        await SecureStore.deleteItemAsync(idempotencyStorageKey).catch(() => {});
       } else {
         const { data: serviceRow, error: serviceError } = await supabase
           .from("services")
