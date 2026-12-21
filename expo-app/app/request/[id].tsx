@@ -139,36 +139,16 @@ const SERVICE_IMAGES: Record<string, number> = {
 }
 
 function SearchingMapArtwork() {
-  const sweep = useSharedValue(0);
-  useEffect(() => {
-    sweep.value = withRepeat(
-      withTiming(1, { duration: 7600, easing: Easing.linear }),
-      -1,
-      false,
-    );
-    return () => { sweep.value = 0; };
-  }, [sweep]);
-  const lensStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: interpolate(sweep.value, [0, 0.25, 0.5, 0.75, 1], [-76, 64, 64, -76, -76]) },
-      { translateY: interpolate(sweep.value, [0, 0.25, 0.5, 0.75, 1], [-39, -39, 40, 40, -39]) },
-      { rotate: "-12deg" },
-    ],
-  }));
   return (
     <View style={{ width: "100%", height: 238, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
       <Image
         source={{ uri: TREASURE_MAP_IMAGE }}
         resizeMode="contain"
-        style={{ width: "100%", height: 238 }}
+        fadeDuration={0}
+        style={{ width: "100%", height: 238, opacity: 1 }}
         accessible
-        accessibilityLabel="خريطة كنز ثابتة بمخطوطة ومسار بحث"
+        accessibilityLabel="خريطة كنز واضحة بمخطوطة ومسار بحث دون عدسة أو تشويش"
       />
-      <Animated.View style={[{ position: "absolute", left: "50%", top: "50%", width: 58, height: 58, marginLeft: -29, marginTop: -29, alignItems: "center", justifyContent: "center" }, lensStyle]}>
-        <View style={{ width: 54, height: 54, borderRadius: 27, borderWidth: 4, borderColor: "#087A5B", backgroundColor: "#BDE9D9AA", elevation: 5, shadowColor: "#064E3B", shadowOpacity: 0.28, shadowRadius: 7, shadowOffset: { width: 0, height: 3 } }} />
-        <View style={{ position: "absolute", width: 9, height: 31, borderRadius: 5, right: -3, bottom: -22, backgroundColor: "#76502E", borderWidth: 1, borderColor: "#D8B77D", transform: [{ rotate: "-12deg" }] }} />
-        <View style={{ position: "absolute", top: 8, left: 11, width: 15, height: 4, borderRadius: 2, backgroundColor: "#FFFFFFAA", transform: [{ rotate: "-35deg" }] }} />
-      </Animated.View>
     </View>
   );
 }
