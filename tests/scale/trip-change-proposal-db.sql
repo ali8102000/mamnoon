@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS public.service_requests(
  updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE OR REPLACE FUNCTION public.prevent_request_coupon_tampering()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $coupon_guard$
 BEGIN
  IF NEW.coupon_code IS DISTINCT FROM OLD.coupon_code
     OR NEW.coupon_id IS DISTINCT FROM OLD.coupon_id
@@ -48,7 +48,8 @@ BEGIN
   RAISE EXCEPTION 'coupon fields immutable';
  END IF;
  RETURN NEW;
-END $;
+END;
+$coupon_guard$;
 CREATE TRIGGER z_prevent_request_coupon_tampering
 BEFORE UPDATE ON public.service_requests
 FOR EACH ROW EXECUTE FUNCTION public.prevent_request_coupon_tampering();
