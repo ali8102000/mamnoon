@@ -64,6 +64,10 @@ BEGIN
  IF auth.uid()=r.customer_id THEN v_target:=r.provider_id;
  ELSIF auth.uid()=r.provider_id THEN v_target:=r.customer_id;
  ELSE RAISE EXCEPTION 'trip_party_required'; END IF;
+ IF r.type::text='service' AND ( _payload ? 'extra_work_hours' OR _payload ? 'extra_stops' OR _change_type='second_destination')
+    AND r.provider_role::text IS DISTINCT FROM 'worker' THEN
+  RAISE EXCEPTION 'trip_change_requires_usta_provider';
+ END IF;
  IF (_change_type='destination' OR (_change_type='trip_options' AND _payload ? 'dest_lat')) THEN
   IF length(trim(COALESCE(_payload->>'dest_text',''))) NOT BETWEEN 1 AND 300 OR jsonb_typeof(_payload->'dest_lat') IS DISTINCT FROM 'number' OR jsonb_typeof(_payload->'dest_lng') IS DISTINCT FROM 'number' THEN RAISE EXCEPTION 'valid_destination_required'; END IF;
   lat:=(_payload->>'dest_lat')::numeric; lng:=(_payload->>'dest_lng')::numeric;
@@ -165,6 +169,9 @@ BEGIN
  SELECT * INTO p FROM public.trip_change_proposals WHERE id=_proposal_id FOR UPDATE;
  IF p.status<>'approved' OR p.expires_at<=now() THEN RAISE EXCEPTION 'approved_trip_change_required'; END IF;
  IF NOT ((p.requested_by=r.customer_id AND p.target_user=r.provider_id) OR (p.requested_by=r.provider_id AND p.target_user=r.customer_id)) THEN RAISE EXCEPTION 'trip_change_parties_or_request_changed'; END IF;
+ IF r.type::text='service' AND r.provider_role::text IS DISTINCT FROM 'worker' THEN
+  RAISE EXCEPTION 'trip_change_requires_usta_provider';
+ END IF;
  IF r.type::text='taxi' AND r.vehicle_category::text<>'large' THEN
   IF r.coupon_id IS NOT NULL THEN RAISE EXCEPTION 'trip_change_with_redeemed_coupon_not_supported'; END IF;
   IF COALESCE(r.payment_method,'cash')<>'cash' THEN RAISE EXCEPTION 'trip_change_after_electronic_payment_not_supported'; END IF;
