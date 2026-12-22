@@ -57,8 +57,8 @@ $coupon_guard$;
 CREATE TRIGGER z_prevent_request_coupon_tampering
 BEFORE UPDATE ON public.service_requests
 FOR EACH ROW EXECUTE FUNCTION public.prevent_request_coupon_tampering();
-\ir ../../supabase/migrations/20261222150000_secure_trip_change_proposals.sql
-\ir ../../supabase/migrations/20261222150000_secure_trip_change_proposals.sql
+\ir ../../supabase/migrations/20261222180901_secure_trip_change_proposals.sql
+\ir ../../supabase/migrations/20261222180901_secure_trip_change_proposals.sql
 DO $trip_change_test$
 DECLARE
  c uuid:='10000000-0000-4000-8000-000000000001';

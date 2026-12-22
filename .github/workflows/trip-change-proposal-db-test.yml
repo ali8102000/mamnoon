@@ -2,13 +2,13 @@ name: Trip change proposal database contract
 on:
   pull_request:
     paths:
-      - "supabase/migrations/20261222150000_secure_trip_change_proposals.sql"
+      - "supabase/migrations/20261222180901_secure_trip_change_proposals.sql"
       - "tests/scale/trip-change-proposal-db.sql"
       - ".github/workflows/trip-change-proposal-db-test.yml"
   push:
     branches: [main]
     paths:
-      - "supabase/migrations/20261222150000_secure_trip_change_proposals.sql"
+      - "supabase/migrations/20261222180901_secure_trip_change_proposals.sql"
       - "tests/scale/trip-change-proposal-db.sql"
       - ".github/workflows/trip-change-proposal-db-test.yml"
 permissions:
