@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS public.service_requests(
  type text NOT NULL,
  status text NOT NULL,
  vehicle_category text,
+ pickup_lat numeric,
+ pickup_lng numeric,
  dest_text text,
  dest_lat numeric,
  dest_lng numeric,
