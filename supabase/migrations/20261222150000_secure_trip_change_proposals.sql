@@ -66,12 +66,20 @@ BEGIN
   IF lat NOT BETWEEN -90 AND 90 OR lng NOT BETWEEN -180 AND 180 THEN RAISE EXCEPTION 'destination_coordinates_out_of_range'; END IF;
  END IF;
  IF _change_type='second_destination' OR _payload ? 'extra_stops' THEN
-  IF r.type::text<>'taxi' OR r.vehicle_category::text='large' OR jsonb_typeof(_payload->'extra_stops') IS DISTINCT FROM 'array' OR jsonb_array_length(_payload->'extra_stops') NOT BETWEEN 1 AND 3 THEN RAISE EXCEPTION 'invalid_second_destination'; END IF;
+  IF r.type::text<>'taxi' OR jsonb_typeof(_payload->'extra_stops') IS DISTINCT FROM 'array' OR jsonb_array_length(_payload->'extra_stops') NOT BETWEEN 1 AND 3 THEN RAISE EXCEPTION 'invalid_second_destination'; END IF;
   FOR item IN SELECT value FROM jsonb_array_elements(_payload->'extra_stops') LOOP
    IF jsonb_typeof(item) IS DISTINCT FROM 'object' OR length(trim(COALESCE(item->>'label',''))) NOT BETWEEN 1 AND 300 OR jsonb_typeof(item->'lat') IS DISTINCT FROM 'number' OR jsonb_typeof(item->'lng') IS DISTINCT FROM 'number' THEN RAISE EXCEPTION 'invalid_extra_stop'; END IF;
    lat:=(item->>'lat')::numeric; lng:=(item->>'lng')::numeric;
    IF lat NOT BETWEEN -90 AND 90 OR lng NOT BETWEEN -180 AND 180 THEN RAISE EXCEPTION 'extra_stop_coordinates_out_of_range'; END IF;
   END LOOP;
+ END IF;
+ IF _payload ? 'extra_work_hours' THEN
+  IF r.type::text<>'service'
+     OR jsonb_typeof(_payload->'extra_work_hours') IS DISTINCT FROM 'number'
+     OR (_payload->>'extra_work_hours')::numeric NOT BETWEEN 0.5 AND 8
+     OR mod((_payload->>'extra_work_hours')::numeric,0.5)<>0 THEN
+   RAISE EXCEPTION 'invalid_extra_work_hours';
+  END IF;
  END IF;
  IF _payload ? 'trip_type' OR _payload ? 'extra_minutes' THEN
   IF r.type::text<>'taxi' OR r.vehicle_category::text='large' THEN RAISE EXCEPTION 'taxi_trip_options_only'; END IF;
@@ -135,6 +143,7 @@ BEGIN
   extra_stops=CASE WHEN data ? 'extra_stops' THEN data->'extra_stops' ELSE sr.extra_stops END,
   trip_type=CASE WHEN data ? 'trip_type' THEN data->>'trip_type' ELSE sr.trip_type END,
   extra_minutes=CASE WHEN data ? 'extra_minutes' THEN (data->>'extra_minutes')::integer ELSE sr.extra_minutes END,
+  work_hours=CASE WHEN data ? 'extra_work_hours' THEN COALESCE(sr.work_hours,0)+(data->>'extra_work_hours')::numeric ELSE sr.work_hours END,
   distance_km=COALESCE(_distance_km,sr.distance_km),duration_min=COALESCE(_duration_min,sr.duration_min),
   price_estimate=CASE WHEN sr.type::text='taxi' AND sr.vehicle_category::text<>'large' THEN _price_estimate ELSE sr.price_estimate END,
   fare_breakdown=COALESCE(_fare_breakdown,sr.fare_breakdown),is_intercity=COALESCE(_is_intercity,sr.is_intercity),updated_at=now()
