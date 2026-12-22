@@ -386,35 +386,23 @@ function TaxiCarMarker({ coordinate, heading, imageSource }: { coordinate: Coord
   );
 }
 
-function NearbyProviderGlyph({ modelType, id }: { modelType: string; id: string }) {
-  const gradientId = `nearby-car-${id.replace(/[^a-zA-Z0-9]/g, "")}`;
-  if (modelType === "worker") {
-    return (
-      <Svg width={42} height={42} viewBox="0 0 42 42">
-        <SvgDefs><SvgLinearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%"><SvgStop offset="0%" stopColor="#63D6B0" /><SvgStop offset="100%" stopColor="#087653" /></SvgLinearGradient></SvgDefs>
-        <SvgEllipse cx="21" cy="38" rx="13" ry="3" fill="#0F172A" opacity={0.2} />
-        <SvgCircle cx="21" cy="21" r="18" fill={`url(#${gradientId})`} stroke="#FFFFFF" strokeWidth={3} />
-        <SvgCircle cx="21" cy="14" r="5" fill="#FFFFFF" />
-        <SvgPath d="M11 31C12 24 16 21 21 21C26 21 30 24 31 31" fill="#FFFFFF" />
-      </Svg>
-    );
-  }
+function NearbyProviderGlyph({ modelType }: { modelType: string }) {
+  const markerSource = modelType === "worker"
+    ? require("../../assets/markers/usta-technician-3d.png")
+    : modelType === "kia_cargo"
+      ? require("../../assets/markers/kia-cargo-3d.png")
+      : modelType === "kia_passenger" || modelType === "bus" || modelType === "large_vehicle"
+        ? require("../../assets/markers/kia-passenger-iraqi-3d.png")
+        : require("../../assets/markers/captain-car-3d.png");
+
   return (
-    <Svg width={46} height={42} viewBox="0 0 46 42">
-      <SvgDefs><SvgLinearGradient id={gradientId} x1="0%" y1="0%" x2="0%" y2="100%"><SvgStop offset="0%" stopColor="#FFFFFF" /><SvgStop offset="45%" stopColor="#C9D8D6" /><SvgStop offset="100%" stopColor="#637C78" /></SvgLinearGradient></SvgDefs>
-      <SvgEllipse cx="23" cy="37" rx="18" ry="4" fill="#0F172A" opacity={0.24} />
-      <SvgRect x="6" y="9" width="5" height="10" rx="2" fill="#24333A" />
-      <SvgRect x="35" y="9" width="5" height="10" rx="2" fill="#24333A" />
-      <SvgRect x="6" y="24" width="5" height="9" rx="2" fill="#24333A" />
-      <SvgRect x="35" y="24" width="5" height="9" rx="2" fill="#24333A" />
-      <SvgPath d="M13 5Q23 1 33 5L38 13L39 28Q23 36 7 28L8 13Z" fill={`url(#${gradientId})`} stroke="#526A66" strokeWidth={1.2} />
-      <SvgPath d="M14 8Q23 5 32 8L34 16H12Z" fill="#274B55" stroke="#E8F7F4" strokeWidth={1} />
-      <SvgPath d="M12 18H34L35 26Q23 31 11 26Z" fill="#DCE8E6" stroke="#829A95" strokeWidth={0.8} />
-      <SvgPath d="M14 19H32L31 24H15Z" fill="#41656A" />
-      <SvgPath d="M11 11L14 7M35 11L32 7" stroke="#FFFFFF" strokeWidth={1.5} strokeLinecap="round" opacity={0.9} />
-      <SvgRect x="9" y="12" width="3" height="4" rx="1" fill="#FDE68A" />
-      <SvgRect x="34" y="12" width="3" height="4" rx="1" fill="#FDE68A" />
-    </Svg>
+    <Image
+      source={markerSource}
+      resizeMode="contain"
+      style={{ width: 68, height: 68 }}
+      accessible
+      accessibilityLabel="مزوّد متاح مجهول الهوية"
+    />
   );
 }
 
@@ -2529,7 +2517,7 @@ export default function RequestDetail() {
                 flat
                 anchor={{ x: 0.5, y: 0.5 }}
               >
-                <NearbyProviderGlyph modelType={pin.model_type} id={pin.pin_id} />
+                <NearbyProviderGlyph modelType={pin.model_type} />
               </Marker>
             ))}
             {request.type === "taxi" ? (
