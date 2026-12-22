@@ -147,7 +147,7 @@ function plausibleRoadDistance(from: Point, to: Point, distanceKm: number) {
   return distanceKm >= directKm * 0.95 && distanceKm <= maximumPlausibleKm;
 }
 
-async function route(from:Point,to:Point,admin:any) {
+async function route(from:Point,to:Point,admin:any,intermediates:Point[] = []) {
   const key=Deno.env.get("GOOGLE_MAPS_API_KEY");
   if(!key) throw new Error("سنصل إليك قريباً. خدمة التحقق من الطريق والازدحام غير متاحة حالياً.");
   // Do not use the 24-hour distance cache for a fare quote: it cannot prove
@@ -161,7 +161,8 @@ async function route(from:Point,to:Point,admin:any) {
       destination:{location:{latLng:{latitude:to.lat,longitude:to.lng}}},
       travelMode:"DRIVE",routingPreference:"TRAFFIC_AWARE_OPTIMAL",
       departureTime:new Date().toISOString(),computeAlternativeRoutes:false,
-      languageCode:"ar",units:"METRIC"
+      languageCode:"ar",units:"METRIC",
+      ...(intermediates.length ? {intermediates:intermediates.map((point)=>({location:{latLng:{latitude:point.lat,longitude:point.lng}}}))} : {})
     }),
     signal:AbortSignal.timeout(12000)
   });
@@ -175,7 +176,12 @@ async function route(from:Point,to:Point,admin:any) {
   const distanceKm=Number(selected.distanceMeters)/1000;
   const durationMin=parseFloat(selected.duration)/60;
   const staticDurationMin=parseFloat(selected.staticDuration)/60;
-  if(!plausibleRoadDistance(from,to,distanceKm)||!Number.isFinite(durationMin)||durationMin<=0||
+  const routePoints=[from,...intermediates,to];
+  const directPathKm=routePoints.slice(1).reduce((sum,point,index)=>sum+straightLineDistanceKm(routePoints[index],point),0);
+  const plausible=intermediates.length===0
+    ? plausibleRoadDistance(from,to,distanceKm)
+    : Number.isFinite(directPathKm)&&directPathKm>0&&distanceKm>=directPathKm*0.95&&distanceKm<=Math.max(directPathKm*4,directPathKm+8,3);
+  if(!plausible||!Number.isFinite(durationMin)||durationMin<=0||
      !Number.isFinite(staticDurationMin)||staticDurationMin<=0) {
     throw new Error("سنصل إليك قريباً. بيانات الطريق أو المسافة غير متطابقة، لذلك لم نعرض سعراً.");
   }
@@ -184,6 +190,141 @@ async function route(from:Point,to:Point,admin:any) {
     trafficRatio:durationMin/staticDurationMin,
     routeSource:"google_routes_traffic",cacheHit:false
   };
+}
+
+async function finalizeApprovedTripChange(user:any,admin:any,proposalId:string):Promise<Response> {
+  const {data:proposal,error:proposalError}=await admin.from("trip_change_proposals")
+    .select("id,request_id,target_user,payload,status,expires_at")
+    .eq("id",proposalId).maybeSingle();
+  if(proposalError) return json({error:"تعذّر التحقق من موافقة تعديل الرحلة."},503);
+  if(!proposal||proposal.target_user!==user.id||proposal.status!=="approved"||new Date(proposal.expires_at).getTime()<=Date.now()) {
+    return json({error:"طلب التعديل غير موجود أو لم تتم الموافقة عليه من الطرف الآخر."},403);
+  }
+  const {data:request,error:requestError}=await admin.from("service_requests")
+    .select("id,customer_id,provider_id,provider_role,type,status,vehicle_category,pickup_lat,pickup_lng,dest_lat,dest_lng,extra_stops,trip_type,extra_minutes,taxi_urgency_enabled,work_hours")
+    .eq("id",proposal.request_id).maybeSingle();
+  if(requestError||!request) return json({error:"تعذّر تحميل بيانات الرحلة."},503);
+  if(!["accepted","in_progress"].includes(String(request.status))||!request.provider_id) {
+    return json({error:"لا يمكن تعديل رحلة غير نشطة."},409);
+  }
+  const payload=proposal.payload??{};
+  if(request.type==="service") {
+    if(request.provider_role!=="worker") return json({error:"تعديلات مواقع العمل والمدة متاحة لطلبات الأسطة فقط.",code:"TRIP_CHANGE_REQUIRES_USTA"},403);
+    const hasWorkHours=Object.prototype.hasOwnProperty.call(payload,"extra_work_hours");
+    const hasExtraSites=Object.prototype.hasOwnProperty.call(payload,"extra_stops");
+    const addedHours=hasWorkHours?Number(payload.extra_work_hours):0;
+    const stops=hasExtraSites?payload.extra_stops:[];
+    if((!hasWorkHours&&!hasExtraSites)||
+       Object.keys(payload).some((key)=>key!=="extra_work_hours"&&key!=="extra_stops")||
+       (hasWorkHours&&(!Number.isFinite(addedHours)||addedHours<0.5||addedHours>8||Math.round(addedHours*2)!==addedHours*2))||
+       (hasExtraSites&&(!Array.isArray(stops)||stops.length<1||stops.length>3||
+         stops.some((stop:any)=>typeof stop?.label!=="string"||!stop.label.trim()||stop.label.length>300||
+           !validPoint({lat:Number(stop.lat),lng:Number(stop.lng)}))))) {
+      return json({error:"طلب موقع العمل أو تمديد المدة غير صالح.",code:"INVALID_SERVICE_CHANGE"},400);
+    }
+    const {data:applied,error:applyError}=await admin.rpc("finalize_trip_change_proposal",{
+      _proposal_id:proposalId,
+      _distance_km:null,
+      _duration_min:null,
+      _price_estimate:null,
+      _fare_breakdown:null,
+      _is_intercity:null
+    });
+    if(applyError||applied!==true) {
+      console.error("[auto-taxi-pricing] service change finalization failed",applyError?.code||"unknown");
+      return json({error:"تعذّر اعتماد تعديل موقع العمل أو مدته.",code:"SERVICE_CHANGE_FINALIZE_FAILED"},409);
+    }
+    return json({success:true,proposalId,requestId:request.id,
+      ...(hasWorkHours?{workHoursAdded:addedHours,workHoursTotal:Number(request.work_hours??0)+addedHours}:{}),
+      ...(hasExtraSites?{extraSitesCount:stops.length}:{})});
+  }
+  if(request.type!=="taxi") return json({error:"نوع الطلب لا يدعم تعديل الرحلة.",code:"UNSUPPORTED_TRIP_CHANGE_TYPE"},400);
+  const from={lat:Number(request.pickup_lat),lng:Number(request.pickup_lng)};
+  const to={
+    lat:Number(payload.dest_lat??request.dest_lat),
+    lng:Number(payload.dest_lng??request.dest_lng)
+  };
+  if(!validPoint(from)||!validPoint(to)) return json({error:"موقع الانطلاق أو الوجهة غير صالح."},400);
+  const stops=Array.isArray(payload.extra_stops)?payload.extra_stops:
+    Array.isArray(request.extra_stops)?request.extra_stops:[];
+  if(stops.length>3) return json({error:"عدد المحطات الإضافية يتجاوز الحد المسموح."},400);
+  const intermediates:Point[]=stops.map((stop:any)=>({lat:Number(stop.lat),lng:Number(stop.lng)}));
+  if(intermediates.some((point)=>!validPoint(point))) return json({error:"إحداثيات إحدى المحطات غير صالحة."},400);
+  const tripType=String(payload.trip_type??request.trip_type??"one_way");
+  const extraMinutes=Number(payload.extra_minutes??request.extra_minutes??0);
+  if(!["one_way","round_trip","second_trip","stop"].includes(tripType)||
+     !Number.isInteger(extraMinutes)||extraMinutes<0||extraMinutes>120||extraMinutes%5!==0) {
+    return json({error:"خيارات الرحلة أو وقت التوقف غير صالح."},400);
+  }
+  let routeData:any;
+  try { routeData=await route(from,to,admin,intermediates); }
+  catch(error) {
+    console.error("[auto-taxi-pricing] approved trip change route failed",error instanceof Error?error.message:"unknown");
+    return json({error:error instanceof Error?error.message:"تعذّر حساب الطريق الجديد.",code:"TRIP_CHANGE_ROUTE_FAILED"},503);
+  }
+  const fromGovernorate=governorateKeyFor(from);
+  const toGovernorate=governorateKeyFor(to);
+  if(!fromGovernorate||!toGovernorate) return json({error:"يجب أن تكون الوجهة داخل العراق."},400);
+  const isIntercity=fromGovernorate!==toGovernorate;
+  let priceEstimate:number|null=null;
+  let fareBreakdown:any=null;
+  if(request.type==="taxi"&&request.vehicle_category!=="large") {
+    const {data:quote,error:quoteError}=await admin.rpc("calculate_taxi_quote_internal",{
+      p_governorate_key:fromGovernorate,
+      p_is_intercity:isIntercity,
+      p_distance_km:Number(routeData.distanceKm),
+      p_duration_min:Number(routeData.durationMin),
+      p_trip_type:tripType,
+      p_extra_minutes:extraMinutes,
+      p_urgency_enabled:request.taxi_urgency_enabled===true,
+      p_auto_percent:0
+    });
+    if(quoteError||!quote) return json({error:"تعذّر احتساب أجرة التعديل بالتعرفة المعتمدة.",code:"TRIP_CHANGE_QUOTE_FAILED"},503);
+    const prices=quote.categoryPrices as Record<Category,number>;
+    const minimums=quote.minFares as Record<Category,number>;
+    const economyRaw=Number(quote.economyRaw);
+    const peakPercent=Number(quote.peakPercent);
+    const regionalPercent=Number(quote.regionalPercent);
+    const autoPercent=Number(quote.autoPercent);
+    const urgencyPercent=Number(quote.urgencyPercent);
+    if(!prices||!minimums||!Number.isFinite(economyRaw)||!Number.isFinite(peakPercent)||
+       !Number.isFinite(regionalPercent)||!Number.isFinite(autoPercent)||!Number.isFinite(urgencyPercent)) {
+      return json({error:"بيانات التسعير المعتمدة غير مكتملة."},503);
+    }
+    for(const category of ["economy","premium","luxury"] as Category[]) {
+      const expected=calculateServerTaxiFare({
+        category,economyRaw,minFare:Number(minimums[category]),tripType:tripType as any,
+        extraMinutes,peakPercent,regionalPercent,autoPercent,urgencyPercent
+      });
+      if(expected!==Number(prices[category])) return json({error:"لم تتطابق نتيجة التسعير مع حساب قاعدة البيانات.",code:"TRIP_CHANGE_FARE_PARITY_FAILED"},503);
+    }
+    priceEstimate=Number(prices[request.vehicle_category as Category]);
+    if(!Number.isSafeInteger(priceEstimate)||priceEstimate<1000) return json({error:"الأجرة الجديدة غير صالحة."},503);
+    fareBreakdown={
+      source:"canonical_database_quote",
+      distanceKm:Number(routeData.distanceKm),
+      durationMin:Number(routeData.durationMin),
+      tripType,extraMinutes,peakPercent,regionalPercent,autoPercent,urgencyPercent,
+      categoryPrices:prices
+    };
+  }
+  const {data:applied,error:applyError}=await admin.rpc("finalize_trip_change_proposal",{
+    _proposal_id:proposalId,
+    _distance_km:Number(routeData.distanceKm),
+    _duration_min:Number(routeData.durationMin),
+    _price_estimate:priceEstimate,
+    _fare_breakdown:fareBreakdown,
+    _is_intercity:isIntercity
+  });
+  if(applyError||applied!==true) {
+    console.error("[auto-taxi-pricing] trip change finalization failed",applyError?.code||"unknown");
+    return json({error:"تعذّر اعتماد تعديل الرحلة. لم نغيّر بياناتها.",code:"TRIP_CHANGE_FINALIZE_FAILED"},409);
+  }
+  return json({
+    success:true,proposalId,requestId:request.id,
+    distanceKm:Number(routeData.distanceKm),durationMin:Number(routeData.durationMin),
+    priceEstimate,routeSource:routeData.routeSource,tripType,extraMinutes
+  });
 }
 
 Deno.serve(async (req) => {
@@ -201,10 +342,17 @@ Deno.serve(async (req) => {
     console.error("[auto-taxi-pricing] bearer validation failed", userError?.code || "no_user", userError?.message || "");
     return json({error:"انتهت جلسة الدخول أو تعذّر التحقق منها. سجّل الدخول مجدداً وحاول.",code:"AUTH_SESSION_INVALID"},401);
   }
+  const body=await req.json().catch(()=>null);
+  if(body?.action==="finalizeChange") {
+    const proposalId=typeof body.proposalId==="string"?body.proposalId.trim():"";
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(proposalId)) {
+      return json({error:"معرّف طلب التعديل غير صالح."},400);
+    }
+    return await finalizeApprovedTripChange(user,admin,proposalId);
+  }
   const {data:roles,error:rolesError}=await admin.from("user_roles").select("role").eq("user_id",user.id);
   if(rolesError||!roles?.some((r:any)=>r.role==="customer"))
     return json({error:"إنشاء طلبات التاكسي متاح لحسابات الزبائن فقط"},403);
-  const body=await req.json().catch(()=>null);
   if(!body||!validPoint(body.from)||!validPoint(body.to)) return json({error:"إحداثيات الانطلاق والوجهة غير صالحة"},400);
   const rawCategory=typeof body.vehicleCategory==="string"?body.vehicleCategory.trim().toLowerCase():"";
   if(!["economy","premium","luxury"].includes(rawCategory)) {

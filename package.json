@@ -17,7 +17,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "db:migrate": "drizzle-kit migrate",
-    "test:scale-contracts": "node tests/scale/domain-invariants.mjs"
+    "test:scale-contracts": "node tests/scale/domain-invariants.mjs && node tests/scale/trip-change-proposal-contract.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"
