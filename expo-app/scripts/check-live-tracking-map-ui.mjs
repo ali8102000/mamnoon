@@ -52,4 +52,5 @@ assert.match(gpsFilter, /maximumDistanceMeters/, "road snapping must reject fixe
 assert.match(screen, /vehicle_make, vehicleDetails\?\.vehicle_model, vehicleDetails\?\.vehicle_color/, "customer tracking must title the card with the actual vehicle identity");
 assert.match(screen, /request\.services\?\.name_ar \|\| "خدمة ميدانية"/, "customer technician tracking must title the card with the requested service");
 assert.match(screen, /الرصيد غير كافٍ/, "customer tracking must compare the actual wallet balance with the payable fare");
+assert.match(screen, /isCustomer \? otherLocation \?\? myLocation : myLocation \?\? otherLocation/, "safety sharing must use the tracked provider for customers and the provider device for providers");
 console.log("Live tracking map regression checks passed.");
