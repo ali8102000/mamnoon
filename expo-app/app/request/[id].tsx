@@ -172,7 +172,7 @@ function SearchingMapArtwork() {
     transform: [
       { translateX: lensX(sweep.value) },
       { translateY: lensY(sweep.value) },
-      { rotate: `${sweep.value * 360 - 7}deg` },
+      { rotate: `${interpolate(sweep.value, [0, 1], [-7, 353]) + sweep.value * 360}deg` },
     ],
   }));
 
