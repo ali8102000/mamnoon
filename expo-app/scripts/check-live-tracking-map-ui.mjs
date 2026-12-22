@@ -86,3 +86,8 @@ assert.match(screen, /request\.vehicle_category === "large" \? "خيارات ا�
 
 assert.doesNotMatch(screen, /الحرف: —|المحافظة: —/, "tracking must never invent Iraqi plate letter or governorate metadata");
 assert.match(screen, /vehicleDetails\?\.vehicle_plate\?\.trim\(\) \|\| "غير مسجلة"/, "tracking plate must use the real stored plate value or an honest missing-data label");
+
+assert.match(screen, /tripOptionsDraftWorkHours/, "Usta work-hour extension must be staged before confirmation");
+assert.match(screen, /extra_work_hours: tripOptionsDraftWorkHours \?\? 0/, "Usta work-hour extension must be submitted only through confirmation");
+assert.match(screen, /خيارات العمل الميداني/, "Usta must use the full-screen field-work options page");
+assert.match(screen, /إضافة موقع عمل إضافي/, "Usta options must provide an additional work-site action");
