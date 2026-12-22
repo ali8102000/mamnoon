@@ -3176,7 +3176,7 @@ export default function RequestDetail() {
             )}
             {isCustomer && ["accepted", "in_progress"].includes(request.status) && (
               <View style={{ width: "100%", marginTop: 8, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14, backgroundColor: "#F0F8F4", borderWidth: 1, borderColor: "#CDE9DA", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <Text style={{ color: "#087653", fontSize: 12, fontWeight: "800" }}>رصيد محفظتك</Text>
+                <Text style={{ color: customerWalletBalance != null && customerWalletBalance < Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0) ? "#DC2626" : "#087653", fontSize: 12, fontWeight: "800" }}>{customerWalletBalance != null && customerWalletBalance < Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0) ? "الرصيد غير كافٍ" : "رصيد محفظتك"}</Text>
                 <Text style={{ color: "#123B2C", fontSize: 13, fontWeight: "900" }}>
                   {customerWalletLoading ? "جارٍ التحميل…" : customerWalletBalance == null ? "غير متاح حالياً" : `${customerWalletBalance.toLocaleString("ar-IQ")} د.ع`}
                 </Text>
