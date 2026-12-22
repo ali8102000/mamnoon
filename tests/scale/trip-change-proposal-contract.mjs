@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(
-  new URL("../../supabase/migrations/20261222150000_secure_trip_change_proposals.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261222180901_secure_trip_change_proposals.sql", import.meta.url),
   "utf8",
 );
 const edgeFunction = readFileSync(
