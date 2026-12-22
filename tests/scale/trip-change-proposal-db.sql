@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS public.service_requests(
  id uuid PRIMARY KEY,
  customer_id uuid NOT NULL REFERENCES public.profiles(id),
  provider_id uuid REFERENCES public.profiles(id),
+ provider_role text,
  type text NOT NULL,
  status text NOT NULL,
  vehicle_category text,
@@ -69,6 +70,8 @@ DECLARE
  stale_proposal uuid;
  usta_proposal uuid;
  usta_req uuid:='20000000-0000-4000-8000-000000000002';
+ non_usta_req uuid:='20000000-0000-4000-8000-000000000005';
+ non_usta_proposal uuid;
  coupon_req uuid:='20000000-0000-4000-8000-000000000003';
  electronic_req uuid:='20000000-0000-4000-8000-000000000004';
  coupon_proposal uuid;
@@ -161,8 +164,8 @@ BEGIN
  END;
 
  -- Usta maintenance duration is extended only after the customer approves.
- INSERT INTO public.service_requests(id,customer_id,provider_id,type,status,pickup_lat,pickup_lng,dest_text,dest_lat,dest_lng,work_hours,price_estimate,customer_price,customer_payable)
- VALUES(usta_req,c,p,'service','accepted',32.0,44.0,'Work site',32.05,44.05,2,20000,20000,20000);
+ INSERT INTO public.service_requests(id,customer_id,provider_id,provider_role,type,status,pickup_lat,pickup_lng,dest_text,dest_lat,dest_lng,work_hours,price_estimate,customer_price,customer_payable)
+ VALUES(usta_req,c,p,'worker','service','accepted',32.0,44.0,'Work site',32.05,44.05,2,20000,20000,20000);
  PERFORM set_config('request.jwt.claim.sub',p::text,true);
  usta_proposal:=public.submit_trip_change_proposal(usta_req,'second_destination','{"extra_work_hours":1,"extra_stops":[{"label":"Second work site","lat":32.2,"lng":44.2}]}'::jsonb);
  PERFORM set_config('request.jwt.claim.sub',c::text,true);
@@ -172,6 +175,19 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.service_requests WHERE id=usta_req AND work_hours=3 AND jsonb_array_length(extra_stops)=1 AND extra_stops->0->>'label'='Second work site' AND price_estimate=20000 AND customer_price=20000 AND customer_payable=20000) THEN
    RAISE EXCEPTION 'approved Usta duration and second work site were not applied';
  END IF;
+
+ -- A service request assigned to a non-Usta provider cannot accept work-site or duration changes.
+ INSERT INTO public.service_requests(id,customer_id,provider_id,provider_role,type,status,pickup_lat,pickup_lng,work_hours)
+ VALUES(non_usta_req,c,p,'large_driver','service','accepted',32.0,44.0,2);
+ PERFORM set_config('request.jwt.claim.sub',p::text,true);
+ PERFORM set_config('request.jwt.claim.role','authenticated',true);
+ BEGIN
+   non_usta_proposal:=public.submit_trip_change_proposal(non_usta_req,'second_destination',
+     '{"extra_stops":[{"label":"Forbidden work site","lat":32.2,"lng":44.2}]}'::jsonb);
+   RAISE EXCEPTION 'non-Usta service provider must not change work sites';
+ EXCEPTION WHEN OTHERS THEN
+   IF SQLERRM NOT LIKE '%trip_change_requires_usta_provider%' THEN RAISE; END IF;
+ END;
 
  -- Never mutate an accepted invoice backed by a redeemed coupon or electronic payment.
  INSERT INTO public.service_requests(id,customer_id,provider_id,type,status,vehicle_category,pickup_lat,pickup_lng,dest_text,dest_lat,dest_lng,price_estimate,payment_method,coupon_code,coupon_id,coupon_discount,customer_payable)
