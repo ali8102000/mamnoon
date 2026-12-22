@@ -29,10 +29,29 @@ CREATE TABLE IF NOT EXISTS public.service_requests(
  duration_min numeric,
  work_hours numeric,
  price_estimate numeric,
+ payment_method text DEFAULT 'cash',
+ coupon_code text,
+ coupon_id uuid,
+ coupon_discount numeric DEFAULT 0,
+ customer_payable numeric,
  fare_breakdown jsonb,
  is_intercity boolean NOT NULL DEFAULT false,
  updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE OR REPLACE FUNCTION public.prevent_request_coupon_tampering()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+ IF NEW.coupon_code IS DISTINCT FROM OLD.coupon_code
+    OR NEW.coupon_id IS DISTINCT FROM OLD.coupon_id
+    OR NEW.coupon_discount IS DISTINCT FROM OLD.coupon_discount
+    OR NEW.customer_payable IS DISTINCT FROM OLD.customer_payable THEN
+  RAISE EXCEPTION 'coupon fields immutable';
+ END IF;
+ RETURN NEW;
+END $;
+CREATE TRIGGER z_prevent_request_coupon_tampering
+BEFORE UPDATE ON public.service_requests
+FOR EACH ROW EXECUTE FUNCTION public.prevent_request_coupon_tampering();
 \ir ../../supabase/migrations/20261222150000_secure_trip_change_proposals.sql
 \ir ../../supabase/migrations/20261222150000_secure_trip_change_proposals.sql
 DO $$
@@ -78,7 +97,7 @@ BEGIN
 
  PERFORM set_config('request.jwt.claim.role','service_role',true);
  PERFORM public.finalize_trip_change_proposal(proposal,5,8,2500,'{"source":"trusted-test-route"}'::jsonb,false);
- IF NOT EXISTS(SELECT 1 FROM public.service_requests WHERE id=req AND dest_text='New destination' AND dest_lat=32.1 AND price_estimate=2500 AND distance_km=5) THEN
+ IF NOT EXISTS(SELECT 1 FROM public.service_requests WHERE id=req AND dest_text='New destination' AND dest_lat=32.1 AND price_estimate=2500 AND customer_payable=2500 AND distance_km=5) THEN
    RAISE EXCEPTION 'approved destination/fare was not applied';
  END IF;
  IF NOT EXISTS(SELECT 1 FROM public.trip_change_proposals WHERE id=proposal AND status='applied') THEN
