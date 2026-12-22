@@ -167,7 +167,7 @@ BEGIN
  PERFORM set_config('request.jwt.claim.sub',c::text,true);
  PERFORM public.respond_trip_change_proposal(usta_proposal,'approved',NULL);
  PERFORM set_config('request.jwt.claim.role','service_role',true);
- PERFORM public.finalize_trip_change_proposal(usta_proposal,3,5,NULL,NULL,false);
+ PERFORM public.finalize_trip_change_proposal(usta_proposal,NULL,NULL,NULL,NULL,NULL);
  IF NOT EXISTS(SELECT 1 FROM public.service_requests WHERE id=usta_req AND work_hours=3) THEN
    RAISE EXCEPTION 'approved Usta duration extension was not applied';
  END IF;
