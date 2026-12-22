@@ -227,6 +227,9 @@ type RequestRecord = {
   dest_lng: number | null;
   vehicle_category?: string | null;
   vehicle_type?: string | null;
+  trip_type?: string | null;
+  extra_minutes?: number;
+  extra_stops?: Array<{ label: string; lat: number; lng: number }>;
   notes?: string | null;
   attachment_path?: string | null;
   created_at?: string;
@@ -3359,7 +3362,7 @@ export default function RequestDetail() {
                   latitudeDelta: 0.025,
                   longitudeDelta: 0.025,
                 }}
-                onPress={(point) => setTripChangePickedPoint(point)}
+                onPress={(point: Coordinates) => setTripChangePickedPoint(point)}
               >
                 {tripChangePickedPoint && <Marker coordinate={tripChangePickedPoint} pinColor="#E45B32" />}
               </MapView>
