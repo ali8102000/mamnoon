@@ -395,6 +395,7 @@ export default function RequestDetail() {
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
   const [otherProfile, setOtherProfile] = useState<{ full_name: string | null; avatar_url: string | null; phone: string | null } | null>(null);
   const [vehicleDetails, setVehicleDetails] = useState<any>(null);
+  const [workerProviderRating, setWorkerProviderRating] = useState<number | null>(null);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [vibrationEnabled, setVibrationEnabled] = useState(true);
@@ -507,6 +508,23 @@ export default function RequestDetail() {
   const weeklyRatingNoticeRef = useRef<string | null>(null);
   const isProvider = (request?.provider_id === user?.id && request?.provider_role === activeRole) || (activeRole === "worker" && serviceProviders.some((member) => member.provider_id === user?.id));
   const isCustomer = request?.customer_id === user?.id;
+  useEffect(() => {
+    let active = true;
+    setWorkerProviderRating(null);
+    if (!isCustomer || request?.type !== "service" || !request.provider_id || !["accepted", "in_progress"].includes(request.status)) {
+      return () => { active = false; };
+    }
+    void (supabase as any)
+      .from("worker_profiles")
+      .select("rating_avg")
+      .eq("user_id", request.provider_id)
+      .maybeSingle()
+      .then(({ data, error }: { data: { rating_avg?: number | string } | null; error: unknown }) => {
+        const ratingValue = Number(data?.rating_avg);
+        if (active && !error && Number.isFinite(ratingValue)) setWorkerProviderRating(ratingValue);
+      });
+    return () => { active = false; };
+  }, [isCustomer, request?.type, request?.provider_id, request?.status]);
   useEffect(() => {
     let active = true;
     if (!request || !isCustomer || !user?.id) {
@@ -3076,6 +3094,33 @@ export default function RequestDetail() {
                   )}
                 </View>
 
+              </View>
+            )}
+            {isCustomer && request.type === "service" && request.provider_id && !["completed", "cancelled"].includes(request.status) && (
+              <View style={styles.collapsedDriverCard}>
+                <View style={styles.acceptedDriverReferenceRow}>
+                  <View style={styles.acceptedPlateCard}>
+                    <Text style={styles.acceptedPlateTop}>أسطة</Text>
+                    <View style={styles.acceptedPlateDivider} />
+                    <View style={styles.acceptedPlateFooter}>
+                      <Text style={styles.acceptedPlateCountry}>★ {workerProviderRating != null ? workerProviderRating.toFixed(1) : "—"}</Text>
+                      <Text style={styles.acceptedPlateCity}>تقييم</Text>
+                    </View>
+                  </View>
+                  <View style={styles.acceptedDriverDetails}>
+                    <Text style={styles.collapsedDriverName} numberOfLines={1}>{otherProfile?.full_name || "الفني"}</Text>
+                    <Text style={styles.acceptedVehicleName} numberOfLines={2}>{request.services?.name_ar || request.work_description || "خدمة ميدانية"}</Text>
+                  </View>
+                  <View style={styles.acceptedDriverAvatar}>
+                    {otherProfile?.avatar_url && !avatarLoadFailed
+                      ? <Image source={{ uri: otherProfile.avatar_url }} style={{ width: "100%", height: "100%" }} onError={() => setAvatarLoadFailed(true)} />
+                      : <Text style={{ color: palette.brand, fontSize: 19, fontWeight: "900" }}>{(otherProfile?.full_name || "ف")[0]}</Text>}
+                  </View>
+                </View>
+                <View style={styles.collapsedDriverActions}>
+                  {!!otherProfile?.phone && <TouchableOpacity accessibilityRole="button" accessibilityLabel="الاتصال بالفني" onPress={() => callMamnoonPhone(otherProfile.phone!)} style={styles.collapsedDriverCall}><Text style={styles.collapsedDriverActionText}>اتصال بالفني</Text></TouchableOpacity>}
+                  {!!chatId && <TouchableOpacity accessibilityRole="button" accessibilityLabel="مراسلة الفني" onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })} style={styles.collapsedDriverChat}><Text style={styles.collapsedDriverActionText}>مراسلة الفني</Text></TouchableOpacity>}
+                </View>
               </View>
             )}
             {isCustomer && ["accepted", "in_progress"].includes(request.status) && (
