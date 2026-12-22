@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS public.service_requests(
  extra_minutes integer NOT NULL DEFAULT 0,
  distance_km numeric,
  duration_min numeric,
+ work_hours numeric,
  price_estimate numeric,
  fare_breakdown jsonb,
  is_intercity boolean NOT NULL DEFAULT false,
@@ -43,6 +44,8 @@ DECLARE
  rejected_proposal uuid;
  expired_proposal uuid;
  stale_proposal uuid;
+ usta_proposal uuid;
+ usta_req uuid:='20000000-0000-4000-8000-000000000002';
  p2 uuid:='10000000-0000-4000-8000-000000000003';
 BEGIN
  INSERT INTO public.profiles(id) VALUES(c),(p),(p2) ON CONFLICT DO NOTHING;
@@ -129,5 +132,18 @@ BEGIN
  EXCEPTION WHEN OTHERS THEN
    IF SQLERRM NOT LIKE '%trip_change_parties_or_request_changed%' THEN RAISE; END IF;
  END;
-END $$;
+
+ -- Usta maintenance duration is extended only after the customer approves.
+ INSERT INTO public.service_requests(id,customer_id,provider_id,type,status,pickup_lat,pickup_lng,dest_text,dest_lat,dest_lng,work_hours)
+ VALUES(usta_req,c,p,'service','accepted',32.0,44.0,'Work site',32.05,44.05,2);
+ PERFORM set_config('request.jwt.claim.sub',p::text,true);
+ usta_proposal:=public.submit_trip_change_proposal(usta_req,'trip_options','{"extra_work_hours":1}'::jsonb);
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ PERFORM public.respond_trip_change_proposal(usta_proposal,'approved',NULL);
+ PERFORM set_config('request.jwt.claim.role','service_role',true);
+ PERFORM public.finalize_trip_change_proposal(usta_proposal,3,5,NULL,NULL,false);
+ IF NOT EXISTS(SELECT 1 FROM public.service_requests WHERE id=usta_req AND work_hours=3) THEN
+   RAISE EXCEPTION 'approved Usta duration extension was not applied';
+ END IF;
+END $;
 SELECT 'trip change proposal database contract passed' AS result;
