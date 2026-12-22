@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS public.service_requests(
  duration_min numeric,
  work_hours numeric,
  price_estimate numeric,
+ customer_price numeric,
+ customer_payable numeric,
  payment_method text DEFAULT 'cash',
  coupon_code text,
  coupon_id uuid,
@@ -160,15 +162,15 @@ BEGIN
  END;
 
  -- Usta maintenance duration is extended only after the customer approves.
- INSERT INTO public.service_requests(id,customer_id,provider_id,type,status,pickup_lat,pickup_lng,dest_text,dest_lat,dest_lng,work_hours)
- VALUES(usta_req,c,p,'service','accepted',32.0,44.0,'Work site',32.05,44.05,2);
+ INSERT INTO public.service_requests(id,customer_id,provider_id,type,status,pickup_lat,pickup_lng,dest_text,dest_lat,dest_lng,work_hours,price_estimate,customer_price,customer_payable)
+ VALUES(usta_req,c,p,'service','accepted',32.0,44.0,'Work site',32.05,44.05,2,20000,20000,20000);
  PERFORM set_config('request.jwt.claim.sub',p::text,true);
  usta_proposal:=public.submit_trip_change_proposal(usta_req,'second_destination','{"extra_work_hours":1,"extra_stops":[{"label":"Second work site","lat":32.2,"lng":44.2}]}'::jsonb);
  PERFORM set_config('request.jwt.claim.sub',c::text,true);
  PERFORM public.respond_trip_change_proposal(usta_proposal,'approved',NULL);
  PERFORM set_config('request.jwt.claim.role','service_role',true);
  PERFORM public.finalize_trip_change_proposal(usta_proposal,NULL,NULL,NULL,NULL,NULL);
- IF NOT EXISTS(SELECT 1 FROM public.service_requests WHERE id=usta_req AND work_hours=3 AND jsonb_array_length(extra_stops)=1 AND extra_stops->0->>'label'='Second work site') THEN
+ IF NOT EXISTS(SELECT 1 FROM public.service_requests WHERE id=usta_req AND work_hours=3 AND jsonb_array_length(extra_stops)=1 AND extra_stops->0->>'label'='Second work site' AND price_estimate=20000 AND customer_price=20000 AND customer_payable=20000) THEN
    RAISE EXCEPTION 'approved Usta duration and second work site were not applied';
  END IF;
 
