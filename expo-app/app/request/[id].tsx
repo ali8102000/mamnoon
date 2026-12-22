@@ -139,20 +139,26 @@ const SERVICE_IMAGES: Record<string, number> = {
 }
 
 function SearchingMapArtwork() {
-  const rotation = useSharedValue(0);
+  const { width: windowWidth } = useWindowDimensions();
+  const sweep = useSharedValue(0);
   useEffect(() => {
-    rotation.value = withRepeat(
-      withTiming(360, { duration: 12000, easing: Easing.linear }),
+    // Slowly scan the full decorative treasure map in a smooth serpentine path.
+    sweep.value = withRepeat(
+      withTiming(1, { duration: 36000, easing: Easing.linear }),
       -1,
       false,
     );
-    return () => { rotation.value = 0; };
-  }, [rotation]);
+    return () => { sweep.value = 0; };
+  }, [sweep]);
   const lensStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotation.value}deg` }],
+    transform: [
+      { translateX: interpolate(sweep.value, [0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.84, 1], [10, windowWidth - 94, windowWidth - 94, 10, 10, windowWidth - 94, windowWidth - 94, 10]) },
+      { translateY: interpolate(sweep.value, [0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.84, 1], [8, 8, 158, 158, 84, 84, 8, 8]) },
+      { rotate: `${sweep.value * 360}deg` },
+    ],
   }));
   return (
-    <View style={{ width: "100%", height: 238, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+    <View style={{ width: "100%", height: 238, alignItems: "flex-start", justifyContent: "flex-start", overflow: "hidden" }}>
       <Image
         source={{ uri: TREASURE_MAP_IMAGE }}
         resizeMode="contain"
@@ -165,12 +171,10 @@ function SearchingMapArtwork() {
         style={[
           {
             position: "absolute",
-            left: "58%",
-            top: "38%",
-            width: 104,
-            height: 70,
-            marginLeft: -52,
-            marginTop: -35,
+            left: 0,
+            top: 0,
+            width: 84,
+            height: 68,
             alignItems: "center",
             justifyContent: "center",
           },
@@ -181,9 +185,9 @@ function SearchingMapArtwork() {
           source={{ uri: SEARCH_LENS_IMAGE }}
           resizeMode="contain"
           fadeDuration={0}
-          style={{ width: 104, height: 70 }}
+          style={{ width: 84, height: 68 }}
           accessible
-          accessibilityLabel="عدسة مكبرة ذهبية تدور في مكانها"
+          accessibilityLabel="عدسة مكبرة ذهبية تمسح خريطة الكنز ببطء"
         />
       </Animated.View>
     </View>
