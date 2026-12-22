@@ -3148,6 +3148,7 @@ export default function RequestDetail() {
             )}
             {isCustomer && request.type === "service" && request.provider_id && !["completed", "cancelled"].includes(request.status) && (
               <View style={styles.collapsedDriverCard}>
+                <Text style={{ color: palette.ink, fontSize: 18, fontWeight: "900", textAlign: "center", marginBottom: 4 }}>{request.services?.name_ar || "خدمة ميدانية"}</Text>
                 <View style={styles.acceptedDriverReferenceRow}>
                   <View style={styles.acceptedPlateCard}>
                     <Text style={styles.acceptedPlateTop}>أسطة</Text>
