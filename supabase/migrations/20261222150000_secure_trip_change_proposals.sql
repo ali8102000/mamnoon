@@ -70,7 +70,7 @@ BEGIN
   IF lat NOT BETWEEN -90 AND 90 OR lng NOT BETWEEN -180 AND 180 THEN RAISE EXCEPTION 'destination_coordinates_out_of_range'; END IF;
  END IF;
  IF _change_type='second_destination' OR _payload ? 'extra_stops' THEN
-  IF r.type::text<>'taxi' OR jsonb_typeof(_payload->'extra_stops') IS DISTINCT FROM 'array' OR jsonb_array_length(_payload->'extra_stops') NOT BETWEEN 1 AND 3 THEN RAISE EXCEPTION 'invalid_second_destination'; END IF;
+  IF r.type::text NOT IN ('taxi','service') OR jsonb_typeof(_payload->'extra_stops') IS DISTINCT FROM 'array' OR jsonb_array_length(_payload->'extra_stops') NOT BETWEEN 1 AND 3 THEN RAISE EXCEPTION 'invalid_second_destination'; END IF;
   FOR item IN SELECT value FROM jsonb_array_elements(_payload->'extra_stops') LOOP
    IF jsonb_typeof(item) IS DISTINCT FROM 'object' OR length(trim(COALESCE(item->>'label',''))) NOT BETWEEN 1 AND 300 OR jsonb_typeof(item->'lat') IS DISTINCT FROM 'number' OR jsonb_typeof(item->'lng') IS DISTINCT FROM 'number' THEN RAISE EXCEPTION 'invalid_extra_stop'; END IF;
    lat:=(item->>'lat')::numeric; lng:=(item->>'lng')::numeric;
