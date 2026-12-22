@@ -5,6 +5,10 @@ const migration = readFileSync(
   new URL("../../supabase/migrations/20261222150000_secure_trip_change_proposals.sql", import.meta.url),
   "utf8",
 );
+const edgeFunction = readFileSync(
+  new URL("../../supabase/functions/auto-taxi-pricing/index.ts", import.meta.url),
+  "utf8",
+);
 const required = [
   "CREATE TABLE IF NOT EXISTS public.trip_change_proposals",
   "ENABLE ROW LEVEL SECURITY",
@@ -26,4 +30,16 @@ assert.match(migration,/REVOKE ALL ON FUNCTION public\.finalize_trip_change_prop
 assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.finalize_trip_change_proposal\([\s\S]*?TO service_role/);
 assert.match(migration,/target_user<>auth\.uid\(\) THEN RAISE EXCEPTION 'counterparty_approval_required'/);
 assert.match(migration,/status::text NOT IN \('accepted','in_progress'\)/);
+const finalizeActionIndex = edgeFunction.indexOf('if(body?.action==="finalizeChange")');
+const customerRoleGateIndex = edgeFunction.indexOf('const {data:roles,error:rolesError}');
+assert.ok(finalizeActionIndex >= 0 && customerRoleGateIndex > finalizeActionIndex,
+  "Approved trip changes must be handled before the customer-only quote role gate");
+assert.match(edgeFunction,/proposal\.target_user!==user\.id/,
+  "Only the proposal's approved counterparty may finalize a change");
+const serviceFinalizerIndex = edgeFunction.indexOf('if(request.type==="service")');
+const routeCalculationIndex = edgeFunction.indexOf('const from={lat:Number(request.pickup_lat)');
+assert.ok(serviceFinalizerIndex >= 0 && routeCalculationIndex > serviceFinalizerIndex,
+  "Usta work-hour extensions must be handled without requiring taxi route coordinates");
+assert.match(edgeFunction,/payload\.extra_work_hours/,
+  "Usta work-hour extension must be validated and finalized");
 console.log("Trip change proposal security contract passed.");
