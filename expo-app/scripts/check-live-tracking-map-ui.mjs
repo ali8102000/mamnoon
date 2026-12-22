@@ -34,4 +34,8 @@ assert.match(screen, /collapsedPaymentButton[^>]*payRequestWithZainCash/, "colla
 assert.match(screen, /الحرف: —/, "tracking must not invent an Iraqi plate letter when it is absent from the database");
 assert.match(screen, /المحافظة: —/, "tracking must not invent a vehicle registration governorate");
 
+assert.match(screen, /updateGpsKalman/, "remote GPS updates must pass through the accuracy-weighted Kalman filter");
+assert.match(screen, /trip_location_points/, "live tracking must consume timestamped route points with GPS accuracy");
+assert.match(screen, /accuracy_m/, "Kalman measurement noise must use the reported GPS accuracy");
+assert.match(screen, /snapCoordinateToRoute/, "nearby GPS fixes must be matched to the active road route");
 console.log("Live tracking map regression checks passed.");
