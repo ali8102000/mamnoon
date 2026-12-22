@@ -30,4 +30,8 @@ assert.match(screen, /router\.push\("\/support"\)/, "safety menu must provide a 
 assert.match(screen, /worker_profiles/, "customer tracking must load the assigned technician profile");
 assert.match(screen, /rating_avg/, "technician tracking identity must use the stored rating");
 assert.match(screen, /مراسلة الفني/, "customer tracking must expose technician chat");
+assert.match(screen, /collapsedPaymentButton[^>]*payRequestWithZainCash/, "collapsed tracking payment must use the existing ZainCash merchant flow");
+assert.match(screen, /الحرف: —/, "tracking must not invent an Iraqi plate letter when it is absent from the database");
+assert.match(screen, /المحافظة: —/, "tracking must not invent a vehicle registration governorate");
+
 console.log("Live tracking map regression checks passed.");
