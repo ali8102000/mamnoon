@@ -74,6 +74,8 @@ DECLARE
  non_usta_proposal uuid;
  coupon_req uuid:='20000000-0000-4000-8000-000000000003';
  electronic_req uuid:='20000000-0000-4000-8000-000000000004';
+ large_req uuid:='20000000-0000-4000-8000-000000000006';
+ large_proposal uuid;
  coupon_proposal uuid;
  electronic_proposal uuid;
  p2 uuid:='10000000-0000-4000-8000-000000000003';
@@ -246,6 +248,27 @@ BEGIN
  EXCEPTION WHEN OTHERS THEN
    IF SQLERRM NOT LIKE '%trip_change_after_electronic_payment_not_supported%' THEN RAISE; END IF;
  END;
+
+ -- Naql large-vehicle trips may add a stop duration, but cannot select taxi round-trip pricing.
+ INSERT INTO public.service_requests(id,customer_id,provider_id,type,status,vehicle_category,pickup_lat,pickup_lng,dest_text,dest_lat,dest_lng,price_estimate,customer_payable)
+ VALUES(large_req,c,p,'taxi','accepted','large',32.0,44.0,'Cargo destination',32.1,44.1,35000,35000);
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ PERFORM set_config('request.jwt.claim.role','authenticated',true);
+ large_proposal:=public.submit_trip_change_proposal(large_req,'trip_options','{"extra_minutes":15}'::jsonb);
+ BEGIN
+   PERFORM public.submit_trip_change_proposal(large_req,'trip_options','{"trip_type":"round_trip"}'::jsonb);
+   RAISE EXCEPTION 'large-vehicle trip must not accept taxi round-trip type';
+ EXCEPTION WHEN OTHERS THEN
+   IF SQLERRM NOT LIKE '%taxi_trip_options_only%' THEN RAISE; END IF;
+ END;
+ PERFORM set_config('request.jwt.claim.sub',p::text,true);
+ PERFORM public.respond_trip_change_proposal(large_proposal,'approved',NULL);
+ PERFORM set_config('request.jwt.claim.role','service_role',true);
+ PERFORM public.finalize_trip_change_proposal(large_proposal,7,15,NULL,NULL,false);
+ IF NOT EXISTS(SELECT 1 FROM public.service_requests WHERE id=large_req AND extra_minutes=15 AND price_estimate=35000 AND customer_payable=35000 AND distance_km=7) THEN
+   RAISE EXCEPTION 'Naql stop duration must update without changing the agreed large-vehicle fare';
+ END IF;
+
 END;
 $trip_change_test$;
 SELECT 'trip change proposal database contract passed' AS result;
