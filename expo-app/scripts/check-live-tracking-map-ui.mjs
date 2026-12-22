@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const map = readFileSync(new URL("../src/components/mamnoon-map.tsx", import.meta.url), "utf8");
 const screen = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
@@ -11,6 +11,14 @@ assert.match(map, /tiles\.openfreemap\.org\/styles\/liberty/, "map must use a vi
 assert.match(map, /export function Polyline/, "map renderer must expose a real geographic polyline");
 assert.match(map, /LineString/, "route line must be rendered from geographic coordinates");
 assert.match(screen, /function TaxiCarMarker/, "tracking screen must render a custom vehicle marker");
+assert.match(screen, /function NearbyProviderGlyph/, "search map must render anonymous nearby provider markers");
+assert.match(screen, /modelType === "worker"/, "service requests must use the anonymous 3D technician marker");
+assert.match(screen, /modelType === "kia_cargo"/, "cargo providers must use the 3D Kia cargo marker");
+assert.match(screen, /modelType === "kia_passenger"/, "passenger providers must use the 3D Iraqi Kia passenger marker");
+assert.match(screen, /accessibilityLabel="مزوّد متاح مجهول الهوية"/, "nearby provider markers must remain anonymous before acceptance");
+for (const asset of ["captain-car-3d.png", "kia-cargo-3d.png", "kia-passenger-iraqi-3d.png", "usta-technician-3d.png"]) {
+  assert.ok(existsSync(new URL(`../assets/markers/${asset}`, import.meta.url)), `missing bundled 3D marker asset: ${asset}`);
+}
 assert.doesNotMatch(screen, /mamnoonChatGPT\/main\/public\/vehicle-icons/, "tracking must not depend on a broken legacy vehicle image host");
 assert.match(screen, /driverEtaMinutes != null/, "customer tracking must display calculated ETA when available");
 assert.match(screen, /Google Routes/, "customer tracking must identify Google route traffic source");
