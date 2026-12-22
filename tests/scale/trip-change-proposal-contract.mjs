@@ -25,5 +25,5 @@ for (const fragment of required) {
 assert.match(migration,/REVOKE ALL ON FUNCTION public\.finalize_trip_change_proposal\([\s\S]*?FROM PUBLIC,anon,authenticated/);
 assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.finalize_trip_change_proposal\([\s\S]*?TO service_role/);
 assert.match(migration,/target_user<>auth\.uid\(\) THEN RAISE EXCEPTION 'counterparty_approval_required'/);
-assert.match(migration,/status IN \('accepted','in_progress'\)/);
+assert.match(migration,/status::text NOT IN \\('accepted','in_progress'\\)/);
 console.log("Trip change proposal security contract passed.");
