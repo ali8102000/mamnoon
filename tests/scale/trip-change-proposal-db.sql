@@ -59,6 +59,8 @@ BEFORE UPDATE ON public.service_requests
 FOR EACH ROW EXECUTE FUNCTION public.prevent_request_coupon_tampering();
 \ir ../../supabase/migrations/20261222180901_secure_trip_change_proposals.sql
 \ir ../../supabase/migrations/20261222180901_secure_trip_change_proposals.sql
+\ir ../../supabase/migrations/20261222182300_allow_large_transport_stops.sql
+\ir ../../supabase/migrations/20261222182300_allow_large_transport_stops.sql
 DO $trip_change_test$
 DECLARE
  c uuid:='10000000-0000-4000-8000-000000000001';
@@ -76,6 +78,8 @@ DECLARE
  electronic_req uuid:='20000000-0000-4000-8000-000000000004';
  coupon_proposal uuid;
  electronic_proposal uuid;
+ large_req uuid:='20000000-0000-4000-8000-000000000006';
+ large_proposal uuid;
  p2 uuid:='10000000-0000-4000-8000-000000000003';
 BEGIN
  INSERT INTO public.profiles(id) VALUES(c),(p),(p2) ON CONFLICT DO NOTHING;
@@ -246,6 +250,30 @@ BEGIN
  EXCEPTION WHEN OTHERS THEN
    IF SQLERRM NOT LIKE '%trip_change_after_electronic_payment_not_supported%' THEN RAISE; END IF;
  END;
+ 
+ -- Large transport may add a loading/unloading wait without submitting taxi-only trip types.
+ INSERT INTO public.service_requests(id,customer_id,provider_id,type,status,vehicle_category,pickup_lat,pickup_lng,dest_text,dest_lat,dest_lng,price_estimate,customer_price,customer_payable)
+ VALUES(large_req,c,p,'taxi','accepted','large',32.0,44.0,'Warehouse',32.1,44.1,15000,15000,15000);
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ PERFORM set_config('request.jwt.claim.role','authenticated',true);
+ large_proposal:=public.submit_trip_change_proposal(large_req,'trip_options','{"extra_minutes":10}'::jsonb);
+ IF NOT EXISTS(SELECT 1 FROM public.trip_change_proposals WHERE id=large_proposal AND target_user=p AND status='pending') THEN
+   RAISE EXCEPTION 'large transport stop proposal was not accepted';
+ END IF;
+ BEGIN
+   PERFORM public.submit_trip_change_proposal(large_req,'trip_options','{"trip_type":"round_trip","extra_minutes":10}'::jsonb);
+   RAISE EXCEPTION 'large transport must not accept unsupported round-trip type';
+ EXCEPTION WHEN OTHERS THEN
+   IF SQLERRM NOT LIKE '%taxi_trip_type_not_supported%' THEN RAISE; END IF;
+ END;
+ PERFORM set_config('request.jwt.claim.sub',p::text,true);
+ PERFORM public.respond_trip_change_proposal(large_proposal,'approved',NULL);
+ PERFORM set_config('request.jwt.claim.role','service_role',true);
+ PERFORM public.finalize_trip_change_proposal(large_proposal,7,12,NULL,NULL,false);
+ IF NOT EXISTS(SELECT 1 FROM public.service_requests WHERE id=large_req AND extra_minutes=10 AND distance_km=7 AND duration_min=12 AND customer_payable=15000) THEN
+   RAISE EXCEPTION 'approved large transport wait time was not applied without changing fare';
+ END IF;
+
 END;
 $trip_change_test$;
 SELECT 'trip change proposal database contract passed' AS result;

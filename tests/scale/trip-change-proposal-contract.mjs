@@ -5,6 +5,10 @@ const migration = readFileSync(
   new URL("../../supabase/migrations/20261222180901_secure_trip_change_proposals.sql", import.meta.url),
   "utf8",
 );
+const largeTransportMigration = readFileSync(
+  new URL("../../supabase/migrations/20261222182300_allow_large_transport_stops.sql", import.meta.url),
+  "utf8",
+);
 const edgeFunction = readFileSync(
   new URL("../../supabase/functions/auto-taxi-pricing/index.ts", import.meta.url),
   "utf8",
@@ -43,3 +47,10 @@ assert.ok(serviceFinalizerIndex >= 0 && routeCalculationIndex > serviceFinalizer
 assert.match(edgeFunction,/payload\.extra_work_hours/,
   "Usta work-hour extension must be validated and finalized");
 console.log("Trip change proposal security contract passed.");
+
+assert.match(largeTransportMigration,/r\.vehicle_category::text='large' AND _change_type<>'trip_options'/,
+  "Large transport may submit wait-time changes only through trip options");
+assert.match(largeTransportMigration,/r\.type::text<>'taxi'/,
+  "Non-taxi service requests must not submit vehicle wait-time changes");
+assert.match(largeTransportMigration,/taxi_trip_type_not_supported/,
+  "Large transport must not receive unsupported round-trip tariff types");
