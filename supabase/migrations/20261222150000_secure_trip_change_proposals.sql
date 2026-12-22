@@ -132,6 +132,11 @@ BEGIN
      OR NEW.coupon_discount IS DISTINCT FROM OLD.coupon_discount THEN
    RAISE EXCEPTION 'coupon_redemption_fields_are_immutable';
   END IF;
+  IF NEW.price_estimate IS DISTINCT FROM OLD.price_estimate
+     AND (NEW.coupon_id IS NOT NULL OR COALESCE(NEW.coupon_discount,0)<>0
+       OR NEW.customer_payable IS DISTINCT FROM NEW.price_estimate) THEN
+   RAISE EXCEPTION 'trip_change_invoice_payable_mismatch';
+  END IF;
   RETURN NEW;
  END IF;
  IF NEW.coupon_code IS DISTINCT FROM OLD.coupon_code
