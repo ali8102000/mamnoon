@@ -3310,7 +3310,7 @@ const styles = StyleSheet.create({
   largeSearchDetailsPrice: { color: palette.brand, fontSize: 15, fontWeight: "900", textAlign: "right" },
   largeSearchDetailsStatus: { color: palette.ink, fontSize: 11, fontWeight: "900", textAlign: "right" },
   largeSearchDetailsHint: { color: palette.muted, fontSize: 9, textAlign: "right" },
-  collapsedTrackingSheet: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: 70, maxHeight: "50%", backgroundColor: "rgba(255,255,255,0.98)", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, elevation: 12, shadowColor: "#000", shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: -3 } },
+  collapsedTrackingSheet: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: "46%", maxHeight: "50%", justifyContent: "space-between", backgroundColor: "rgba(255,255,255,0.98)", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, elevation: 12, shadowColor: "#000", shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: -3 } },
   collapsedSheetTouch: { gap: 8 },
   collapsedSheetRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   collapsedSheetTitle: { color: palette.ink, fontSize: 12, fontWeight: "900" },
