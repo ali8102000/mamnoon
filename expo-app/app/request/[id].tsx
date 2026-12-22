@@ -481,6 +481,7 @@ export default function RequestDetail() {
   const weeklyRatingNoticeRef = useRef<string | null>(null);
   const isProvider = (request?.provider_id === user?.id && request?.provider_role === activeRole) || (activeRole === "worker" && serviceProviders.some((member) => member.provider_id === user?.id));
   const isCustomer = request?.customer_id === user?.id;
+  const unreadMessageCount = messages.filter((message) => message.sender_id !== user?.id && !message.read_at).length;
   useEffect(() => {
     let active = true;
     setWorkerProviderRating(null);
@@ -944,7 +945,7 @@ export default function RequestDetail() {
     }
     const { data, error } = await supabase
       .from("messages")
-      .select("id, chat_id, sender_id, content, created_at, sender:profiles(full_name)")
+      .select("id, chat_id, sender_id, content, created_at, read_at, sender:profiles(full_name)")
       .eq("chat_id", chatId)
       .order("created_at", { ascending: true });
     if (!error) setMessages((data ?? []) as ChatMessage[]);
@@ -1013,6 +1014,11 @@ export default function RequestDetail() {
           }
           void loadMessages();
         },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "messages", filter: `chat_id=eq.${chatId}` },
+        () => { void loadMessages(); },
       )
       .subscribe();
     loadMessages();
@@ -3115,6 +3121,7 @@ export default function RequestDetail() {
                         </Svg>
                       </LinearGradient>
                       <Text style={styles.collapsedDriverActionText}>مراسلة السائق</Text>
+                      {unreadMessageCount > 0 && <View style={{ position: "absolute", top: -5, right: -5, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: "#DC2626", alignItems: "center", justifyContent: "center", paddingHorizontal: 4, borderWidth: 1.5, borderColor: "#FFFFFF" }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "900" }}>{unreadMessageCount > 9 ? "9+" : unreadMessageCount}</Text></View>}
                     </TouchableOpacity>
                   )}
                 </View>
@@ -3145,7 +3152,7 @@ export default function RequestDetail() {
                 </View>
                 <View style={styles.collapsedDriverActions}>
                   {!!otherProfile?.phone && <TouchableOpacity accessibilityRole="button" accessibilityLabel="الاتصال بالفني" onPress={() => callMamnoonPhone(otherProfile.phone!)} style={styles.collapsedDriverCall}><Text style={styles.collapsedDriverActionText}>اتصال بالفني</Text></TouchableOpacity>}
-                  {!!chatId && <TouchableOpacity accessibilityRole="button" accessibilityLabel="مراسلة الفني" onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })} style={styles.collapsedDriverChat}><Text style={styles.collapsedDriverActionText}>مراسلة الفني</Text></TouchableOpacity>}
+                  {!!chatId && <TouchableOpacity accessibilityRole="button" accessibilityLabel="مراسلة الفني" onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })} style={styles.collapsedDriverChat}><Text style={styles.collapsedDriverActionText}>مراسلة الفني</Text>{unreadMessageCount > 0 && <View style={{ position: "absolute", top: -5, right: -5, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: "#DC2626", alignItems: "center", justifyContent: "center", paddingHorizontal: 4, borderWidth: 1.5, borderColor: "#FFFFFF" }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "900" }}>{unreadMessageCount > 9 ? "9+" : unreadMessageCount}</Text></View>}</TouchableOpacity>}
                 </View>
               </View>
             )}
