@@ -53,7 +53,7 @@ RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $fn$
 DECLARE r public.service_requests%ROWTYPE; v_target uuid; v_id uuid; item jsonb; lat numeric; lng numeric;
 BEGIN
  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'unauthorized'; END IF;
- IF _change_type NOT IN ('destination','second_destination','trip_options') OR _payload IS NULL OR jsonb_typeof(_payload) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'invalid_trip_change_payload'; END IF;
+ IF _request_id IS NULL OR _change_type IS NULL OR _change_type NOT IN ('destination','second_destination','trip_options') OR _payload IS NULL OR jsonb_typeof(_payload) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'invalid_trip_change_payload'; END IF;
  SELECT * INTO r FROM public.service_requests WHERE id=_request_id FOR UPDATE;
  IF NOT FOUND OR r.status::text NOT IN ('accepted','in_progress') OR r.provider_id IS NULL THEN RAISE EXCEPTION 'active_accepted_trip_required'; END IF;
  UPDATE public.trip_change_proposals SET status='expired' WHERE request_id=_request_id AND status='pending' AND expires_at<=now();
@@ -64,9 +64,15 @@ BEGIN
  IF auth.uid()=r.customer_id THEN v_target:=r.provider_id;
  ELSIF auth.uid()=r.provider_id THEN v_target:=r.customer_id;
  ELSE RAISE EXCEPTION 'trip_party_required'; END IF;
- IF r.type::text='service' AND ( _payload ? 'extra_work_hours' OR _payload ? 'extra_stops' OR _change_type='second_destination')
-    AND r.provider_role::text IS DISTINCT FROM 'worker' THEN
-  RAISE EXCEPTION 'trip_change_requires_usta_provider';
+ IF r.type::text='service' THEN
+  IF r.provider_role::text IS DISTINCT FROM 'worker' THEN
+   RAISE EXCEPTION 'trip_change_requires_usta_provider';
+  END IF;
+  IF _change_type NOT IN ('second_destination','trip_options')
+     OR NOT (_payload ? 'extra_work_hours' OR _payload ? 'extra_stops')
+     OR (_payload - 'extra_work_hours' - 'extra_stops') <> '{}'::jsonb THEN
+   RAISE EXCEPTION 'invalid_service_trip_change_fields';
+  END IF;
  END IF;
  IF (_change_type='destination' OR (_change_type='trip_options' AND _payload ? 'dest_lat')) THEN
   IF length(trim(COALESCE(_payload->>'dest_text',''))) NOT BETWEEN 1 AND 300 OR jsonb_typeof(_payload->'dest_lat') IS DISTINCT FROM 'number' OR jsonb_typeof(_payload->'dest_lng') IS DISTINCT FROM 'number' THEN RAISE EXCEPTION 'valid_destination_required'; END IF;
