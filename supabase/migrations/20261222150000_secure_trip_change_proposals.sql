@@ -48,6 +48,7 @@ BEGIN
  IF _change_type NOT IN ('destination','second_destination','trip_options') OR _payload IS NULL OR jsonb_typeof(_payload) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'invalid_trip_change_payload'; END IF;
  SELECT * INTO r FROM public.service_requests WHERE id=_request_id FOR UPDATE;
  IF NOT FOUND OR r.status::text NOT IN ('accepted','in_progress') OR r.provider_id IS NULL THEN RAISE EXCEPTION 'active_accepted_trip_required'; END IF;
+ UPDATE public.trip_change_proposals SET status='expired' WHERE request_id=_request_id AND status='pending' AND expires_at<=now();
  IF auth.uid()=r.customer_id THEN v_target:=r.provider_id;
  ELSIF auth.uid()=r.provider_id THEN v_target:=r.customer_id;
  ELSE RAISE EXCEPTION 'trip_party_required'; END IF;
@@ -78,13 +79,20 @@ GRANT EXECUTE ON FUNCTION public.submit_trip_change_proposal(uuid,text,jsonb) TO
 
 CREATE OR REPLACE FUNCTION public.respond_trip_change_proposal(_proposal_id uuid,_decision text,_reason text DEFAULT NULL)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $fn$
-DECLARE p public.trip_change_proposals%ROWTYPE;
+DECLARE p public.trip_change_proposals%ROWTYPE; r public.service_requests%ROWTYPE;
 BEGIN
  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'unauthorized'; END IF;
  IF _decision NOT IN ('approved','rejected') THEN RAISE EXCEPTION 'invalid_trip_change_decision'; END IF;
  IF _decision='rejected' AND length(trim(COALESCE(_reason,'')))=0 THEN RAISE EXCEPTION 'rejection_reason_required'; END IF;
+ SELECT * INTO p FROM public.trip_change_proposals WHERE id=_proposal_id;
+ IF NOT FOUND THEN RAISE EXCEPTION 'trip_change_proposal_unavailable'; END IF;
+ SELECT * INTO r FROM public.service_requests WHERE id=p.request_id FOR UPDATE;
+ IF NOT FOUND OR r.status::text NOT IN ('accepted','in_progress') OR r.provider_id IS NULL
+    OR NOT ((p.requested_by=r.customer_id AND p.target_user=r.provider_id) OR (p.requested_by=r.provider_id AND p.target_user=r.customer_id)) THEN
+  RAISE EXCEPTION 'trip_change_parties_or_request_changed';
+ END IF;
  SELECT * INTO p FROM public.trip_change_proposals WHERE id=_proposal_id FOR UPDATE;
- IF NOT FOUND OR p.status<>'pending' OR p.expires_at<=now() THEN RAISE EXCEPTION 'trip_change_proposal_unavailable'; END IF;
+ IF p.status<>'pending' OR p.expires_at<=now() THEN RAISE EXCEPTION 'trip_change_proposal_unavailable'; END IF;
  IF p.target_user<>auth.uid() THEN RAISE EXCEPTION 'counterparty_approval_required'; END IF;
  UPDATE public.trip_change_proposals SET status=_decision,response_reason=CASE WHEN _decision='rejected' THEN left(trim(_reason),500) ELSE NULL END,responded_at=now() WHERE id=_proposal_id;
  RETURN true;
@@ -100,10 +108,13 @@ RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $fn$
 DECLARE p public.trip_change_proposals%ROWTYPE; r public.service_requests%ROWTYPE; data jsonb;
 BEGIN
  IF auth.role() IS DISTINCT FROM 'service_role' THEN RAISE EXCEPTION 'service_role_required'; END IF;
- SELECT * INTO p FROM public.trip_change_proposals WHERE id=_proposal_id FOR UPDATE;
- IF NOT FOUND OR p.status<>'approved' OR p.expires_at<=now() THEN RAISE EXCEPTION 'approved_trip_change_required'; END IF;
+ SELECT * INTO p FROM public.trip_change_proposals WHERE id=_proposal_id;
+ IF NOT FOUND THEN RAISE EXCEPTION 'approved_trip_change_required'; END IF;
  SELECT * INTO r FROM public.service_requests WHERE id=p.request_id FOR UPDATE;
  IF NOT FOUND OR r.status::text NOT IN ('accepted','in_progress') OR r.provider_id IS NULL THEN RAISE EXCEPTION 'active_accepted_trip_required'; END IF;
+ SELECT * INTO p FROM public.trip_change_proposals WHERE id=_proposal_id FOR UPDATE;
+ IF p.status<>'approved' OR p.expires_at<=now() THEN RAISE EXCEPTION 'approved_trip_change_required'; END IF;
+ IF NOT ((p.requested_by=r.customer_id AND p.target_user=r.provider_id) OR (p.requested_by=r.provider_id AND p.target_user=r.customer_id)) THEN RAISE EXCEPTION 'trip_change_parties_or_request_changed'; END IF;
  IF r.type::text='taxi' AND r.vehicle_category::text<>'large' THEN
   IF _distance_km IS NULL OR _distance_km<=0 OR _duration_min IS NULL OR _duration_min<=0 OR _price_estimate IS NULL OR _price_estimate<1000 OR _fare_breakdown IS NULL OR jsonb_typeof(_fare_breakdown)<>'object' THEN RAISE EXCEPTION 'trusted_route_and_fare_required'; END IF;
  END IF;
