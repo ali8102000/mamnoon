@@ -5,6 +5,10 @@ const migration = readFileSync(
   new URL("../../supabase/migrations/20261222180901_secure_trip_change_proposals.sql", import.meta.url),
   "utf8",
 );
+const largeVehicleMigration = readFileSync(
+  new URL("../../supabase/migrations/20261222190000_allow_large_vehicle_stop_duration.sql", import.meta.url),
+  "utf8",
+);
 const edgeFunction = readFileSync(
   new URL("../../supabase/functions/auto-taxi-pricing/index.ts", import.meta.url),
   "utf8",
@@ -42,4 +46,8 @@ assert.ok(serviceFinalizerIndex >= 0 && routeCalculationIndex > serviceFinalizer
   "Usta work-hour extensions must be handled without requiring taxi route coordinates");
 assert.match(edgeFunction,/payload\.extra_work_hours/,
   "Usta work-hour extension must be validated and finalized");
+assert.match(largeVehicleMigration, /vehicle_category::text='large' AND _payload \? 'trip_type'/,
+  "Naql large vehicles must allow stop duration but reject taxi round-trip type");
+assert.match(largeVehicleMigration, /extra_minutes/,
+  "Naql stop duration must be stored in the shared request record");
 console.log("Trip change proposal security contract passed.");
