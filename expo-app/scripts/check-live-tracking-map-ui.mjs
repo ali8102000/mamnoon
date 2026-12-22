@@ -25,6 +25,10 @@ assert.match(map, /onPress\?: \(coordinate: MamnoonCoordinate\) => void/, "map m
 assert.match(screen, /enableTreasureMagnifier=\{searchingMapMode\}/, "treasure illustration must be visible only while searching, not during accepted geographic tracking");
 assert.match(screen, /submitTripChangeProposal/, "tracking UI must submit trip change proposals through the client helper");
 assert.match(screen, /trip_change_proposals/, "tracking UI must subscribe to trip change proposals");
+assert.match(screen, /const tripChangePending = tripChangeProposal\?\.status === "pending"/, "pending trip changes must respect their expiry timestamp");
+assert.match(screen, /tripChangeExpiresAt > dispatchClock/, "expired pending proposals must stop blocking new changes in real time");
+assert.match(screen, /tripChangeExpired/, "expired proposals must be shown as expired instead of pending");
+assert.match(screen, /if \(tripChangeBusy \|\| tripChangePending\) return;/, "only a genuinely unexpired proposal may block trip options");
 assert.match(screen, /تغيير الوجهة/, "tracking sheet must expose destination changes");
 assert.match(screen, /إضافة محطة/, "taxi and large transport tracking must expose extra stops");
 assert.match(screen, /تمديد مدة العمل/, "Usta tracking must expose work duration extensions");
