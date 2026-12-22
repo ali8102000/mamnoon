@@ -41,8 +41,11 @@ DECLARE
  req uuid:='20000000-0000-4000-8000-000000000001';
  proposal uuid;
  rejected_proposal uuid;
+ expired_proposal uuid;
+ stale_proposal uuid;
+ p2 uuid:='10000000-0000-4000-8000-000000000003';
 BEGIN
- INSERT INTO public.profiles(id) VALUES(c),(p) ON CONFLICT DO NOTHING;
+ INSERT INTO public.profiles(id) VALUES(c),(p),(p2) ON CONFLICT DO NOTHING;
  INSERT INTO public.service_requests(id,customer_id,provider_id,type,status,vehicle_category,dest_text,dest_lat,dest_lng)
  VALUES(req,c,p,'taxi','accepted','economy','Old destination',32.0,44.0)
  ON CONFLICT(id) DO NOTHING;
@@ -101,5 +104,30 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.trip_change_proposals WHERE id=proposal AND status='rejected') THEN
    RAISE EXCEPTION 'rejection was not recorded';
  END IF;
+
+ -- An expired pending proposal must not block the next valid proposal.
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ expired_proposal:=public.submit_trip_change_proposal(req,'destination',
+   '{"dest_text":"Expired destination","dest_lat":32.3,"dest_lng":44.3}'::jsonb);
+ UPDATE public.trip_change_proposals SET expires_at=now()-interval '1 minute' WHERE id=expired_proposal;
+ proposal:=public.submit_trip_change_proposal(req,'trip_options','{"extra_minutes":15}'::jsonb);
+ IF NOT EXISTS(SELECT 1 FROM public.trip_change_proposals WHERE id=expired_proposal AND status='expired') THEN
+   RAISE EXCEPTION 'expired pending proposal was not cleaned up';
+ END IF;
+ PERFORM set_config('request.jwt.claim.sub',p::text,true);
+ PERFORM public.respond_trip_change_proposal(proposal,'rejected','Declined');
+
+ -- A proposal cannot be approved after the assigned provider changes.
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ stale_proposal:=public.submit_trip_change_proposal(req,'destination',
+   '{"dest_text":"Stale destination","dest_lat":32.4,"dest_lng":44.4}'::jsonb);
+ UPDATE public.service_requests SET provider_id=p2 WHERE id=req;
+ PERFORM set_config('request.jwt.claim.sub',p::text,true);
+ BEGIN
+   PERFORM public.respond_trip_change_proposal(stale_proposal,'approved',NULL);
+   RAISE EXCEPTION 'stale provider proposal must be rejected';
+ EXCEPTION WHEN OTHERS THEN
+   IF SQLERRM NOT LIKE '%trip_change_parties_or_request_changed%' THEN RAISE; END IF;
+ END;
 END $$;
 SELECT 'trip change proposal database contract passed' AS result;
