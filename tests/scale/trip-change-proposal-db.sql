@@ -188,6 +188,17 @@ BEGIN
  EXCEPTION WHEN OTHERS THEN
    IF SQLERRM NOT LIKE '%trip_change_requires_usta_provider%' THEN RAISE; END IF;
  END;
+ non_usta_proposal:=gen_random_uuid();
+ INSERT INTO public.trip_change_proposals(id,request_id,requested_by,target_user,change_type,payload,status)
+ VALUES(non_usta_proposal,non_usta_req,p,c,'second_destination',
+   '{"extra_stops":[{"label":"Forbidden work site","lat":32.2,"lng":44.2}]}'::jsonb,'approved');
+ PERFORM set_config('request.jwt.claim.role','service_role',true);
+ BEGIN
+   PERFORM public.finalize_trip_change_proposal(non_usta_proposal,NULL,NULL,NULL,NULL,NULL);
+   RAISE EXCEPTION 'service finalizer must reject non-Usta providers';
+ EXCEPTION WHEN OTHERS THEN
+   IF SQLERRM NOT LIKE '%trip_change_requires_usta_provider%' THEN RAISE; END IF;
+ END;
 
  -- Never mutate an accepted invoice backed by a redeemed coupon or electronic payment.
  INSERT INTO public.service_requests(id,customer_id,provider_id,type,status,vehicle_category,pickup_lat,pickup_lng,dest_text,dest_lat,dest_lng,price_estimate,payment_method,coupon_code,coupon_id,coupon_discount,customer_payable)
