@@ -2,27 +2,35 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
+const artworkStart = source.indexOf("function SearchingMapArtwork()");
+const artworkEnd = source.indexOf("\ntype Coordinates", artworkStart);
+const artwork = source.slice(artworkStart, artworkEnd);
+const assetSource = readFileSync(new URL("../assets/treasure-map-image.ts", import.meta.url), "utf8");
 const checks = [
   ["uses an animated native bottom sheet", source.includes("RNAnimated.spring") && source.includes("customerSearchSheetHeight")],
-  ["uses bundled static parchment artwork with a glass magnifier", source.includes("source={{ uri: TREASURE_MAP_IMAGE }}") && source.includes("borderColor: \"#087A5B\"") && source.includes("Animated.View")],
-  ["lens sweeps around all four map edges", source.includes("interpolate(sweep.value") && source.includes("[0, 0.25, 0.5, 0.75, 1]") && source.includes("[-76, 64, 64, -76, -76]") && source.includes("[-39, -39, 40, 40, -39]")],
-  ["upward drag expands the search panel", source.includes("if (gesture.dy < -28) setCustomerSearchSheet(true);")],
-  ["downward drag collapses the search panel", source.includes("else if (gesture.dy > 28) setCustomerSearchSheet(false);")],
-  ["starts collapsed with a compact panel and large map", source.includes("useState(false);") && source.includes("new RNAnimated.Value(0)") && source.includes("outputRange: [Math.min(windowHeight * 0.22, 190), Math.min(windowHeight * 0.88, 820)]")],
-  ["resets search sheet to compact state for each request status", source.includes("setCustomerSearchSheetExpanded(false);") && source.includes("customerSearchSheetProgress.setValue(0);")],
+  ["renders the bundled clear treasure map without a remote map request", artwork.includes("source={{ uri: TREASURE_MAP_IMAGE }}") && assetSource.includes("export const TREASURE_MAP_IMAGE = \"data:image/webp;base64,")],
+  ["uses a genuine transparent magnifier image asset", artwork.includes("source={{ uri: SEARCH_LENS_IMAGE }}") && assetSource.includes("export const SEARCH_LENS_IMAGE = \"data:image/webp;base64,")],
+  ["keeps the magnifier in an animated overlay above the stationary map", artwork.includes('position: "absolute"') && artwork.includes("source={{ uri: TREASURE_MAP_IMAGE }}")],
+  ["slowly sweeps and rotates the magnifier across the full map", artwork.includes("duration: 36000") && artwork.includes("interpolate(sweep.value") && artwork.includes("translateX") && artwork.includes("translateY") && artwork.includes("sweep.value * 360")],
+  ["keeps the map itself stationary", artwork.includes("source={{ uri: TREASURE_MAP_IMAGE }}") && !artwork.includes("mapStyle") && !artwork.includes("mapRotation")],
+  ["upward drag moves compact to default and default to expanded", source.includes('setCustomerSearchSheet(currentLevel === "compact" ? "default" : "expanded");')],
+  ["downward drag moves expanded to default and default to compact", source.includes('setCustomerSearchSheet(currentLevel === "expanded" ? "default" : "compact");')],
+  ["starts at screenshot-matched medium height with compact and expanded snap points", source.includes('useState<"compact" | "default" | "expanded">("default")') && source.includes("new RNAnimated.Value(0.5)") && source.includes("inputRange: [0, 0.5, 1]") && source.includes("Math.min(windowHeight * 0.42, 430)") && source.includes("Math.min(windowHeight * 0.88, 820)")],
+  ["resets each new request to screenshot-matched medium height", source.includes('customerSearchSheetLevelRef.current = "default";') && source.includes('setCustomerSearchSheetLevel("default");') && source.includes("customerSearchSheetProgress.setValue(0.5);")],
   ["collapsed state shows a compact provider-search summary", source.includes("!customerSearchSheetExpanded ? (") && source.includes("customerSearchCollapsedRow") && source.includes("جاري البحث عن مقدم خدمة قريب")],
-  ["expanded state reveals search artwork, urgent action and trip details", source.includes("!customerSearchSheetExpanded ? (") && source.includes("<SearchingMapArtwork />") && source.includes("أنا مستعجل كثيراً") && source.includes("مواصفات الرحلة")],
+  ["default and expanded states reveal search artwork, urgent action and trip details", source.includes("!customerSearchSheetExpanded ? (") && source.includes("<SearchingMapArtwork />") && source.includes("أنا مستعجل كثيراً") && source.includes("مواصفات الرحلة")],
   ["expanded sheet includes route endpoints, fare and safety guidance", source.includes("request.pickup_text") && source.includes("request.dest_text") && source.includes("customerTripPrice") && source.includes("customerTripSafetyNote")],
   ["expanded sheet retains cancellation action", source.includes("setShowCancelSheet(true)") && source.includes("إلغاء الطلب")],
   ["accepted collapsed tracking sheet shows driver, vehicle, plate and contact actions", source.includes("collapsedDriverCard") && source.includes("otherProfile.full_name") && source.includes("vehicleDetails.vehicle_plate") && source.includes("callMamnoonPhone") && source.includes("مراسلة السائق")],
   ["accepted collapsed tracking sheet retains payment action", source.includes("collapsedPaymentRow") && source.includes("payRequestFromWallet") && source.includes("مبلغ الرحلة")],
   ["accepted tracking sheet shows the authoritative customer wallet balance", source.includes('rpc("get_my_account_wallet")') && source.includes("customerWalletBalance.toLocaleString") && source.includes("رصيد محفظتك")],
   ["route line follows roads with a street-width blue stroke and white casing", source.includes('strokeColor="#FFFFFF" strokeWidth={18}') && source.includes('strokeColor="#123BFA" strokeWidth={12}')],
-  ["service requests identify the technician and requested service", source.includes("البحث عن أقرب فني") && source.includes("request.services?.name_ar")],
-  ["normal taxi requests identify the driver", source.includes('"البحث عن أقرب سائق"')],
-  ["large vehicle requests identify the carrier", source.includes('"البحث عن أقرب ناقل"') && source.includes('"ناقل حمولة"')],
+  ["service requests retain technician and requested-service identification", source.includes("البحث عن أقرب فني") && source.includes("request.services?.name_ar")],
+  ["normal taxi requests retain driver-search identification", source.includes("\"البحث عن أقرب سائق\"")],
+  ["large-vehicle requests retain carrier-search identification", source.includes("\"البحث عن أقرب ناقل\"") && source.includes("\"ناقل حمولة\"")],
+  ["live geographic map remains implemented independently of treasure artwork", source.includes("<MapView") && source.includes("<Polyline") && source.includes("callMamnoonMapsApi")],
+  ["nearby-provider geographic pins remain connected to the location-map query", source.includes("nearbyProviderPins.length") && source.includes("find_nearby_provider_map_pins")],
   ["urgent search action remains connected to the request", source.includes("handleRequestUrgencyPress") && source.includes("applyRequestUrgency(2)") && source.includes("apply_request_urgency")],
-  ["live nearby-provider pins remain connected", source.includes("nearbyProviderPins.length") && source.includes("find_nearby_provider_map_pins")],
 ];
 
 for (const [name, passed] of checks) console.log((passed ? "PASS " : "FAIL ") + name);

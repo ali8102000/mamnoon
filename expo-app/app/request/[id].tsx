@@ -53,7 +53,7 @@ import service_gardener from "../../assets/services/gardener.jpg";
 import service_internet_install from "../../assets/services/internet_install.jpg";
 import service_phone_repair from "../../assets/services/phone_repair.jpg";
 import service_security_cameras from "../../assets/services/security_cameras.jpg";
-import { TREASURE_MAP_IMAGE } from "../../assets/treasure-map-image";
+import { TREASURE_MAP_IMAGE, SEARCH_LENS_IMAGE } from "../../assets/treasure-map-image";
 import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
@@ -140,10 +140,12 @@ const SERVICE_IMAGES: Record<string, number> = {
 }
 
 function SearchingMapArtwork() {
+  const { width: windowWidth } = useWindowDimensions();
   const sweep = useSharedValue(0);
   useEffect(() => {
+    // Slowly scan the full decorative treasure map in a smooth serpentine path.
     sweep.value = withRepeat(
-      withTiming(1, { duration: 7600, easing: Easing.linear }),
+      withTiming(1, { duration: 36000, easing: Easing.linear }),
       -1,
       false,
     );
@@ -151,24 +153,43 @@ function SearchingMapArtwork() {
   }, [sweep]);
   const lensStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: interpolate(sweep.value, [0, 0.25, 0.5, 0.75, 1], [-76, 64, 64, -76, -76]) },
-      { translateY: interpolate(sweep.value, [0, 0.25, 0.5, 0.75, 1], [-39, -39, 40, 40, -39]) },
-      { rotate: "-12deg" },
+      { translateX: interpolate(sweep.value, [0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.84, 1], [10, windowWidth - 94, windowWidth - 94, 10, 10, windowWidth - 94, windowWidth - 94, 10]) },
+      { translateY: interpolate(sweep.value, [0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.84, 1], [8, 8, 158, 158, 84, 84, 8, 8]) },
+      { rotate: `${sweep.value * 360}deg` },
     ],
   }));
   return (
-    <View style={{ width: "100%", height: 238, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+    <View style={{ width: "100%", height: 238, alignItems: "flex-start", justifyContent: "flex-start", overflow: "hidden" }}>
       <Image
         source={{ uri: TREASURE_MAP_IMAGE }}
         resizeMode="contain"
+        fadeDuration={0}
         style={{ width: "100%", height: 238 }}
         accessible
-        accessibilityLabel="خريطة كنز ثابتة بمخطوطة ومسار بحث"
+        accessibilityLabel="خريطة كنز واضحة بمسار ثابت ونقطتي الانطلاق والوصول"
       />
-      <Animated.View style={[{ position: "absolute", left: "50%", top: "50%", width: 58, height: 58, marginLeft: -29, marginTop: -29, alignItems: "center", justifyContent: "center" }, lensStyle]}>
-        <View style={{ width: 54, height: 54, borderRadius: 27, borderWidth: 4, borderColor: "#087A5B", backgroundColor: "#BDE9D9AA", elevation: 5, shadowColor: "#064E3B", shadowOpacity: 0.28, shadowRadius: 7, shadowOffset: { width: 0, height: 3 } }} />
-        <View style={{ position: "absolute", width: 9, height: 31, borderRadius: 5, right: -3, bottom: -22, backgroundColor: "#76502E", borderWidth: 1, borderColor: "#D8B77D", transform: [{ rotate: "-12deg" }] }} />
-        <View style={{ position: "absolute", top: 8, left: 11, width: 15, height: 4, borderRadius: 2, backgroundColor: "#FFFFFFAA", transform: [{ rotate: "-35deg" }] }} />
+      <Animated.View
+        style={[
+          {
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width: 84,
+            height: 68,
+            alignItems: "center",
+            justifyContent: "center",
+          },
+          lensStyle,
+        ]}
+      >
+        <Image
+          source={{ uri: SEARCH_LENS_IMAGE }}
+          resizeMode="contain"
+          fadeDuration={0}
+          style={{ width: 84, height: 68 }}
+          accessible
+          accessibilityLabel="عدسة مكبرة ذهبية تمسح خريطة الكنز ببطء"
+        />
       </Animated.View>
     </View>
   );
@@ -423,12 +444,15 @@ export default function RequestDetail() {
   const [tripChangeLabel, setTripChangeLabel] = useState("");
   const [tripOptionsVisible, setTripOptionsVisible] = useState(false);
   const { height: windowHeight } = useWindowDimensions();
-  const [customerSearchSheetExpanded, setCustomerSearchSheetExpanded] = useState(false);
-  const customerSearchSheetProgress = useRef(new RNAnimated.Value(0)).current;
-  const setCustomerSearchSheet = useCallback((expanded: boolean) => {
-    setCustomerSearchSheetExpanded(expanded);
+  const [customerSearchSheetLevel, setCustomerSearchSheetLevel] = useState<"compact" | "default" | "expanded">("default");
+  const customerSearchSheetLevelRef = useRef<"compact" | "default" | "expanded">("default");
+  const customerSearchSheetExpanded = customerSearchSheetLevel !== "compact";
+  const customerSearchSheetProgress = useRef(new RNAnimated.Value(0.5)).current;
+  const setCustomerSearchSheet = useCallback((level: "compact" | "default" | "expanded") => {
+    customerSearchSheetLevelRef.current = level;
+    setCustomerSearchSheetLevel(level);
     RNAnimated.spring(customerSearchSheetProgress, {
-      toValue: expanded ? 1 : 0,
+      toValue: level === "compact" ? 0 : level === "default" ? 0.5 : 1,
       useNativeDriver: false,
       damping: 24,
       stiffness: 190,
@@ -436,8 +460,12 @@ export default function RequestDetail() {
     }).start();
   }, [customerSearchSheetProgress]);
   const customerSearchSheetHeight = customerSearchSheetProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [Math.min(windowHeight * 0.22, 190), Math.min(windowHeight * 0.88, 820)],
+    inputRange: [0, 0.5, 1],
+    outputRange: [
+      Math.min(windowHeight * 0.22, 190),
+      Math.min(windowHeight * 0.42, 430),
+      Math.min(windowHeight * 0.88, 820),
+    ],
   });
   const customerSearchPanResponder = useRef(PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_event, gesture) =>
@@ -446,8 +474,12 @@ export default function RequestDetail() {
       Math.abs(gesture.dy) > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.15,
     onPanResponderTerminationRequest: () => false,
     onPanResponderRelease: (_event, gesture) => {
-      if (gesture.dy < -28) setCustomerSearchSheet(true);
-      else if (gesture.dy > 28) setCustomerSearchSheet(false);
+      const currentLevel = customerSearchSheetLevelRef.current;
+      if (gesture.dy < -28) {
+        setCustomerSearchSheet(currentLevel === "compact" ? "default" : "expanded");
+      } else if (gesture.dy > 28) {
+        setCustomerSearchSheet(currentLevel === "expanded" ? "default" : "compact");
+      }
     },
   })).current;
   const trackingSheetPanResponder = useRef(PanResponder.create({
@@ -655,8 +687,9 @@ export default function RequestDetail() {
   }, [request?.id]);
 
   useEffect(() => {
-    setCustomerSearchSheetExpanded(false);
-    customerSearchSheetProgress.setValue(0);
+    customerSearchSheetLevelRef.current = "default";
+    setCustomerSearchSheetLevel("default");
+    customerSearchSheetProgress.setValue(0.5);
   }, [request?.id, customerSearchSheetProgress]);
   const driverLocationFresh = Boolean(providerLiveLocation?.updatedAt && Number.isFinite(Date.parse(providerLiveLocation.updatedAt)) && freshnessClock - Date.parse(providerLiveLocation.updatedAt) < 25000);
   const currentUserId = user?.id;
