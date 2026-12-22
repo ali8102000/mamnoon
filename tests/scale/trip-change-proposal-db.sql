@@ -37,7 +37,6 @@ CREATE TABLE IF NOT EXISTS public.service_requests(
  coupon_code text,
  coupon_id uuid,
  coupon_discount numeric DEFAULT 0,
- customer_payable numeric,
  fare_breakdown jsonb,
  is_intercity boolean NOT NULL DEFAULT false,
  updated_at timestamptz NOT NULL DEFAULT now()
