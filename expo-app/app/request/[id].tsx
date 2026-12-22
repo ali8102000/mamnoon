@@ -2323,6 +2323,12 @@ export default function RequestDetail() {
               </>
             )}
             
+            {(request.extra_stops ?? []).map((stop, index) => {
+              const latitude = Number(stop.lat);
+              const longitude = Number(stop.lng);
+              if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+              return <Marker key={`extra-stop-${index}`} coordinate={{ latitude, longitude }} title={stop.label || `محطة ${index + 1}`} pinColor="#F59E0B" />;
+            })}
             {customerSearchScreen && nearbyProviderPins.map((pin) => (
               <Marker
                 key={pin.pin_id}
@@ -2687,7 +2693,13 @@ export default function RequestDetail() {
                   <Text style={{ color: "#16865B", fontSize: 10, fontWeight: "900" }}>بحث مباشر</Text>
                 </View>
                 <Text style={{ color: "#172033", fontSize: 17, fontWeight: "900", textAlign: "right" }}>
-                  {request.type === "taxi" ? (request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "سيارة كبيرة · كيا ركاب" : "سيارة كبيرة · كيا حمل") : "نبحث عن أقرب سائق") : (EXPERT_SEARCH_SLUGS.has(request.services?.slug || "") ? "نبحث عن أقرب خبير" : "نبحث عن أقرب فني")}
+                  {(request.extra_stops ?? []).map((stop, index) => {
+                  const latitude = Number(stop.lat);
+                  const longitude = Number(stop.lng);
+                  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+                  return <Marker key={`extra-stop-small-${index}`} coordinate={{ latitude, longitude }} title={stop.label || `محطة ${index + 1}`} pinColor="#F59E0B" />;
+                })}
+                {request.type === "taxi" ? (request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "سيارة كبيرة · كيا ركاب" : "سيارة كبيرة · كيا حمل") : "نبحث عن أقرب سائق") : (EXPERT_SEARCH_SLUGS.has(request.services?.slug || "") ? "نبحث عن أقرب خبير" : "نبحث عن أقرب فني")}
                 </Text>
                 <Text style={{ color: "#697386", fontSize: 11, textAlign: "right", lineHeight: 17 }} numberOfLines={2}>
                   {request.type === "service" ? (request.services?.name_ar || "الخدمة المطلوبة") : request.vehicle_category === "large" ? "نستقبل عروض أصحاب السيارات المناسبة" : "نفحص المناطق القريبة للعثور على سائق متاح"}
