@@ -47,16 +47,15 @@ jobs:
       - name: Check out app source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && 'main' || github.ref }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}
           fetch-depth: 0
 
-      - name: Verify checked-out source is current main
+      - name: Verify checked-out source matches pull request
         if: github.event_name == 'pull_request'
         run: |
           SOURCE_SHA="$(git rev-parse HEAD)"
-          MAIN_SHA="$(git ls-remote origin refs/heads/main | cut -f1)"
-          test -n "$MAIN_SHA"
-          test "$SOURCE_SHA" = "$MAIN_SHA"
+          EXPECTED_SHA="${{ github.event.pull_request.head.sha }}"
+          test "$SOURCE_SHA" = "$EXPECTED_SHA"
           echo "Verified APK source commit: $SOURCE_SHA"
       - name: Set up Bun for shared logic tests
         uses: oven-sh/setup-bun@v2
@@ -143,8 +142,10 @@ jobs:
 
       - name: Install ffmpeg for Android splash conversion
         run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y ffmpeg
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -o Acquire::Retries=2
+            sudo apt-get install --no-install-recommends -y ffmpeg
+          fi
           command -v ffmpeg
 
       - name: Convert launch image to Android-compatible PNG
