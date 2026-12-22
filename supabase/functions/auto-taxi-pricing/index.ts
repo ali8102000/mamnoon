@@ -201,13 +201,35 @@ async function finalizeApprovedTripChange(user:any,admin:any,proposalId:string):
     return json({error:"طلب التعديل غير موجود أو لم تتم الموافقة عليه من الطرف الآخر."},403);
   }
   const {data:request,error:requestError}=await admin.from("service_requests")
-    .select("id,customer_id,provider_id,type,status,vehicle_category,pickup_lat,pickup_lng,dest_lat,dest_lng,extra_stops,trip_type,extra_minutes,taxi_urgency_enabled")
+    .select("id,customer_id,provider_id,type,status,vehicle_category,pickup_lat,pickup_lng,dest_lat,dest_lng,extra_stops,trip_type,extra_minutes,taxi_urgency_enabled,work_hours")
     .eq("id",proposal.request_id).maybeSingle();
   if(requestError||!request) return json({error:"تعذّر تحميل بيانات الرحلة."},503);
   if(!["accepted","in_progress"].includes(String(request.status))||!request.provider_id) {
     return json({error:"لا يمكن تعديل رحلة غير نشطة."},409);
   }
   const payload=proposal.payload??{};
+  if(request.type==="service") {
+    const addedHours=Number(payload.extra_work_hours);
+    if(!Number.isFinite(addedHours)||addedHours<0.5||addedHours>8||Math.round(addedHours*2)!==addedHours*2||
+       Object.keys(payload).some((key)=>key!=="extra_work_hours")) {
+      return json({error:"طلب تمديد مدة العمل غير صالح.",code:"INVALID_WORK_HOURS_CHANGE"},400);
+    }
+    const {data:applied,error:applyError}=await admin.rpc("finalize_trip_change_proposal",{
+      _proposal_id:proposalId,
+      _distance_km:null,
+      _duration_min:null,
+      _price_estimate:null,
+      _fare_breakdown:null,
+      _is_intercity:null
+    });
+    if(applyError||applied!==true) {
+      console.error("[auto-taxi-pricing] service work-hours finalization failed",applyError?.code||"unknown");
+      return json({error:"تعذّر اعتماد تمديد مدة العمل.",code:"WORK_HOURS_FINALIZE_FAILED"},409);
+    }
+    return json({success:true,proposalId,requestId:request.id,workHoursAdded:addedHours,
+      workHoursTotal:Number(request.work_hours??0)+addedHours});
+  }
+  if(request.type!=="taxi") return json({error:"نوع الطلب لا يدعم تعديل الرحلة.",code:"UNSUPPORTED_TRIP_CHANGE_TYPE"},400);
   const from={lat:Number(request.pickup_lat),lng:Number(request.pickup_lng)};
   const to={
     lat:Number(payload.dest_lat??request.dest_lat),
@@ -311,9 +333,6 @@ Deno.serve(async (req) => {
     console.error("[auto-taxi-pricing] bearer validation failed", userError?.code || "no_user", userError?.message || "");
     return json({error:"انتهت جلسة الدخول أو تعذّر التحقق منها. سجّل الدخول مجدداً وحاول.",code:"AUTH_SESSION_INVALID"},401);
   }
-  const {data:roles,error:rolesError}=await admin.from("user_roles").select("role").eq("user_id",user.id);
-  if(rolesError||!roles?.some((r:any)=>r.role==="customer"))
-    return json({error:"إنشاء طلبات التاكسي متاح لحسابات الزبائن فقط"},403);
   const body=await req.json().catch(()=>null);
   if(body?.action==="finalizeChange") {
     const proposalId=typeof body.proposalId==="string"?body.proposalId.trim():"";
@@ -322,6 +341,9 @@ Deno.serve(async (req) => {
     }
     return await finalizeApprovedTripChange(user,admin,proposalId);
   }
+  const {data:roles,error:rolesError}=await admin.from("user_roles").select("role").eq("user_id",user.id);
+  if(rolesError||!roles?.some((r:any)=>r.role==="customer"))
+    return json({error:"إنشاء طلبات التاكسي متاح لحسابات الزبائن فقط"},403);
   if(!body||!validPoint(body.from)||!validPoint(body.to)) return json({error:"إحداثيات الانطلاق والوجهة غير صالحة"},400);
   const rawCategory=typeof body.vehicleCategory==="string"?body.vehicleCategory.trim().toLowerCase():"";
   if(!["economy","premium","luxury"].includes(rawCategory)) {
