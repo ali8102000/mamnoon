@@ -58,6 +58,7 @@ import { TREASURE_MAP_IMAGE } from "../../assets/treasure-map-image";
 import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
+import { snapCoordinateToRoute, updateGpsKalman, type GpsKalmanState } from "@/lib/live-location-filter";
 
 let requestDetailChannelSequence = 0;
 
@@ -454,6 +455,7 @@ export default function RequestDetail() {
     },
   })).current;
   const [otherLocation, setOtherLocation] = useState<Coordinates | null>(null);
+  const otherLocationKalmanRef = useRef<GpsKalmanState | null>(null);
   const [providerRoutePoints, setProviderRoutePoints] = useState<Coordinates[]>([]);
   const [roadRoutePoints, setRoadRoutePoints] = useState<Coordinates[]>([]);
   const [roadTrafficSegments, setRoadTrafficSegments] = useState<{ startIndex: number; endIndex: number; speed: string }[]>([]);
@@ -620,7 +622,8 @@ export default function RequestDetail() {
     if (searchingMapMode && isCustomer) timer = setInterval(() => { void loadNearbyPins(); }, 15000);
     return () => { active = false; if (timer) clearInterval(timer); };
   }, [searchingMapMode, isCustomer, request?.id, request?.pickup_lat, request?.pickup_lng, request?.type, request?.vehicle_category, request?.service_id]);
-  const providerLiveLocation = isCustomer ? otherLocation : myLocation;
+  const routeMatchedOtherLocation = isCustomer && otherLocation ? snapCoordinateToRoute(otherLocation, roadRoutePoints, 40) : otherLocation;
+  const providerLiveLocation = isCustomer ? routeMatchedOtherLocation : myLocation;
   // Keep the tracking sheet open while realtime/request refreshes update status.
   // Reset only when navigating to a different request, never on status refresh.
   useEffect(() => {
@@ -1183,6 +1186,7 @@ export default function RequestDetail() {
   }, [isActive, id]);
 
   useEffect(() => {
+    otherLocationKalmanRef.current = null;
     if (!isActive || !currentUserId) {
       setOtherLocation(null);
       return;
@@ -1190,14 +1194,36 @@ export default function RequestDetail() {
     const otherId = isCustomer ? currentProviderId : currentCustomerId;
     if (!otherId) return;
 
-    supabase
+    const applyOtherLocation = (
+      latitude: number,
+      longitude: number,
+      heading: number | null | undefined,
+      updatedAt: string | undefined,
+      accuracyMeters = 15,
+    ) => {
+      const filtered = updateGpsKalman(
+        otherLocationKalmanRef.current,
+        { latitude, longitude, heading, updatedAt },
+        accuracyMeters,
+      );
+      if (!filtered) return;
+      otherLocationKalmanRef.current = filtered.state;
+      setOtherLocation({
+        latitude: filtered.position.latitude,
+        longitude: filtered.position.longitude,
+        heading: filtered.position.heading,
+        updatedAt: filtered.position.updatedAt ?? undefined,
+      });
+    };
+
+    void supabase
       .from("live_locations")
-.select("user_id, lat, lng, heading, updated_at")
+      .select("user_id, lat, lng, heading, updated_at")
       .eq("request_id", id)
       .eq("user_id", otherId)
       .maybeSingle()
       .then(({ data }) => {
-        if (data) setOtherLocation({ latitude: data.lat, longitude: data.lng, heading: data.heading, updatedAt: data.updated_at });
+        if (data) applyOtherLocation(data.lat, data.lng, data.heading, data.updated_at);
       });
 
     const channel = supabase
@@ -1211,14 +1237,36 @@ export default function RequestDetail() {
           filter: `request_id=eq.${id}`,
         },
         (payload) => {
-          const row = payload.new as { user_id?: string; lat?: number; lng?: number; heading?: number | null; updated_at?: string };
+          const row = payload.new as { user_id?: string; lat?: number; lng?: number; heading?: number | null; updated_at?: string; provider_role?: string | null };
           if (
             row.user_id === otherId &&
-            (isCustomer || (row as any).provider_role === request?.provider_role) &&
+            (isCustomer || row.provider_role === request?.provider_role) &&
             typeof row.lat === "number" &&
             typeof row.lng === "number"
           ) {
-            setOtherLocation({ latitude: row.lat, longitude: row.lng, heading: row.heading, updatedAt: row.updated_at });
+            applyOtherLocation(row.lat, row.lng, row.heading, row.updated_at);
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "trip_location_points",
+          filter: `request_id=eq.${id}`,
+        },
+        (payload) => {
+          const row = payload.new as { user_id?: string; role?: string; provider_role?: string | null; lat?: number; lng?: number; heading?: number | null; accuracy_m?: number | null; recorded_at?: string };
+          const expectedRole = isCustomer ? "provider" : "customer";
+          if (
+            row.user_id === otherId &&
+            row.role === expectedRole &&
+            (isCustomer || row.provider_role === request?.provider_role) &&
+            typeof row.lat === "number" &&
+            typeof row.lng === "number"
+          ) {
+            applyOtherLocation(row.lat, row.lng, row.heading, row.recorded_at, Number(row.accuracy_m ?? 15));
           }
         },
       )
@@ -1235,6 +1283,7 @@ export default function RequestDetail() {
     currentProviderId,
     currentCustomerId,
     currentUserId,
+    request?.provider_role,
   ]);
 
   useEffect(() => {
@@ -2234,8 +2283,8 @@ export default function RequestDetail() {
                 )}
                 {driverLocationFresh && (isProvider ? myLocation : otherLocation) && (
                   <TaxiCarMarker
-                    coordinate={(isProvider ? myLocation : otherLocation)!}
-                    heading={(isProvider ? myLocation : otherLocation)?.heading}
+                    coordinate={(isProvider ? myLocation : routeMatchedOtherLocation)!}
+                    heading={(isProvider ? myLocation : routeMatchedOtherLocation)?.heading}
                     imageSource={undefined}
                     />
                 )}
