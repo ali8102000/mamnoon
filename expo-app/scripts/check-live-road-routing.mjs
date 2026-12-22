@@ -16,7 +16,7 @@ const checks = [
   ["Google encoded polylines are decoded into real road coordinates", mapsProxy.includes("function decodeGooglePolyline") && mapsProxy.includes("decodeGooglePolyline(selected.polyline.encodedPolyline)")],
   ["route geometry is rejected unless it contains at least two valid points", mapsProxy.includes("points.length<2") && mapsProxy.includes("includeGeometry&&(routed.routePoints?.length??0)<2")],
   ["route API key stays in the server-side Supabase function", mapsProxy.includes('Deno.env.get("GOOGLE_MAPS_API_KEY")') && requestScreen.includes('action: "route"')],
-  ["customer receives provider location through Supabase Realtime", requestScreen.includes('.channel(`locations-${id}-') && requestScreen.includes('table: "live_locations"') && requestScreen.includes('setOtherLocation({ latitude: row.lat, longitude: row.lng')],
+  ["customer receives provider location through Supabase Realtime", requestScreen.includes('.channel(`locations-${id}-') && requestScreen.includes('table: "live_locations"') && requestScreen.includes('applyOtherLocation(row.lat, row.lng')],
   ["provider GPS is published every four seconds or five metres", requestScreen.includes("timeInterval: 4000, distanceInterval: 5")],
   ["road route refresh follows live provider GPS movement", requestScreen.includes("movedMeters < 50") && requestScreen.includes("requestedAt < 30000")],
   ["passed road geometry is trimmed behind the latest provider position", requestScreen.includes("function trimRoadRouteBehindProvider") && requestScreen.includes("route.slice(nearestIndex)") && requestScreen.includes("nearestDistance > 180")],
