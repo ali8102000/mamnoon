@@ -3040,8 +3040,8 @@ export default function RequestDetail() {
                     <Text style={styles.acceptedPlateTop}>{vehicleDetails?.vehicle_plate || "—"}</Text>
                     <View style={styles.acceptedPlateDivider} />
                     <View style={styles.acceptedPlateFooter}>
-                      <Text style={styles.acceptedPlateCountry}>ط</Text>
-                      <Text style={styles.acceptedPlateCity}>العراق</Text>
+                      <Text style={styles.acceptedPlateCountry}>الحرف: —</Text>
+                      <Text style={styles.acceptedPlateCity}>المحافظة: —</Text>
                     </View>
                   </View>
                   <View style={styles.acceptedDriverDetails}>
@@ -3135,9 +3135,9 @@ export default function RequestDetail() {
               <View style={styles.collapsedPaymentRow}>
                 <View style={{ flex: 1, alignItems: "flex-end" }}>
                   <Text style={styles.collapsedPaymentTitle}>مبلغ الرحلة: {Number(request.customer_payable ?? request.customer_price ?? request.price_estimate).toLocaleString("ar-IQ")} دينار</Text>
-                  <Text style={styles.collapsedPaymentHint}>الدفع متاح من داخل التطبيق</Text>
+                  <Text style={styles.collapsedPaymentHint}>{paymentGatewayEnabled ? "الدفع الآمن عبر زين كاش" : "الدفع غير متاح حالياً"}</Text>
                 </View>
-                <TouchableOpacity onPress={payRequestFromWallet} disabled={paymentBusy} style={[styles.collapsedPaymentButton, paymentBusy && { opacity: 0.55 }]}>
+                <TouchableOpacity onPress={payRequestWithZainCash} disabled={paymentBusy || !paymentGatewayEnabled} style={[styles.collapsedPaymentButton, (paymentBusy || !paymentGatewayEnabled) && { opacity: 0.55 }]}>
                   <Text style={styles.collapsedPaymentButtonText}>{paymentBusy ? "..." : "الدفع"}</Text>
                 </TouchableOpacity>
               </View>
