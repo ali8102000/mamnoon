@@ -27,4 +27,7 @@ assert.match(screen, /accessibilityLabel="خيارات أمان الرحلة"/, 
 assert.match(screen, /Share\.share\(/, "safety menu must share the current trip location");
 assert.match(screen, /router\.push\("\/support"\)/, "safety menu must provide a support route");
 
+assert.match(screen, /worker_profiles/, "customer tracking must load the assigned technician profile");
+assert.match(screen, /rating_avg/, "technician tracking identity must use the stored rating");
+assert.match(screen, /مراسلة الفني/, "customer tracking must expose technician chat");
 console.log("Live tracking map regression checks passed.");
