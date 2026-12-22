@@ -3429,11 +3429,10 @@ export default function RequestDetail() {
                 <Text style={{ color: palette.ink, fontSize: 18, fontWeight: "900", textAlign: "center", marginBottom: 4 }}>{request.type === "taxi" ? [vehicleDetails?.vehicle_make, vehicleDetails?.vehicle_model, vehicleDetails?.vehicle_color].filter(Boolean).join(" ") || "مركبة ممنون" : request.services?.name_ar || "خدمة ميدانية"}</Text>
                 <View style={styles.acceptedDriverReferenceRow}>
                   <View style={styles.acceptedPlateCard} accessibilityLabel={vehicleDetails?.vehicle_plate ? `رقم لوحة السيارة ${vehicleDetails.vehicle_plate}` : "رقم لوحة السيارة غير متوفر"}>
-                    <Text style={styles.acceptedPlateTop}>{vehicleDetails?.vehicle_plate || "—"}</Text>
+                    <Text style={styles.acceptedPlateTop}>{vehicleDetails?.vehicle_plate?.trim() || "غير مسجلة"}</Text>
                     <View style={styles.acceptedPlateDivider} />
                     <View style={styles.acceptedPlateFooter}>
-                      <Text style={styles.acceptedPlateCountry}>الحرف: —</Text>
-                      <Text style={styles.acceptedPlateCity}>المحافظة: —</Text>
+                      <Text style={[styles.acceptedPlateCity, { flex: 1, textAlign: "center" }]}>لوحة المركبة</Text>
                     </View>
                   </View>
                   <View style={styles.acceptedDriverDetails}>
