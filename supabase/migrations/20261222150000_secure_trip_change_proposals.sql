@@ -116,6 +116,31 @@ END $fn$;
 REVOKE ALL ON FUNCTION public.respond_trip_change_proposal(uuid,text,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.respond_trip_change_proposal(uuid,text,text) TO authenticated;
 
+-- Permit only the trusted trip-change finalizer to refresh the payable amount.
+-- Coupon identity and redeemed discount remain immutable.
+CREATE OR REPLACE FUNCTION public.prevent_request_coupon_tampering()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $fn$
+BEGIN
+ IF current_setting('mamnoon.allow_trip_change_invoice_update',true)='true'
+    AND auth.role() IS NOT DISTINCT FROM 'service_role' THEN
+  IF NEW.coupon_code IS DISTINCT FROM OLD.coupon_code
+     OR NEW.coupon_id IS DISTINCT FROM OLD.coupon_id
+     OR NEW.coupon_discount IS DISTINCT FROM OLD.coupon_discount THEN
+   RAISE EXCEPTION 'coupon_redemption_fields_are_immutable';
+  END IF;
+  RETURN NEW;
+ END IF;
+ IF NEW.coupon_code IS DISTINCT FROM OLD.coupon_code
+    OR NEW.coupon_id IS DISTINCT FROM OLD.coupon_id
+    OR NEW.coupon_discount IS DISTINCT FROM OLD.coupon_discount
+    OR NEW.customer_payable IS DISTINCT FROM OLD.customer_payable THEN
+  RAISE EXCEPTION 'لا يمكن تعديل الكوبون أو الخصم بعد إرسال الطلب';
+ END IF;
+ RETURN NEW;
+END
+$fn$;
+REVOKE ALL ON FUNCTION public.prevent_request_coupon_tampering() FROM PUBLIC,anon,authenticated;
+
 -- Service-role only: invoke after re-routing and canonical fare calculation.
 CREATE OR REPLACE FUNCTION public.finalize_trip_change_proposal(
  _proposal_id uuid,_distance_km numeric DEFAULT NULL,_duration_min numeric DEFAULT NULL,
@@ -132,10 +157,13 @@ BEGIN
  IF p.status<>'approved' OR p.expires_at<=now() THEN RAISE EXCEPTION 'approved_trip_change_required'; END IF;
  IF NOT ((p.requested_by=r.customer_id AND p.target_user=r.provider_id) OR (p.requested_by=r.provider_id AND p.target_user=r.customer_id)) THEN RAISE EXCEPTION 'trip_change_parties_or_request_changed'; END IF;
  IF r.type::text='taxi' AND r.vehicle_category::text<>'large' THEN
+  IF r.coupon_id IS NOT NULL THEN RAISE EXCEPTION 'trip_change_with_redeemed_coupon_not_supported'; END IF;
+  IF COALESCE(r.payment_method,'cash')<>'cash' THEN RAISE EXCEPTION 'trip_change_after_electronic_payment_not_supported'; END IF;
   IF _distance_km IS NULL OR _distance_km<=0 OR _duration_min IS NULL OR _duration_min<=0 OR _price_estimate IS NULL OR _price_estimate<1000 OR _fare_breakdown IS NULL OR jsonb_typeof(_fare_breakdown)<>'object' THEN RAISE EXCEPTION 'trusted_route_and_fare_required'; END IF;
  END IF;
  IF _distance_km IS NOT NULL AND _distance_km<=0 OR _duration_min IS NOT NULL AND _duration_min<=0 THEN RAISE EXCEPTION 'invalid_route_measurements'; END IF;
  data:=p.payload;
+ PERFORM set_config('mamnoon.allow_trip_change_invoice_update','true',true);
  UPDATE public.service_requests sr SET
   dest_text=CASE WHEN data ? 'dest_text' THEN data->>'dest_text' ELSE sr.dest_text END,
   dest_lat=CASE WHEN data ? 'dest_lat' THEN (data->>'dest_lat')::numeric ELSE sr.dest_lat END,
@@ -146,8 +174,10 @@ BEGIN
   work_hours=CASE WHEN data ? 'extra_work_hours' THEN COALESCE(sr.work_hours,0)+(data->>'extra_work_hours')::numeric ELSE sr.work_hours END,
   distance_km=COALESCE(_distance_km,sr.distance_km),duration_min=COALESCE(_duration_min,sr.duration_min),
   price_estimate=CASE WHEN sr.type::text='taxi' AND sr.vehicle_category::text<>'large' THEN _price_estimate ELSE sr.price_estimate END,
+  customer_payable=CASE WHEN sr.type::text='taxi' AND sr.vehicle_category::text<>'large' THEN _price_estimate ELSE sr.customer_payable END,
   fare_breakdown=COALESCE(_fare_breakdown,sr.fare_breakdown),is_intercity=COALESCE(_is_intercity,sr.is_intercity),updated_at=now()
  WHERE sr.id=r.id;
+ PERFORM set_config('mamnoon.allow_trip_change_invoice_update','false',true);
  UPDATE public.trip_change_proposals SET status='applied',applied_at=now(),applied_distance_km=_distance_km,applied_duration_min=_duration_min,applied_price_estimate=_price_estimate WHERE id=_proposal_id;
  RETURN true;
 END $fn$;
