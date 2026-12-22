@@ -65,6 +65,10 @@ DECLARE
  stale_proposal uuid;
  usta_proposal uuid;
  usta_req uuid:='20000000-0000-4000-8000-000000000002';
+ coupon_req uuid:='20000000-0000-4000-8000-000000000003';
+ electronic_req uuid:='20000000-0000-4000-8000-000000000004';
+ coupon_proposal uuid;
+ electronic_proposal uuid;
  p2 uuid:='10000000-0000-4000-8000-000000000003';
 BEGIN
  INSERT INTO public.profiles(id) VALUES(c),(p),(p2) ON CONFLICT DO NOTHING;
@@ -164,5 +168,36 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.service_requests WHERE id=usta_req AND work_hours=3) THEN
    RAISE EXCEPTION 'approved Usta duration extension was not applied';
  END IF;
+
+ -- Never mutate an accepted invoice backed by a redeemed coupon or electronic payment.
+ INSERT INTO public.service_requests(id,customer_id,provider_id,type,status,vehicle_category,pickup_lat,pickup_lng,dest_text,dest_lat,dest_lng,price_estimate,payment_method,coupon_code,coupon_id,coupon_discount,customer_payable)
+ VALUES(coupon_req,c,p,'taxi','accepted','economy',32.0,44.0,'Coupon destination',32.1,44.1,2500,'cash','TESTCOUPON','30000000-0000-4000-8000-000000000001',500,2000);
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ coupon_proposal:=public.submit_trip_change_proposal(coupon_req,'destination',
+   '{"dest_text":"Coupon changed","dest_lat":32.2,"dest_lng":44.2}'::jsonb);
+ PERFORM set_config('request.jwt.claim.sub',p::text,true);
+ PERFORM public.respond_trip_change_proposal(coupon_proposal,'approved',NULL);
+ PERFORM set_config('request.jwt.claim.role','service_role',true);
+ BEGIN
+   PERFORM public.finalize_trip_change_proposal(coupon_proposal,6,9,3000,'{"source":"test"}'::jsonb,false);
+   RAISE EXCEPTION 'coupon-backed invoice change must be blocked';
+ EXCEPTION WHEN OTHERS THEN
+   IF SQLERRM NOT LIKE '%trip_change_with_redeemed_coupon_not_supported%' THEN RAISE; END IF;
+ END;
+
+ INSERT INTO public.service_requests(id,customer_id,provider_id,type,status,vehicle_category,pickup_lat,pickup_lng,dest_text,dest_lat,dest_lng,price_estimate,payment_method,customer_payable)
+ VALUES(electronic_req,c,p,'taxi','accepted','economy',32.0,44.0,'Electronic destination',32.1,44.1,2500,'zaincash',2500);
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ electronic_proposal:=public.submit_trip_change_proposal(electronic_req,'destination',
+   '{"dest_text":"Electronic changed","dest_lat":32.2,"dest_lng":44.2}'::jsonb);
+ PERFORM set_config('request.jwt.claim.sub',p::text,true);
+ PERFORM public.respond_trip_change_proposal(electronic_proposal,'approved',NULL);
+ PERFORM set_config('request.jwt.claim.role','service_role',true);
+ BEGIN
+   PERFORM public.finalize_trip_change_proposal(electronic_proposal,6,9,3000,'{"source":"test"}'::jsonb,false);
+   RAISE EXCEPTION 'electronically paid invoice change must be blocked';
+ EXCEPTION WHEN OTHERS THEN
+   IF SQLERRM NOT LIKE '%trip_change_after_electronic_payment_not_supported%' THEN RAISE; END IF;
+ END;
 END $;
 SELECT 'trip change proposal database contract passed' AS result;
