@@ -83,3 +83,6 @@ assert.match(screen, /تأكيد/, "options screen must provide a separate confi
 assert.match(screen, /إنهاء/, "options screen must provide a discard/finish action");
 assert.match(screen, /extra_minutes: tripOptionsDraftStopMinutes \?\? 0/, "confirmation must submit the selected stop duration");
 assert.match(screen, /request\.vehicle_category === "large" \? "خيارات التحميل والتوقف"/, "large transport providers must have stop options");
+
+assert.doesNotMatch(screen, /الحرف: —|المحافظة: —/, "tracking must never invent Iraqi plate letter or governorate metadata");
+assert.match(screen, /vehicleDetails\?\.vehicle_plate\?\.trim\(\) \|\| "غير مسجلة"/, "tracking plate must use the real stored plate value or an honest missing-data label");
