@@ -36,6 +36,14 @@ REVOKE ALL ON public.trip_change_proposals FROM anon,authenticated;
 GRANT SELECT ON public.trip_change_proposals TO authenticated;
 GRANT ALL ON public.trip_change_proposals TO service_role;
 DROP POLICY IF EXISTS "Trip parties read proposals" ON public.trip_change_proposals;
+DO $publication$
+BEGIN
+ IF EXISTS(SELECT 1 FROM pg_publication WHERE pubname='supabase_realtime')
+    AND NOT EXISTS(SELECT 1 FROM pg_publication_tables WHERE pubname='supabase_realtime' AND schemaname='public' AND tablename='trip_change_proposals') THEN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.trip_change_proposals;
+ END IF;
+END
+$publication$;
 CREATE POLICY "Trip parties read proposals" ON public.trip_change_proposals FOR SELECT TO authenticated
  USING(requested_by=auth.uid() OR target_user=auth.uid()
  OR EXISTS(SELECT 1 FROM public.service_requests sr WHERE sr.id=trip_change_proposals.request_id AND (sr.customer_id=auth.uid() OR sr.provider_id=auth.uid())));
