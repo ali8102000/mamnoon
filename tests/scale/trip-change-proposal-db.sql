@@ -1,0 +1,105 @@
+\set ON_ERROR_STOP on
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN EXECUTE 'CREATE ROLE anon'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN EXECUTE 'CREATE ROLE authenticated'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN EXECUTE 'CREATE ROLE service_role'; END IF;
+END $$;
+CREATE SCHEMA IF NOT EXISTS auth;
+CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+  SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+$$;
+CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT nullif(current_setting('request.jwt.claim.role',true),'')
+$$;
+CREATE TABLE IF NOT EXISTS public.profiles(id uuid PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS public.service_requests(
+ id uuid PRIMARY KEY,
+ customer_id uuid NOT NULL REFERENCES public.profiles(id),
+ provider_id uuid REFERENCES public.profiles(id),
+ type text NOT NULL,
+ status text NOT NULL,
+ vehicle_category text,
+ dest_text text,
+ dest_lat numeric,
+ dest_lng numeric,
+ trip_type text NOT NULL DEFAULT 'one_way',
+ extra_minutes integer NOT NULL DEFAULT 0,
+ distance_km numeric,
+ duration_min numeric,
+ price_estimate numeric,
+ fare_breakdown jsonb,
+ is_intercity boolean NOT NULL DEFAULT false,
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+\ir ../../supabase/migrations/20261222150000_secure_trip_change_proposals.sql
+\ir ../../supabase/migrations/20261222150000_secure_trip_change_proposals.sql
+DO $$
+DECLARE
+ c uuid:='10000000-0000-4000-8000-000000000001';
+ p uuid:='10000000-0000-4000-8000-000000000002';
+ req uuid:='20000000-0000-4000-8000-000000000001';
+ proposal uuid;
+ rejected_proposal uuid;
+BEGIN
+ INSERT INTO public.profiles(id) VALUES(c),(p) ON CONFLICT DO NOTHING;
+ INSERT INTO public.service_requests(id,customer_id,provider_id,type,status,vehicle_category,dest_text,dest_lat,dest_lng)
+ VALUES(req,c,p,'taxi','accepted','economy','Old destination',32.0,44.0)
+ ON CONFLICT(id) DO NOTHING;
+
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ PERFORM set_config('request.jwt.claim.role','authenticated',true);
+ proposal:=public.submit_trip_change_proposal(req,'destination',
+   '{"dest_text":"New destination","dest_lat":32.1,"dest_lng":44.1}'::jsonb);
+ IF NOT EXISTS(SELECT 1 FROM public.trip_change_proposals WHERE id=proposal AND target_user=p AND status='pending') THEN
+   RAISE EXCEPTION 'proposal recipient/status contract failed';
+ END IF;
+ BEGIN
+   PERFORM public.respond_trip_change_proposal(proposal,'approved',NULL);
+   RAISE EXCEPTION 'requester must not approve own proposal';
+ EXCEPTION WHEN OTHERS THEN
+   IF SQLERRM NOT LIKE '%counterparty_approval_required%' THEN RAISE; END IF;
+ END;
+
+ PERFORM set_config('request.jwt.claim.sub',p::text,true);
+ PERFORM public.respond_trip_change_proposal(proposal,'approved',NULL);
+ BEGIN
+   PERFORM public.finalize_trip_change_proposal(proposal,5,8,2500,'{"source":"test"}'::jsonb,false);
+   RAISE EXCEPTION 'authenticated role must not finalize';
+ EXCEPTION WHEN OTHERS THEN
+   IF SQLERRM NOT LIKE '%service_role_required%' THEN RAISE; END IF;
+ END;
+
+ PERFORM set_config('request.jwt.claim.role','service_role',true);
+ PERFORM public.finalize_trip_change_proposal(proposal,5,8,2500,'{"source":"trusted-test-route"}'::jsonb,false);
+ IF NOT EXISTS(SELECT 1 FROM public.service_requests WHERE id=req AND dest_text='New destination' AND dest_lat=32.1 AND price_estimate=2500 AND distance_km=5) THEN
+   RAISE EXCEPTION 'approved destination/fare was not applied';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.trip_change_proposals WHERE id=proposal AND status='applied') THEN
+   RAISE EXCEPTION 'proposal was not marked applied';
+ END IF;
+
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ PERFORM set_config('request.jwt.claim.role','authenticated',true);
+ BEGIN
+   PERFORM public.submit_trip_change_proposal(req,'destination',
+     '{"dest_text":"Invalid","dest_lat":91,"dest_lng":44}'::jsonb);
+   RAISE EXCEPTION 'invalid coordinates must be rejected';
+ EXCEPTION WHEN OTHERS THEN
+   IF SQLERRM NOT LIKE '%destination_coordinates_out_of_range%' THEN RAISE; END IF;
+ END;
+
+ proposal:=public.submit_trip_change_proposal(req,'second_destination',
+   '{"extra_stops":[{"label":"Second stop","lat":32.2,"lng":44.2}]}'::jsonb);
+ BEGIN
+   PERFORM public.submit_trip_change_proposal(req,'trip_options','{"extra_minutes":10}'::jsonb);
+   RAISE EXCEPTION 'parallel pending proposals must be rejected';
+ EXCEPTION WHEN unique_violation THEN NULL;
+ END;
+ PERFORM set_config('request.jwt.claim.sub',p::text,true);
+ PERFORM public.respond_trip_change_proposal(proposal,'rejected','Not agreed');
+ IF NOT EXISTS(SELECT 1 FROM public.trip_change_proposals WHERE id=proposal AND status='rejected') THEN
+   RAISE EXCEPTION 'rejection was not recorded';
+ END IF;
+END $$;
+SELECT 'trip change proposal database contract passed' AS result;
