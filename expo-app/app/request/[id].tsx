@@ -144,53 +144,128 @@ const SERVICE_IMAGES: Record<string, number> = {
 function SearchingMapArtwork() {
   const { width: windowWidth } = useWindowDimensions();
   const sweep = useSharedValue(0);
+  const fogDrift = useSharedValue(0);
+
   useEffect(() => {
-    // Slowly scan the full decorative treasure map in a smooth serpentine path.
     sweep.value = withRepeat(
-      withTiming(1, { duration: 36000, easing: Easing.linear }),
+      withTiming(1, { duration: 36000, easing: Easing.inOut(Easing.linear) }),
       -1,
-      false,
+      true,
     );
-    return () => { sweep.value = 0; };
-  }, [sweep]);
-  const lensStyle = useAnimatedStyle(() => ({
+    fogDrift.value = withRepeat(
+      withTiming(1, { duration: 18000, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true,
+    );
+    return () => {
+      sweep.value = 0;
+      fogDrift.value = 0;
+    };
+  }, [fogDrift, sweep]);
+
+  const lensX = (progress: number) =>
+    interpolate(progress, [0, 0.25, 0.5, 0.75, 1], [8, windowWidth - 94, windowWidth - 94, 8, 8]);
+  const lensY = (progress: number) =>
+    interpolate(progress, [0, 0.25, 0.5, 0.75, 1], [8, 8, 154, 154, 8]);
+
+  const lensPositionStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: interpolate(sweep.value, [0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.84, 1], [10, windowWidth - 94, windowWidth - 94, 10, 10, windowWidth - 94, windowWidth - 94, 10]) },
-      { translateY: interpolate(sweep.value, [0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.84, 1], [8, 8, 158, 158, 84, 84, 8, 8]) },
-      { rotate: `${sweep.value * 360}deg` },
+      { translateX: lensX(sweep.value) },
+      { translateY: lensY(sweep.value) },
+      { rotate: `${interpolate(sweep.value, [0, 1], [-7, 353]) + sweep.value * 360}deg` },
     ],
   }));
+
+  const revealMapStyle = useAnimatedStyle(() => {
+    const x = lensX(sweep.value);
+    const y = lensY(sweep.value);
+    const zoom = 2.25;
+    return {
+      transform: [
+        { translateX: -x * (zoom - 1) },
+        { translateY: -y * (zoom - 1) },
+        { scale: zoom },
+      ],
+    };
+  });
+
+  const fogStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: interpolate(fogDrift.value, [0, 1], [-12, 12]) }],
+  }));
+
   return (
-    <View style={{ width: "100%", height: 238, alignItems: "flex-start", justifyContent: "flex-start", overflow: "hidden" }}>
+    <View
+      style={{ width: "100%", height: 238, alignItems: "flex-start", justifyContent: "flex-start", overflow: "hidden", borderRadius: 18, backgroundColor: "#152B32" }}
+      accessibilityLabel="خريطة كنز بضباب كثيف وعدسة تكشف تفاصيل الخريطة نفسها"
+    >
       <Image
         source={{ uri: TREASURE_MAP_IMAGE }}
-        resizeMode="contain"
+        resizeMode="cover"
         fadeDuration={0}
         style={{ width: "100%", height: 238 }}
         accessible
-        accessibilityLabel="خريطة كنز واضحة بمسار ثابت ونقطتي الانطلاق والوصول"
+        accessibilityLabel="تفاصيل خريطة الكنز"
       />
+
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFillObject, fogStyle]}>
+        <Svg width="100%" height="100%" viewBox="0 0 400 238" preserveAspectRatio="xMidYMid slice">
+          <SvgRect x="0" y="0" width="400" height="238" fill="#E7EEF2" opacity={0.94} />
+          <SvgEllipse cx="55" cy="55" rx="104" ry="70" fill="#FFFFFF" opacity={0.96} />
+          <SvgEllipse cx="166" cy="30" rx="118" ry="67" fill="#F8FBFD" opacity={0.97} />
+          <SvgEllipse cx="286" cy="65" rx="130" ry="82" fill="#FFFFFF" opacity={0.95} />
+          <SvgEllipse cx="365" cy="170" rx="112" ry="88" fill="#EDF3F6" opacity={0.97} />
+          <SvgEllipse cx="205" cy="178" rx="142" ry="82" fill="#F9FCFD" opacity={0.96} />
+          <SvgEllipse cx="48" cy="188" rx="112" ry="78" fill="#F2F7F9" opacity={0.97} />
+          <SvgPath d="M0 112 C42 78 78 145 120 111 S194 76 232 116 S312 148 354 111 S390 100 400 116 L400 238 L0 238Z" fill="#FFFFFF" opacity={0.82} />
+        </Svg>
+      </Animated.View>
+
       <Animated.View
+        pointerEvents="none"
         style={[
           {
             position: "absolute",
             left: 0,
             top: 0,
             width: 84,
-            height: 68,
-            alignItems: "center",
-            justifyContent: "center",
+            height: 84,
+            borderRadius: 42,
+            overflow: "hidden",
+            borderWidth: 1.5,
+            borderColor: "rgba(245,220,160,0.95)",
+            backgroundColor: "#FFFFFF",
           },
-          lensStyle,
+          lensPositionStyle,
         ]}
       >
+        <Animated.Image
+          source={{ uri: TREASURE_MAP_IMAGE }}
+          resizeMode="cover"
+          fadeDuration={0}
+          style={[{ width: windowWidth, height: 238 }, revealMapStyle]}
+        />
+        <Svg pointerEvents="none" width="100%" height="100%" viewBox="0 0 84 84" style={StyleSheet.absoluteFillObject}>
+          <SvgDefs>
+            <SvgLinearGradient id="treasureLensGlass" x1="0%" y1="0%" x2="100%" y2="100%">
+              <SvgStop offset="0%" stopColor="#FFFFFF" stopOpacity={0.34} />
+              <SvgStop offset="48%" stopColor="#DDF5FF" stopOpacity={0.04} />
+              <SvgStop offset="100%" stopColor="#FFFFFF" stopOpacity={0.22} />
+            </SvgLinearGradient>
+          </SvgDefs>
+          <SvgRect x="0" y="0" width="84" height="84" fill="url(#treasureLensGlass)" />
+          <SvgPath d="M8 19 Q22 3 43 7" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity={0.72} fill="none" />
+          <SvgPath d="M58 66 Q70 55 72 39" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" opacity={0.4} fill="none" />
+        </Svg>
+      </Animated.View>
+
+      <Animated.View pointerEvents="none" style={[{ position: "absolute", width: 94, height: 94, alignItems: "center", justifyContent: "center" }, lensPositionStyle]}>
         <Image
           source={{ uri: SEARCH_LENS_IMAGE }}
           resizeMode="contain"
           fadeDuration={0}
-          style={{ width: 84, height: 68 }}
+          style={{ width: 94, height: 94 }}
           accessible
-          accessibilityLabel="عدسة مكبرة ذهبية تمسح خريطة الكنز ببطء"
+          accessibilityLabel="عدسة مكبرة ذهبية تكشف الخريطة تحت الضباب"
         />
       </Animated.View>
     </View>

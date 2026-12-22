@@ -10,20 +10,22 @@ assert.notEqual(componentStart, -1, "SearchingMapArtwork must exist");
 assert.ok(componentEnd > componentStart, "SearchingMapArtwork must have a complete component boundary");
 
 const component = requestScreen.slice(componentStart, componentEnd);
-assert.match(component, /source=\{\{ uri: TREASURE_MAP_IMAGE \}\}/, "search artwork must render the bundled static image");
-assert.match(component, /resizeMode="contain"/, "static artwork must preserve its aspect ratio");
-assert.doesNotMatch(component, /<Svg/, "the decorative map must use a bundled image rather than SVG-drawn map artwork");
-assert.match(component, /useSharedValue\(0\)/, "the magnifier must animate independently of the static map image");
-assert.match(component, /withRepeat\(/, "the magnifier must keep sweeping around the map");
-assert.match(component, /interpolate\(sweep\.value/, "the magnifier sweep must use bounded map coordinates");
-assert.match(component, /borderColor: "#087A5B"/, "the animated lens must use Mamnoon emerald");
+assert.ok(component.includes("source={{ uri: TREASURE_MAP_IMAGE }}"), "base map must use the bundled image");
+assert.ok(component.includes("borderRadius: 42") && component.includes('overflow: "hidden"'), "magnifier aperture must clip to a circle");
+assert.ok(component.includes("const zoom = 2.25"), "lens must magnify the underlying map");
+assert.ok(component.includes("translateX: -x * (zoom - 1)"), "magnified map must track horizontal lens position");
+assert.ok(component.includes("translateY: -y * (zoom - 1)"), "magnified map must track vertical lens position");
+assert.ok(component.includes("SvgEllipse") && component.includes("opacity={0.94}"), "dense fog must cover the map outside the lens");
+assert.ok(component.includes("fogDrift") && component.includes("withRepeat("), "fog and lens must animate continuously");
+assert.ok(component.includes("source={{ uri: SEARCH_LENS_IMAGE }}"), "separate lens frame must remain layered above the reveal");
 
-assert.match(requestScreen, /import \\{ TREASURE_MAP_IMAGE \\} from "\.\.\\/\.\.\\/assets\\/treasure-map-image"/, "request screen must import the bundled artwork");
-assert.match(imageModule, /data:image\/webp;base64,/, "artwork must be bundled locally as WebP data");
-assert.doesNotMatch(imageModule, /googleapis\.com|google\.com\/maps|mapbox|maptiler|carto/i, "static artwork must not request map tiles or consume map-provider credits");
+assert.ok(requestScreen.includes('import { TREASURE_MAP_IMAGE, SEARCH_LENS_IMAGE } from "../../assets/treasure-map-image"'), "request screen must import both map and lens artwork");
+assert.ok(imageModule.includes("data:image/webp;base64,"), "artwork must be bundled locally as WebP data");
+assert.doesNotMatch(imageModule, /googleapis\.com|google\.com\/maps|mapbox|maptiler|carto/i, "decorative artwork must not request map tiles or consume map-provider credits");
 
-const encoded = imageModule.match(/base64,([A-Za-z0-9+/=]+)"/)?.[1];
-assert.ok(encoded && encoded.length > 1000, "bundled image payload must be present");
-assert.equal(encoded.length % 4, 0, "base64 payload must be correctly padded");
+for (const match of imageModule.matchAll(/base64,([A-Za-z0-9+/=]+)"/g)) {
+  assert.ok(match[1].length > 1000, "each bundled image payload must be present");
+  assert.equal(match[1].length % 4, 0, "each base64 payload must be correctly padded");
+}
 
-console.log("Treasure map artwork checks passed.");
+console.log("Treasure map dense fog and live magnifier reveal checks passed.");

@@ -65,8 +65,10 @@ jobs:
 
       - name: Install ffmpeg for Android splash conversion
         run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y ffmpeg
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -o Acquire::Retries=2
+            sudo apt-get install --no-install-recommends -y ffmpeg
+          fi
           command -v ffmpeg
 
       - name: Prepare Expo splash PNG before config validation
