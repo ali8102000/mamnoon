@@ -53,4 +53,7 @@ assert.match(screen, /vehicle_make, vehicleDetails\?\.vehicle_model, vehicleDeta
 assert.match(screen, /request\.services\?\.name_ar \|\| "خدمة ميدانية"/, "customer technician tracking must title the card with the requested service");
 assert.match(screen, /الرصيد غير كافٍ/, "customer tracking must compare the actual wallet balance with the payable fare");
 assert.match(screen, /isCustomer \? otherLocation \?\? myLocation : myLocation \?\? otherLocation/, "safety sharing must use the tracked provider for customers and the provider device for providers");
+assert.match(screen, /تم الدفع عبر زين كاش/, "customer tracking must show ZainCash payment status");
+assert.match(screen, /تم الدفع من المحفظة/, "customer tracking must show wallet payment status");
+assert.match(screen, /الدفع نقداً/, "customer tracking must show cash payment status");
 console.log("Live tracking map regression checks passed.");
