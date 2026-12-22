@@ -57,6 +57,10 @@ BEGIN
  SELECT * INTO r FROM public.service_requests WHERE id=_request_id FOR UPDATE;
  IF NOT FOUND OR r.status::text NOT IN ('accepted','in_progress') OR r.provider_id IS NULL THEN RAISE EXCEPTION 'active_accepted_trip_required'; END IF;
  UPDATE public.trip_change_proposals SET status='expired' WHERE request_id=_request_id AND status='pending' AND expires_at<=now();
+ IF r.type::text='taxi' AND r.vehicle_category::text<>'large'
+    AND (r.coupon_id IS NOT NULL OR COALESCE(r.payment_method,'cash')<>'cash') THEN
+  RAISE EXCEPTION 'trip_change_after_coupon_or_electronic_payment_not_supported';
+ END IF;
  IF auth.uid()=r.customer_id THEN v_target:=r.provider_id;
  ELSIF auth.uid()=r.provider_id THEN v_target:=r.customer_id;
  ELSE RAISE EXCEPTION 'trip_party_required'; END IF;
