@@ -467,6 +467,7 @@ export default function RequestDetail() {
   const [cashSettlementOpen, setCashSettlementOpen] = useState(false);
   const [cashReceivedInput, setCashReceivedInput] = useState("");
   const [paymentGatewayEnabled, setPaymentGatewayEnabled] = useState(false);
+  const [zainCashPaymentPending, setZainCashPaymentPending] = useState(false);
   const [dispatchClock, setDispatchClock] = useState(Date.now());
   const [searchSweepRadius, setSearchSweepRadius] = useState(180);
   const [nearbyProviderPins, setNearbyProviderPins] = useState<Array<{ pin_id: string; lat: number; lng: number; heading: number | null; model_type: string }>>([]);
@@ -483,6 +484,29 @@ export default function RequestDetail() {
   const isProvider = (request?.provider_id === user?.id && request?.provider_role === activeRole) || (activeRole === "worker" && serviceProviders.some((member) => member.provider_id === user?.id));
   const isCustomer = request?.customer_id === user?.id;
   const unreadMessageCount = messages.filter((message) => message.sender_id !== user?.id && !message.read_at).length;
+  useEffect(() => {
+    let active = true;
+    setZainCashPaymentPending(false);
+    if (!isCustomer || !request?.id || !user?.id || !["accepted", "in_progress", "completed"].includes(request.status)) {
+      return () => { active = false; };
+    }
+    const checkPendingZainCash = async () => {
+      const { data, error } = await supabase
+        .from("payment_transactions")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("request_id", request.id)
+        .eq("provider", "zaincash")
+        .eq("status", "pending")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (active && !error) setZainCashPaymentPending(!!data);
+    };
+    void checkPendingZainCash();
+    const interval = setInterval(() => { void checkPendingZainCash(); }, 30000);
+    return () => { active = false; clearInterval(interval); };
+  }, [isCustomer, request?.id, request?.status, user?.id]);
   useEffect(() => {
     let active = true;
     setWorkerProviderRating(null);
@@ -3169,9 +3193,9 @@ export default function RequestDetail() {
               <View style={styles.collapsedPaymentRow}>
                 <View style={{ flex: 1, alignItems: "flex-end" }}>
                   <Text style={styles.collapsedPaymentTitle}>مبلغ الرحلة: {Number(request.customer_payable ?? request.customer_price ?? request.price_estimate).toLocaleString("ar-IQ")} دينار</Text>
-                  <Text style={styles.collapsedPaymentHint}>{request.payment_method === "zaincash" ? "تم الدفع عبر زين كاش" : request.payment_method === "customer_wallet" ? "تم الدفع من المحفظة" : request.payment_method === "cash" ? "الدفع نقداً" : paymentGatewayEnabled ? "الدفع الآمن عبر زين كاش" : "الدفع غير متاح حالياً"}</Text>
+                  <Text style={styles.collapsedPaymentHint}>{request.payment_method === "zaincash" ? "تم الدفع عبر زين كاش" : request.payment_method === "customer_wallet" ? "تم الدفع من المحفظة" : request.payment_method === "cash" ? "الدفع نقداً" : zainCashPaymentPending ? "الدفع قيد المعالجة" : paymentGatewayEnabled ? "الدفع الآمن عبر زين كاش" : "الدفع غير متاح حالياً"}</Text>
                 </View>
-                {!["zaincash", "customer_wallet", "cash"].includes(request.payment_method ?? "") && (
+                {!["zaincash", "customer_wallet", "cash"].includes(request.payment_method ?? "") && !zainCashPaymentPending && (
                   <TouchableOpacity onPress={payRequestWithZainCash} disabled={paymentBusy || !paymentGatewayEnabled} style={[styles.collapsedPaymentButton, (paymentBusy || !paymentGatewayEnabled) && { opacity: 0.55 }]}>
                     <Text style={styles.collapsedPaymentButtonText}>{paymentBusy ? "..." : "الدفع"}</Text>
                   </TouchableOpacity>
