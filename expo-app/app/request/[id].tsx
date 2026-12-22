@@ -3182,15 +3182,17 @@ export default function RequestDetail() {
                 </Text>
               </View>
             )}
-            {isCustomer && ["accepted", "in_progress"].includes(request.status) && !["zaincash", "customer_wallet"].includes(request.payment_method ?? "") && Number(request.customer_payable ?? request.customer_price ?? request.price_estimate) > 0 && (
+            {isCustomer && ["accepted", "in_progress"].includes(request.status) && Number(request.customer_payable ?? request.customer_price ?? request.price_estimate) > 0 && (
               <View style={styles.collapsedPaymentRow}>
                 <View style={{ flex: 1, alignItems: "flex-end" }}>
                   <Text style={styles.collapsedPaymentTitle}>مبلغ الرحلة: {Number(request.customer_payable ?? request.customer_price ?? request.price_estimate).toLocaleString("ar-IQ")} دينار</Text>
-                  <Text style={styles.collapsedPaymentHint}>{paymentGatewayEnabled ? "الدفع الآمن عبر زين كاش" : "الدفع غير متاح حالياً"}</Text>
+                  <Text style={styles.collapsedPaymentHint}>{request.payment_method === "zaincash" ? "تم الدفع عبر زين كاش" : request.payment_method === "customer_wallet" ? "تم الدفع من المحفظة" : request.payment_method === "cash" ? "الدفع نقداً" : paymentGatewayEnabled ? "الدفع الآمن عبر زين كاش" : "الدفع غير متاح حالياً"}</Text>
                 </View>
-                <TouchableOpacity onPress={payRequestWithZainCash} disabled={paymentBusy || !paymentGatewayEnabled} style={[styles.collapsedPaymentButton, (paymentBusy || !paymentGatewayEnabled) && { opacity: 0.55 }]}>
-                  <Text style={styles.collapsedPaymentButtonText}>{paymentBusy ? "..." : "الدفع"}</Text>
-                </TouchableOpacity>
+                {!["zaincash", "customer_wallet", "cash"].includes(request.payment_method ?? "") && (
+                  <TouchableOpacity onPress={payRequestWithZainCash} disabled={paymentBusy || !paymentGatewayEnabled} style={[styles.collapsedPaymentButton, (paymentBusy || !paymentGatewayEnabled) && { opacity: 0.55 }]}>
+                    <Text style={styles.collapsedPaymentButtonText}>{paymentBusy ? "..." : "الدفع"}</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             )}
           </View>
