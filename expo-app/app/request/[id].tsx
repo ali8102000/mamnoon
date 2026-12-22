@@ -249,7 +249,7 @@ type ChatMessage = {
 };
 
 
-function TaxiCarMarker({ coordinate, heading }: { coordinate: Coordinates; heading?: number | null; imageSource?: any; imageUri?: string }) {
+function TaxiCarMarker({ coordinate, heading, imageSource }: { coordinate: Coordinates; heading?: number | null; imageSource: any }) {
   const lastCoordinateRef = useRef(coordinate);
   const rotation = useSharedValue(Number.isFinite(heading) ? Number(heading) : 0);
 
@@ -278,37 +278,8 @@ function TaxiCarMarker({ coordinate, heading }: { coordinate: Coordinates; headi
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
   return (
     <Marker coordinate={coordinate} flat anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges>
-      <Animated.View style={[{ width: 62, height: 48, alignItems: "center", justifyContent: "center" }, animatedStyle]}>
-        <Svg width={62} height={48} viewBox="0 0 124 96">
-          <SvgDefs>
-            <SvgLinearGradient id="mamnoonCarBody" x1="0" y1="0" x2="0" y2="1">
-              <SvgStop offset="0" stopColor="#FFF2A8" />
-              <SvgStop offset="0.28" stopColor="#FBBF24" />
-              <SvgStop offset="0.72" stopColor="#E28A08" />
-              <SvgStop offset="1" stopColor="#8D4B06" />
-            </SvgLinearGradient>
-            <SvgLinearGradient id="mamnoonCarGlass" x1="0" y1="0" x2="1" y2="1">
-              <SvgStop offset="0" stopColor="#DFF7FF" />
-              <SvgStop offset="0.5" stopColor="#42677C" />
-              <SvgStop offset="1" stopColor="#152D40" />
-            </SvgLinearGradient>
-          </SvgDefs>
-          <SvgEllipse cx="62" cy="82" rx="43" ry="8" fill="#0B1724" opacity={0.25} />
-          <SvgRect x="20" y="20" width="12" height="54" rx="5" fill="#17212B" />
-          <SvgRect x="92" y="20" width="12" height="54" rx="5" fill="#17212B" />
-          <SvgPath d="M17 55L25 37Q31 31 42 29L51 13Q54 8 62 8Q70 8 73 13L82 29Q94 31 99 38L107 55L103 72Q62 85 21 72Z" fill="url(#mamnoonCarBody)" stroke="#7C4309" strokeWidth="2" />
-          <SvgPath d="M38 31L48 15Q62 11 76 15L86 31Z" fill="url(#mamnoonCarGlass)" stroke="#FFF4C2" strokeWidth="2" />
-          <SvgPath d="M34 36L90 36L96 54L28 54Z" fill="#F4B52E" stroke="#A85C08" strokeWidth="1.5" />
-          <SvgPath d="M31 57L93 57L91 68Q62 77 33 68Z" fill="#D97706" />
-          <SvgPath d="M37 38L47 38L43 50L32 50Z" fill="#F8FBFF" opacity={0.82} />
-          <SvgPath d="M87 38L94 50L81 50L77 38Z" fill="#F8FBFF" opacity={0.82} />
-          <SvgRect x="53" y="3" width="18" height="8" rx="3" fill="#FFF8E1" stroke="#A16207" strokeWidth="1.5" />
-          <SvgPath d="M56 6H68" stroke="#B45309" strokeWidth="2" strokeLinecap="round" />
-          <SvgEllipse cx="27" cy="72" rx="7" ry="8" fill="#101820" stroke="#A8B3BE" strokeWidth="2" />
-          <SvgEllipse cx="97" cy="72" rx="7" ry="8" fill="#101820" stroke="#A8B3BE" strokeWidth="2" />
-          <SvgPath d="M24 56L33 56M91 56L100 56" stroke="#FFF7D6" strokeWidth="4" strokeLinecap="round" />
-          <SvgPath d="M40 30Q62 24 83 30" stroke="#FFFFFF" strokeWidth="2" opacity={0.65} fill="none" />
-        </Svg>
+      <Animated.View style={[{ width: 82, height: 82, alignItems: "center", justifyContent: "center" }, animatedStyle]}>
+        <Image source={imageSource} resizeMode="contain" style={{ width: 82, height: 82 }} accessible accessibilityLabel="مركبة ممنون ثلاثية الأبعاد" />
       </Animated.View>
     </Marker>
   );
@@ -362,9 +333,9 @@ function LocationTargetMarker({ coordinate, title, kind = "customer" }: { coordi
 
 function ServicePhotoMarker({ coordinate, imageSource, title }: { coordinate: Coordinates; imageSource: any; title: string }) {
   return (
-    <Marker coordinate={coordinate} title={title} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
-      <View style={styles.requestPhotoMarker}>
-        <Image source={imageSource} style={styles.requestPhotoMarkerImage} resizeMode="cover" />
+    <Marker coordinate={coordinate} title={title} anchor={{ x: 0.5, y: 0.72 }} tracksViewChanges>
+      <View style={{ width: 78, height: 88, alignItems: "center", justifyContent: "center" }}>
+        <Image source={imageSource} style={{ width: 78, height: 88 }} resizeMode="contain" accessible accessibilityLabel="فني ممنون ثلاثي الأبعاد" />
       </View>
     </Marker>
   );
@@ -2285,7 +2256,11 @@ export default function RequestDetail() {
                   <TaxiCarMarker
                     coordinate={(isProvider ? myLocation : routeMatchedOtherLocation)!}
                     heading={(isProvider ? myLocation : routeMatchedOtherLocation)?.heading}
-                    imageSource={undefined}
+                    imageSource={request.vehicle_category === "large"
+                      ? request.vehicle_type === "kia_passenger"
+                        ? require("../../assets/markers/kia-passenger-iraqi-3d.png")
+                        : require("../../assets/markers/kia-cargo-3d.png")
+                      : require("../../assets/markers/captain-car-3d.png")}
                     />
                 )}
                 {(isProvider ? otherLocation : myLocation) && (
@@ -2303,7 +2278,7 @@ export default function RequestDetail() {
                 {driverLocationFresh && (isProvider ? myLocation : otherLocation) && (
                   <ServicePhotoMarker
                     coordinate={(isProvider ? myLocation : otherLocation)!}
-                    imageSource={SERVICE_IMAGES[request.services?.slug ?? ""] ?? service_general}
+                    imageSource={require("../../assets/markers/usta-technician-3d.png")}
                     title={request.services?.name_ar || "مقدم الخدمة"}
                   />
                 )}
