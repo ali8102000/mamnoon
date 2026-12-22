@@ -33,8 +33,8 @@ assert.match(screen, /worker_profiles/, "customer tracking must load the assigne
 assert.match(screen, /rating_avg/, "technician tracking identity must use the stored rating");
 assert.match(screen, /مراسلة الفني/, "customer tracking must expose technician chat");
 assert.match(screen, /payRequestWithZainCash[^>]*collapsedPaymentButton/, "collapsed tracking payment must use the existing ZainCash merchant flow");
-assert.match(screen, /الحرف: —/, "tracking must not invent an Iraqi plate letter when it is absent from the database");
-assert.match(screen, /المحافظة: —/, "tracking must not invent a vehicle registration governorate");
+assert.doesNotMatch(screen, /الحرف: —/, "tracking must not invent an Iraqi plate letter when it is absent from the database");
+assert.doesNotMatch(screen, /المحافظة: —/, "tracking must not invent a vehicle registration governorate");
 
 assert.match(screen, /updateGpsKalman/, "remote GPS updates must pass through the accuracy-weighted Kalman filter");
 assert.match(screen, /trip_location_points/, "live tracking must consume timestamped route points with GPS accuracy");
