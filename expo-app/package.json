@@ -21,7 +21,8 @@
     "test:live-tracking-map": "node scripts/check-live-tracking-map-ui.mjs",
     "test:customer-trip-privacy-brand": "node scripts/check-customer-trip-privacy-and-brand.mjs",
     "test:urgency-admin-pricing": "node scripts/check-urgency-admin-pricing.mjs",
-    "test:live-treasure-magnifier": "node scripts/check-live-treasure-magnifier.mjs"
+    "test:live-treasure-magnifier": "node scripts/check-live-treasure-magnifier.mjs",
+    "test:fcm-config": "node scripts/check-fcm-config.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/tajawal": "0.4.1",
