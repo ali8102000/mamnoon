@@ -8,7 +8,7 @@ const serviceBranch = screen.slice(taxiBranchEnd);
 
 assert.ok(taxiBranch.includes("<MapView"), "taxi Google Map must remain mounted normally");
 assert.ok(!taxiBranch.includes("SERVICE_MAP_DIAGNOSTIC_DISABLED"), "diagnostic flag must not affect taxi maps");
-assert.match(screen, /EXPO_PUBLIC_DIAGNOSTIC_DISABLE_SERVICE_MAP === "1"/, "diagnostic flag must be opt-in at build time");
+assert.match(screen, /const SERVICE_MAP_DIAGNOSTIC_DISABLED = true/, "diagnostic branch must disable native service maps unconditionally");
 assert.match(serviceBranch, /GOOGLE_MAPS_CONFIGURED && !SERVICE_MAP_DIAGNOSTIC_DISABLED/, "service map container must skip native map mounting in diagnostic builds");
 assert.match(serviceBranch, /GOOGLE_MAPS_CONFIGURED && !SERVICE_MAP_DIAGNOSTIC_DISABLED \? \(/, "expanded service map modal must also skip native map mounting");
 assert.ok((serviceBranch.match(/<MapView/g) ?? []).length === 2, "only the compact and expanded service maps should remain in the service UI source");
