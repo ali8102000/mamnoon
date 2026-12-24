@@ -31,7 +31,7 @@ jobs:
       - name: Install dependencies
         run: |
           bun install --frozen-lockfile
-      - name: Customer search sheet regression checks
+      - name: Customer search sheet and Google Maps renderer regression checks
         run: bun run test:customer-search-sheet
       - name: Customer trip privacy and branding regression checks
         run: bun run test:customer-trip-privacy-brand
