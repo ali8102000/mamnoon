@@ -50,7 +50,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     plugins: [
       ...(config.plugins ?? []),
-      // MapLibre remains for live tracking and the separate treasure-map magnifier.
+      // MapLibre remains for legacy map contexts; customer request and tracking screens use Google Maps.
       "@maplibre/maplibre-react-native",
       [
         "react-native-maps",
