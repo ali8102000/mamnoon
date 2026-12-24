@@ -1,13 +1,7 @@
-name: Build customer SDK 59 API 36 APK
+name: Manual legacy customer APK build (not used by SDK59 releases)
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - ".github/workflows/build-customer-sdk54-apk.yml"
-      - "expo-app/**"
-      - "config/public-backend.json"
-      - "src/test/setup.ts"
+  workflow_dispatch:
 
 permissions:
   contents: read
