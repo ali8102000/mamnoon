@@ -84,7 +84,7 @@ jobs:
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
           # Reinstall the exact NDK version requested by the generated React Native project.
           # Hosted runners can contain a partial NDK directory without source.properties.
           rm -rf "$ANDROID_HOME/ndk/27.1.12297006"
@@ -215,7 +215,7 @@ jobs:
           KEY_ALIAS: mamnoon-customer-upload
         run: |
           set -euo pipefail
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
           test -n "$APK" && test -s "$APK"
           test -n "$KEYSTORE_B64" || { echo "::error::Official signing keystore secret is missing"; exit 1; }
