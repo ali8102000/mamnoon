@@ -22,7 +22,7 @@ import {
   PanResponder,
   useWindowDimensions,
 } from "react-native";
-import MapView, { Marker, PROVIDER_GOOGLE, type MapViewHandle } from "@/components/mamnoon-map";
+import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { SvgXml } from "react-native-svg";
@@ -43,7 +43,7 @@ import { TAXI_VEHICLE_SVGS } from "@/lib/taxi-vehicle-art";
 import { useLanguage } from "@/lib/language-preference";
 
 // Do not mount the native Google map when the build has no Maps key.
-const GOOGLE_MAPS_CONFIGURED = true;
+const GOOGLE_MAPS_CONFIGURED = Boolean(process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY);
 
 type Coordinates = { latitude: number; longitude: number };
 type VehicleCategory = "economy" | "premium" | "luxury" | "large";
@@ -330,7 +330,7 @@ export default function NewRequest() {
   const placeSearchInputRef = useRef<TextInputInstance>(null);
   const regionChangeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userPannedMapRef = useRef(false);
-  const mapRef = useRef<MapViewHandle | null>(null);
+  const mapRef = useRef<MapView | null>(null);
   // GPS can resolve before the native map finishes mounting. Keep the latest
   // camera target and replay it as soon as MapView reports that it is ready.
   const regionRef = useRef(IRAQ_REGION);
@@ -1447,6 +1447,7 @@ export default function NewRequest() {
             ref={mapRef}
             style={StyleSheet.absoluteFill}
             provider={PROVIDER_GOOGLE}
+            mapType="standard"
             initialRegion={region}
             onMapReady={handleMapReady}
             testID="mamnoon-taxi-map"
@@ -2023,6 +2024,7 @@ export default function NewRequest() {
                 ref={mapRef}
                 style={styles.map}
                 provider={PROVIDER_GOOGLE}
+            mapType="standard"
                 initialRegion={region}
             onMapReady={handleMapReady}
                 onPanDrag={() => { userPannedMapRef.current = true; }}
@@ -2093,6 +2095,7 @@ export default function NewRequest() {
               ref={mapRef}
               style={StyleSheet.absoluteFill}
               provider={PROVIDER_GOOGLE}
+            mapType="standard"
               initialRegion={region}
             onMapReady={handleMapReady}
               onPanDrag={() => { userPannedMapRef.current = true; }}
