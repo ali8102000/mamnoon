@@ -21,7 +21,7 @@ import {
   PanResponder,
   Modal,
 } from "react-native";
-import MapView, { Circle, Marker, Polyline, type MapViewHandle } from "@/components/mamnoon-map";
+import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
 import { LinearGradient } from "expo-linear-gradient";
 import { SvgUri } from "react-native-svg";
 import Svg, { Circle as SvgCircle, Defs as SvgDefs, Ellipse as SvgEllipse, LinearGradient as SvgLinearGradient, Path as SvgPath, Rect as SvgRect, Stop as SvgStop } from "react-native-svg";
@@ -550,7 +550,7 @@ export default function RequestDetail() {
   const [roadTrafficSegments, setRoadTrafficSegments] = useState<{ startIndex: number; endIndex: number; speed: string }[]>([]);
   const [nextRouteInstruction, setNextRouteInstruction] = useState<string | null>(null);
   const [liveRouteSource, setLiveRouteSource] = useState<string | null>(null);
-  const acceptedMapRef = useRef<MapViewHandle | null>(null);
+  const acceptedMapRef = useRef<MapView | null>(null);
   const acceptedMapFitKeyRef = useRef<string | null>(null);
   const roadRouteSequenceRef = useRef(0);
   const hasValidRoadRouteRef = useRef(false);
@@ -2485,7 +2485,8 @@ export default function RequestDetail() {
             ref={acceptedMapRef}
             key={`${request.id}:${request.status}`}
             style={styles.fullScreenTrackingMap}
-            enableTreasureMagnifier={searchingMapMode}
+            provider={PROVIDER_GOOGLE}
+            mapType="standard"
             initialRegion={{
               latitude: mapRouteOrigin && mapRouteTarget
                 ? (mapRouteOrigin.latitude + mapRouteTarget.latitude) / 2
@@ -3177,6 +3178,8 @@ export default function RequestDetail() {
               {request.type !== "taxi" && <Text style={styles.trackingTitle}>موقع الطلب المباشر</Text>}
               <MapView
                 style={[styles.trackingMap, request.type === "taxi" && styles.trackingMapTaxi]}
+                provider={PROVIDER_GOOGLE}
+                mapType="standard"
                 initialRegion={{
                   latitude: request.pickup_lat ?? (isProvider ? otherLocation?.latitude : myLocation?.latitude) ?? myLocation?.latitude ?? 33.3152,
                   longitude: request.pickup_lng ?? (isProvider ? otherLocation?.longitude : myLocation?.longitude) ?? myLocation?.longitude ?? 44.3661,
@@ -3760,13 +3763,15 @@ export default function RequestDetail() {
             <View style={{ flex: 1, minHeight: 280 }}>
               <MapView
                 style={{ flex: 1 }}
+                provider={PROVIDER_GOOGLE}
+                mapType="standard"
                 initialRegion={{
                   latitude: tripChangePickedPoint?.latitude ?? Number(request?.pickup_lat ?? 32.0259),
                   longitude: tripChangePickedPoint?.longitude ?? Number(request?.pickup_lng ?? 44.3462),
                   latitudeDelta: 0.025,
                   longitudeDelta: 0.025,
                 }}
-                onPress={(point: Coordinates) => setTripChangePickedPoint(point)}
+                onPress={(event) => setTripChangePickedPoint(event.nativeEvent.coordinate)}
               >
                 {tripChangePickedPoint && <Marker coordinate={tripChangePickedPoint} pinColor="#E45B32" />}
               </MapView>

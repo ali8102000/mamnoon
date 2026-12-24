@@ -2,11 +2,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
+const requestEntry = readFileSync(new URL("../app/request/new.tsx", import.meta.url), "utf8");
+const trackingMapRenderer = readFileSync(new URL("../src/components/mamnoon-map.tsx", import.meta.url), "utf8");
 const artworkStart = source.indexOf("function SearchingMapArtwork()");
 const artworkEnd = source.indexOf("\ntype Coordinates", artworkStart);
 const artwork = source.slice(artworkStart, artworkEnd);
 const assetSource = readFileSync(new URL("../assets/treasure-map-image.ts", import.meta.url), "utf8");
 const checks = [
+  ["new customer request uses the native Google Maps SDK with the standard road map", requestEntry.includes('from "react-native-maps"') && requestEntry.includes("provider={PROVIDER_GOOGLE}") && requestEntry.includes('mapType="standard"')],
+  ["customer live search and tracking map use Google Maps with the standard road map", source.includes('from "react-native-maps"') && source.includes("provider={PROVIDER_GOOGLE}") && source.includes('mapType="standard"') && !source.includes('from "@/components/mamnoon-map"')],
+  ["live geographic map does not mount the treasure magnifier overlay", !source.includes("enableTreasureMagnifier={searchingMapMode}") && source.includes("function SearchingMapArtwork()")],
+  ["trip-change map selection reads coordinates from the native map press event", source.includes("event.nativeEvent.coordinate")],
+  ["Google map is only mounted when the public Maps key is configured", requestEntry.includes("Boolean(process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY)")],
+  ["request entry no longer uses the MapLibre compatibility renderer", !requestEntry.includes('from "@/components/mamnoon-map"')],
+  ["the legacy MapLibre renderer remains available for other map contexts", trackingMapRenderer.includes("tiles.openfreemap.org/styles/liberty") && trackingMapRenderer.includes("function TreasureMagnifier")],
   ["uses an animated native bottom sheet", source.includes("RNAnimated.spring") && source.includes("customerSearchSheetHeight")],
   ["renders the bundled clear treasure map without a remote map request", artwork.includes("source={{ uri: TREASURE_MAP_IMAGE }}") && assetSource.includes("export const TREASURE_MAP_IMAGE = \"data:image/webp;base64,")],
   ["uses a genuine transparent magnifier image asset", artwork.includes("source={{ uri: SEARCH_LENS_IMAGE }}") && assetSource.includes("export const SEARCH_LENS_IMAGE = \"data:image/webp;base64,")],

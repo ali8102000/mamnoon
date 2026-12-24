@@ -18,12 +18,9 @@ assert.ok(mapSource.includes("top: 76,"), "magnifier toggle must stay clear of t
 
 const newRequestMapCount = (requestScreen.match(/enableTreasureMagnifier/g) ?? []).length;
 assert.equal(newRequestMapCount, 0, "location selection maps must stay clear and must not enable the treasure lens");
-if (trackingScreen.includes("const searchingMapMode = Boolean(")) {
-  assert.ok(trackingScreen.includes('isCustomer && ["pending", "searching"].includes(request.status)'), "customer treasure magnifier must be restricted to pending/searching mode");
-  assert.ok(trackingScreen.includes("enableTreasureMagnifier={searchingMapMode}"), "customer treasure magnifier must be gated by search mode");
-} else {
-  assert.ok(trackingScreen.includes("enableTreasureMagnifier={false}"), "provider live-tracking maps must never render the customer treasure magnifier");
-}
+assert.ok(trackingScreen.includes("function SearchingMapArtwork()"), "the treasure-map artwork remains a separate search-sheet illustration");
+assert.ok(!trackingScreen.includes("enableTreasureMagnifier"), "the live geographic Google map must remain clear without a treasure lens overlay");
+assert.ok(trackingScreen.includes('from "react-native-maps"'), "live geographic tracking must use the native Google Maps renderer");
 assert.ok(trackingScreen.includes("visibleRoadRoute.points"), "tracking screen must provide the live road route");
 assert.ok(trackingScreen.includes("<TaxiCarMarker"), "tracking screen must provide the live vehicle marker");
 assert.ok(trackingScreen.includes("<LocationTargetMarker"), "tracking screen must provide the customer/provider endpoint marker");
