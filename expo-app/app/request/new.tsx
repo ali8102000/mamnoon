@@ -44,6 +44,9 @@ import { useLanguage } from "@/lib/language-preference";
 
 // Do not mount the native Google map when the build has no Maps key.
 const GOOGLE_MAPS_CONFIGURED = Boolean(process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY);
+// Diagnostic-only switch: isolate native Google Maps mounting in the service request flow.
+// Taxi maps are rendered in an earlier branch and are intentionally unaffected.
+const SERVICE_MAP_DIAGNOSTIC_DISABLED = process.env.EXPO_PUBLIC_DIAGNOSTIC_DISABLE_SERVICE_MAP === "1";
 
 type Coordinates = { latitude: number; longitude: number };
 type VehicleCategory = "economy" | "premium" | "luxury" | "large";
@@ -2017,7 +2020,7 @@ export default function NewRequest() {
       )}
 
       <View style={[styles.mapContainer, { height: Math.min(window.width - 32, 340) }]}>
-        {GOOGLE_MAPS_CONFIGURED ? (
+        {GOOGLE_MAPS_CONFIGURED && !SERVICE_MAP_DIAGNOSTIC_DISABLED ? (
           <>
             {!serviceMapExpanded && (
               <MapView
@@ -2090,7 +2093,7 @@ export default function NewRequest() {
         onRequestClose={() => setServiceMapExpanded(false)}
       >
         <View style={styles.expandedMapScreen}>
-          {GOOGLE_MAPS_CONFIGURED ? (
+          {GOOGLE_MAPS_CONFIGURED && !SERVICE_MAP_DIAGNOSTIC_DISABLED ? (
             <MapView
               ref={mapRef}
               style={StyleSheet.absoluteFill}
