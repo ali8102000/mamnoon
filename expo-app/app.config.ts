@@ -50,8 +50,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     plugins: [
       ...(config.plugins ?? []),
-      // Native MapLibre renderer is bundled into each standalone app build.
+      // MapLibre remains for live tracking and the separate treasure-map magnifier.
       "@maplibre/maplibre-react-native",
+      [
+        "react-native-maps",
+        mapsKey
+          ? { androidGoogleMapsApiKey: mapsKey, iosGoogleMapsApiKey: mapsKey }
+          : {},
+      ],
       "expo-image",
       "expo-font",
       "expo-secure-store",
