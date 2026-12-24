@@ -1,4 +1,4 @@
-name: Build customer SDK 59 API 37 APK
+name: Build customer SDK 59 API 36 APK
 
 on:
   pull_request:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build-apk:
-    name: Build and verify customer API 37 APK
+    name: Build and verify customer API 36 APK
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -50,14 +50,14 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK 37
+      - name: Install Android SDK 36
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
       - name: Install Bun and locked dependencies
         run: |
@@ -172,7 +172,7 @@ jobs:
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           set -euo pipefail
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
           test -n "$APK" && test -s "$APK"
           keytool -genkeypair -v -keystore "$RUNNER_TEMP/mamnoon-sdk54-test.keystore" -storepass android -keypass android -alias mamnoon-test -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mamnoon Test,O=Mamnoon,C=IQ"
