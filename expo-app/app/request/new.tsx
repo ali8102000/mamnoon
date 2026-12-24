@@ -46,7 +46,7 @@ import { useLanguage } from "@/lib/language-preference";
 const GOOGLE_MAPS_CONFIGURED = Boolean(process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY);
 // Diagnostic-only switch: isolate native Google Maps mounting in the service request flow.
 // Taxi maps are rendered in an earlier branch and are intentionally unaffected.
-const SERVICE_MAP_DIAGNOSTIC_DISABLED = process.env.EXPO_PUBLIC_DIAGNOSTIC_DISABLE_SERVICE_MAP === "1";
+const SERVICE_MAP_DIAGNOSTIC_DISABLED = true; // Diagnostic branch only; never merge into production.
 
 type Coordinates = { latitude: number; longitude: number };
 type VehicleCategory = "economy" | "premium" | "luxury" | "large";
