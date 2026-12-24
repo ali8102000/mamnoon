@@ -2024,7 +2024,7 @@ export default function NewRequest() {
                 ref={mapRef}
                 style={styles.map}
                 provider={PROVIDER_GOOGLE}
-            mapType="standard"
+                mapType="standard"
                 initialRegion={region}
             onMapReady={handleMapReady}
                 onPanDrag={() => { userPannedMapRef.current = true; }}
@@ -2095,7 +2095,7 @@ export default function NewRequest() {
               ref={mapRef}
               style={StyleSheet.absoluteFill}
               provider={PROVIDER_GOOGLE}
-            mapType="standard"
+              mapType="standard"
               initialRegion={region}
             onMapReady={handleMapReady}
               onPanDrag={() => { userPannedMapRef.current = true; }}
