@@ -1,11 +1,7 @@
-name: Prepare customer SDK 54 upgrade
+name: Manual legacy customer SDK54 upgrade (not used by SDK59 releases)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "expo-app/app.config.ts"
 
 permissions:
   contents: write
