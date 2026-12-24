@@ -199,7 +199,7 @@ export default function MessagesScreen() {
             onEndReachedThreshold={0.4}
             contentContainerStyle={{ paddingBottom: 104 }}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-            ListFooterComponent={loadingMore ? <ChatListSkeleton rows={1} /> : null}
+            ListFooterComponent={loadingMore ? <ChatListSkeleton rows={1} /> : undefined}
           />
         )}
     </View>

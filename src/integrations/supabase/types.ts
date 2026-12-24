@@ -2282,6 +2282,14 @@ export type Database = {
         Args: { _request_id: string }
         Returns: boolean
       }
+      accept_worker_service_offer: {
+        Args: { _offer_id: string }
+        Returns: boolean
+      }
+      reject_worker_service_offer: {
+        Args: { _offer_id: string }
+        Returns: boolean
+      }
       admin_adjust_wallet: {
         Args: {
           p_amount: number

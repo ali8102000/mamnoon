@@ -77,8 +77,10 @@ function RequestDetail() {
   const [other, setOther] = useState<any>(null);
   const [otherAvatarFailed, setOtherAvatarFailed] = useState(false);
   const [largeOffers, setLargeOffers] = useState<any[]>([]);
+  const [serviceOffers, setServiceOffers] = useState<any[]>([]);
   const [serviceProviders, setServiceProviders] = useState<any[]>([]);
   const [acceptingLargeOffer, setAcceptingLargeOffer] = useState<string | null>(null);
+  const [acceptingServiceOffer, setAcceptingServiceOffer] = useState<string | null>(null);
   const [retryingLargeOffers, setRetryingLargeOffers] = useState(false);
   const [chat, setChat] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
@@ -245,6 +247,25 @@ function RequestDetail() {
         setLargeOffers((bids ?? []).map((bid: any) => ({ ...bid, profile: profileById.get(bid.provider_id) ?? null })));
       } else {
         setLargeOffers([]);
+      }
+      if (r.type === "service" && r.pricing_mode === "negotiable" && sessionUser?.id === r.customer_id && ["pending", "searching"].includes(r.status)) {
+        const { data: bids } = await (supabase as any)
+          .from("request_offers")
+          .select("id, provider_id, proposed_price, offer_message, sent_at")
+          .eq("request_id", id)
+          .eq("provider_role", "worker")
+          .eq("status", "pending")
+          .gt("expires_at", new Date().toISOString())
+          .not("proposed_price", "is", null)
+          .order("sent_at", { ascending: false });
+        const providerIds: string[] = [...new Set<string>((bids ?? []).map((bid: any) => String(bid.provider_id)))];
+        const { data: profiles } = providerIds.length
+          ? await supabase.from("profiles").select("id, full_name, phone, avatar_url").in("id", providerIds)
+          : { data: [] };
+        const profileById = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
+        setServiceOffers((bids ?? []).map((bid: any) => ({ ...bid, profile: profileById.get(bid.provider_id) ?? null })));
+      } else {
+        setServiceOffers([]);
       }
       const otherId = sessionUser?.id === r.customer_id ? r.provider_id : r.customer_id;
       if (otherId && ["accepted", "in_progress", "completed"].includes(r.status)) {
@@ -428,6 +449,43 @@ function RequestDetail() {
       toast.error(error?.message ?? "تعذر رفض العرض");
     } finally {
       setAcceptingLargeOffer(null);
+    }
+  }
+
+  async function acceptWorkerServiceOffer(offerId: string) {
+    setAcceptingServiceOffer(offerId);
+    try {
+      const { error } = await (supabase as any).rpc("accept_worker_service_offer", { _offer_id: offerId });
+      if (error) throw error;
+      toast.success("تم قبول أجرة الفني وفتح المحادثة");
+      await loadAll();
+    } catch (error: any) {
+      const raw = String(error?.message ?? "");
+      toast.error(raw.includes("provider_has_active_request")
+        ? "الفني مرتبط بطلب نشط حالياً. اختَر عرضاً آخر."
+        : raw.includes("worker_team_capacity_insufficient")
+          ? "عدد فريق الفني غير كافٍ لتنفيذ الطلب."
+          : raw.includes("worker_no_longer_eligible")
+            ? "تغيّرت أهلية الفني أو اختصاصه لهذا الطلب."
+            : raw.includes("offer_unavailable")
+              ? "انتهت صلاحية العرض أو لم يعد متاحاً."
+              : raw || "تعذر قبول عرض الفني.");
+    } finally {
+      setAcceptingServiceOffer(null);
+    }
+  }
+
+  async function rejectWorkerServiceOffer(offerId: string) {
+    setAcceptingServiceOffer(offerId);
+    try {
+      const { error } = await (supabase as any).rpc("reject_worker_service_offer", { _offer_id: offerId });
+      if (error) throw error;
+      toast("تم رفض عرض الفني");
+      await loadAll();
+    } catch (error: any) {
+      toast.error(error?.message ?? "تعذر رفض عرض الفني.");
+    } finally {
+      setAcceptingServiceOffer(null);
     }
   }
 
@@ -715,6 +773,41 @@ function RequestDetail() {
             <div className="text-sm">قيمة الخصم: <b>{Number((req as any).coupon_discount).toLocaleString("ar-IQ")} د.ع</b></div>
             <div className="text-sm">المبلغ المطلوب من الزبون: <b>{Number((req as any).customer_payable ?? 0).toLocaleString("ar-IQ")} د.ع</b></div>
             <div className="text-[11px] text-muted-foreground">{myRole === "customer" ? "خصمك مسجل على الطلب." : "استلم من الزبون المبلغ بعد الخصم فقط. فرق الخصم مسجل على المنصة كمبلغ مستحق لمقدم الخدمة."}</div>
+          </div>
+        )}
+
+        {req.type === "service" && req.pricing_mode === "negotiable" && myRole === "customer" && ["pending", "searching"].includes(req.status) && (
+          <div className="glass rounded-2xl p-4 space-y-3" dir="rtl">
+            <div className="font-black text-base">عروض أجور الفنيين</div>
+            {serviceOffers.length === 0 ? (
+              <p className="text-sm text-muted-foreground">بانتظار الفنيين يرسلون أجورهم المقترحة...</p>
+            ) : serviceOffers.map((offer) => (
+              <div key={offer.id} className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="h-10 w-10 rounded-full overflow-hidden bg-sky-100 grid place-items-center font-black text-sky-700 shrink-0">
+                    {offer.profile?.avatar_url ? (
+                      <img src={offer.profile.avatar_url} alt={offer.profile.full_name || "صورة الفني"} className="h-full w-full object-cover" />
+                    ) : (
+                      (offer.profile?.full_name || "ف")[0]
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-sm">{offer.profile?.full_name || "فني ممنون"}</div>
+                    <div className="text-xs text-muted-foreground">عرض أجرة لتنفيذ الخدمة</div>
+                  </div>
+                  <div className="font-black text-primary tabular-nums">{Number(offer.proposed_price).toLocaleString("ar-IQ")} د.ع</div>
+                </div>
+                {offer.offer_message && <p className="text-xs text-muted-foreground leading-6">{offer.offer_message}</p>}
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" disabled={!!acceptingServiceOffer} onClick={() => rejectWorkerServiceOffer(offer.id)} className="rounded-xl border border-border bg-white py-3 text-xs font-black disabled:opacity-50">
+                    رفض العرض
+                  </button>
+                  <button type="button" disabled={!!acceptingServiceOffer} onClick={() => acceptWorkerServiceOffer(offer.id)} className="rounded-xl bg-primary text-primary-foreground py-3 text-xs font-black disabled:opacity-50">
+                    {acceptingServiceOffer === offer.id ? "جارٍ التنفيذ..." : "الموافقة"}
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 

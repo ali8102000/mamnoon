@@ -52,14 +52,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...(config.plugins ?? []),
       // Native MapLibre renderer is bundled into each standalone app build.
       "@maplibre/maplibre-react-native",
+      "expo-image",
       "expo-font",
       "expo-secure-store",
+      "expo-status-bar",
       [
         "expo-build-properties",
         {
           android: {
-            compileSdkVersion: 36,
-            targetSdkVersion: 36,
+            compileSdkVersion: 37,
+            targetSdkVersion: 37,
           },
         },
       ],

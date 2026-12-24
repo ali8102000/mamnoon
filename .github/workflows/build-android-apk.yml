@@ -70,8 +70,6 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 26
-          cache: yarn
-          cache-dependency-path: expo-app/yarn.lock
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -86,7 +84,7 @@ jobs:
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" "platform-tools"
           # Reinstall the exact NDK version requested by the generated React Native project.
           # Hosted runners can contain a partial NDK directory without source.properties.
           rm -rf "$ANDROID_HOME/ndk/27.1.12297006"
@@ -94,11 +92,9 @@ jobs:
           test -s "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
           grep -F "Pkg.Revision = 27.1.12297006" "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
 
-      - name: Install Yarn and project dependencies
+      - name: Install Bun and project dependencies
         run: |
-          npm install --global yarn@1.22.22
-          yarn install
-          yarn install --frozen-lockfile
+          bun install --frozen-lockfile
 
       - name: Install Firebase Android configuration
         env:
@@ -119,7 +115,7 @@ jobs:
           print("Firebase Android configuration verified for customer (credentials hidden)")
           PY
       - name: Verify native route and screen parity
-        run: yarn test:parity
+        run: bun run test:parity
 
       - name: Verify app identity and Expo configuration
         run: |
@@ -168,7 +164,7 @@ jobs:
       - name: Generate native Android project
         env:
           CI: "1"
-        run: npx expo prebuild --platform android --no-install
+        run: bunx expo prebuild --platform android --no-install
 
       - name: Verify Google Maps key in generated Android manifest
         run: |
@@ -219,7 +215,7 @@ jobs:
           KEY_ALIAS: mamnoon-customer-upload
         run: |
           set -euo pipefail
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
           APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
           test -n "$APK" && test -s "$APK"
           test -n "$KEYSTORE_B64" || { echo "::error::Official signing keystore secret is missing"; exit 1; }

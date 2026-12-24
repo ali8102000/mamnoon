@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
+import { runRequestLoader } from "@/lib/request-loader-safety";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Appearance, Linking } from "react-native";
 import {
@@ -12,6 +13,7 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
+  type ScrollViewInstance,
   TouchableOpacity,
   Alert,
   KeyboardAvoidingView,
@@ -54,6 +56,11 @@ import service_gardener from "../../assets/services/gardener.jpg";
 import service_internet_install from "../../assets/services/internet_install.jpg";
 import service_phone_repair from "../../assets/services/phone_repair.jpg";
 import service_security_cameras from "../../assets/services/security_cameras.jpg";
+import mamnoonLogo from "../../assets/mamnoon-logo.png";
+import captainCar3d from "../../assets/markers/captain-car-3d.png";
+import ustaTechnician3d from "../../assets/markers/usta-technician-3d.png";
+import kiaCargo3d from "../../assets/markers/kia-cargo-3d.png";
+import kiaPassenger3d from "../../assets/markers/kia-passenger-iraqi-3d.png";
 import { TREASURE_MAP_IMAGE, SEARCH_LENS_IMAGE } from "../../assets/treasure-map-image";
 import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
@@ -96,7 +103,7 @@ function AnimatedMamnoonMark() {
   return (
     <View style={{ width: 46, height: 46, alignItems: "center", justifyContent: "center" }}>
       <Animated.View style={[{ position: "absolute", width: 43, height: 43, borderRadius: 15, borderWidth: 1.5, borderColor: "#C9A65B", borderTopColor: "#087653" }, orbitStyle]} />
-      <Animated.Image source={require("../../assets/mamnoon-logo.png")} resizeMode="contain" style={[{ width: 31, height: 31 }, logoStyle]} accessibilityLabel="شعار ممنون المتحرك" />
+      <Animated.Image source={mamnoonLogo} resizeMode="contain" style={[{ width: 31, height: 31 }, logoStyle]} accessibilityLabel="شعار ممنون المتحرك" />
     </View>
   );
 }
@@ -207,7 +214,7 @@ function SearchingMapArtwork() {
         accessibilityLabel="تفاصيل خريطة الكنز"
       />
 
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFillObject, fogStyle]}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, fogStyle]}>
         <Svg width="100%" height="100%" viewBox="0 0 400 238" preserveAspectRatio="xMidYMid slice">
           <SvgRect x="0" y="0" width="400" height="238" fill="#E7EEF2" opacity={0.94} />
           <SvgEllipse cx="55" cy="55" rx="104" ry="70" fill="#FFFFFF" opacity={0.96} />
@@ -244,7 +251,7 @@ function SearchingMapArtwork() {
           fadeDuration={0}
           style={[{ width: windowWidth, height: 238 }, revealMapStyle]}
         />
-        <Svg pointerEvents="none" width="100%" height="100%" viewBox="0 0 84 84" style={StyleSheet.absoluteFillObject}>
+        <Svg pointerEvents="none" width="100%" height="100%" viewBox="0 0 84 84" style={StyleSheet.absoluteFill}>
           <SvgDefs>
             <SvgLinearGradient id="treasureLensGlass" x1="0%" y1="0%" x2="100%" y2="100%">
               <SvgStop offset="0%" stopColor="#FFFFFF" stopOpacity={0.34} />
@@ -380,7 +387,7 @@ function TaxiCarMarker({ coordinate, heading, imageSource }: { coordinate: Coord
   return (
     <Marker coordinate={coordinate} flat anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges>
       <Animated.View style={[{ width: 82, height: 82, alignItems: "center", justifyContent: "center" }, animatedStyle]}>
-        <Image source={imageSource ?? require("../../assets/markers/captain-car-3d.png")} resizeMode="contain" style={{ width: 82, height: 82 }} accessible accessibilityLabel="مركبة ممنون ثلاثية الأبعاد" />
+        <Image source={imageSource ?? captainCar3d} resizeMode="contain" style={{ width: 82, height: 82 }} accessible accessibilityLabel="مركبة ممنون ثلاثية الأبعاد" />
       </Animated.View>
     </Marker>
   );
@@ -388,12 +395,12 @@ function TaxiCarMarker({ coordinate, heading, imageSource }: { coordinate: Coord
 
 function NearbyProviderGlyph({ modelType }: { modelType: string }) {
   const markerSource = modelType === "worker"
-    ? require("../../assets/markers/usta-technician-3d.png")
+    ? ustaTechnician3d
     : modelType === "kia_cargo"
-      ? require("../../assets/markers/kia-cargo-3d.png")
+      ? kiaCargo3d
       : modelType === "kia_passenger" || modelType === "bus" || modelType === "large_vehicle"
-        ? require("../../assets/markers/kia-passenger-iraqi-3d.png")
-        : require("../../assets/markers/captain-car-3d.png");
+        ? kiaPassenger3d
+        : captainCar3d;
 
   return (
     <Image
@@ -589,7 +596,7 @@ export default function RequestDetail() {
   const [retryingDispatch, setRetryingDispatch] = useState(false);
   const [activeOffer, setActiveOffer] = useState<any>(null);
   const [serviceProviders, setServiceProviders] = useState<any[]>([]);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const weeklyRatingNoticeRef = useRef<string | null>(null);
   const isProvider = (request?.provider_id === user?.id && request?.provider_role === activeRole) || (activeRole === "worker" && serviceProviders.some((member) => member.provider_id === user?.id));
   const isCustomer = request?.customer_id === user?.id;
@@ -858,6 +865,7 @@ export default function RequestDetail() {
   }, []);
 
   const loadRequest = useCallback(async () => {
+    await runRequestLoader(async () => {
     const { data, error } = await (supabase as any)
       .from("service_requests")
       .select(
@@ -975,8 +983,13 @@ export default function RequestDetail() {
     } else {
       setShowRating(false);
     }
-    const {data:gatewayStatus,error:gatewayStatusError}=await supabase.functions.invoke("zaincash-config-status",{body:{}});
-    setPaymentGatewayEnabled(!gatewayStatusError&&gatewayStatus?.ready===true);
+    try {
+      const { data: gatewayStatus, error: gatewayStatusError } = await supabase.functions.invoke("zaincash-config-status", { body: {} });
+      setPaymentGatewayEnabled(!gatewayStatusError && gatewayStatus?.ready === true);
+    } catch (gatewayError) {
+      console.warn("[payment] gateway status unavailable:", gatewayError);
+      setPaymentGatewayEnabled(false);
+    }
     if (data?.vehicle_category === "large") {
       if (data.customer_id === user?.id && ["pending", "searching"].includes(data.status)) {
         const { data: bids } = await (supabase as any)
@@ -1031,6 +1044,11 @@ export default function RequestDetail() {
       setServiceOffers([]);
     }
     setLoading(false);
+    }, (error) => {
+      console.warn("[request] request details refresh failed:", error);
+    }, () => {
+      setLoading(false);
+    });
   }, [id, user?.id, roles]);
 
   // Realtime is the fast path, but customer dispatch must recover if a
@@ -2542,9 +2560,9 @@ export default function RequestDetail() {
                     heading={(isProvider ? myLocation : routeMatchedOtherLocation)?.heading}
                     imageSource={request.vehicle_category === "large"
                       ? request.vehicle_type === "kia_passenger"
-                        ? require("../../assets/markers/kia-passenger-iraqi-3d.png")
-                        : require("../../assets/markers/kia-cargo-3d.png")
-                      : require("../../assets/markers/captain-car-3d.png")}
+                        ? kiaPassenger3d
+                        : kiaCargo3d
+                      : captainCar3d}
                     />
                 )}
                 {(isProvider ? otherLocation : myLocation) && (
@@ -2562,7 +2580,7 @@ export default function RequestDetail() {
                 {driverLocationFresh && (isProvider ? myLocation : otherLocation) && (
                   <ServicePhotoMarker
                     coordinate={(isProvider ? myLocation : otherLocation)!}
-                    imageSource={require("../../assets/markers/usta-technician-3d.png")}
+                    imageSource={ustaTechnician3d}
                     title={request.services?.name_ar || "مقدم الخدمة"}
                   />
                 )}
@@ -3631,12 +3649,12 @@ export default function RequestDetail() {
                 <View style={{ width: 220, height: 132, borderRadius: 24, backgroundColor: "#F5F7FA", alignItems: "center", justifyContent: "center" }}>
                   <Image
                     source={request.type === "service"
-                      ? require("../../assets/markers/usta-technician-3d.png")
+                      ? ustaTechnician3d
                       : request.vehicle_category === "large"
                         ? request.vehicle_type === "kia_passenger"
-                          ? require("../../assets/markers/kia-passenger-iraqi-3d.png")
-                          : require("../../assets/markers/kia-cargo-3d.png")
-                        : require("../../assets/markers/captain-car-3d.png")}
+                          ? kiaPassenger3d
+                          : kiaCargo3d
+                        : captainCar3d}
                     style={{ width: 205, height: 122 }}
                     resizeMode="contain"
                     accessibilityLabel="أيقونة ثلاثية الأبعاد للفئة الحالية"
@@ -3772,7 +3790,7 @@ export default function RequestDetail() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.pageCanvas },
   containerMap: { backgroundColor: "transparent" },
-  fullScreenTrackingMap: { ...StyleSheet.absoluteFillObject, zIndex: 0 },
+  fullScreenTrackingMap: { ...StyleSheet.absoluteFill, zIndex: 0 },
   headerOnMap: { backgroundColor: "rgba(255,255,255,0.94)", borderBottomColor: "rgba(15,23,42,0.10)", elevation: 4 },
   requestScrollOnMap: { position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "50%", backgroundColor: "rgba(255,255,255,0.96)", borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: "hidden", elevation: 8 },
   largeSearchScroll: { maxHeight: "25%", backgroundColor: "rgba(232,240,255,0.97)" },
@@ -3967,7 +3985,7 @@ const styles = StyleSheet.create({
   msgInput: { flex: 1, borderWidth: 1, borderColor: palette.line, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 11, fontSize: 14, color: palette.ink, backgroundColor: palette.canvas },
   sendBtn: { backgroundColor: palette.brand, borderRadius: radius.pill, paddingHorizontal: 20, paddingVertical: 12 },
   sendBtnText: { color: palette.white, fontWeight: "900", fontSize: 14 },
-  cancelOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 80, backgroundColor: "rgba(5,13,27,0.70)", justifyContent: "flex-end", padding: 10 },
+  cancelOverlay: { ...StyleSheet.absoluteFill, zIndex: 80, backgroundColor: "rgba(5,13,27,0.70)", justifyContent: "flex-end", padding: 10 },
   cancelCard: { maxHeight: "88%", backgroundColor: "#F8FAFC", borderRadius: 28, padding: 17, borderWidth: 1, borderColor: "rgba(255,255,255,0.75)", elevation: 24 },
   feedbackHandle: { width: 42, height: 4, borderRadius: 3, backgroundColor: "#CBD5E1", alignSelf: "center", marginBottom: 14 },
   feedbackHeader: { flexDirection: "row", alignItems: "center", gap: 11, marginBottom: 14 },
@@ -3997,7 +4015,7 @@ const styles = StyleSheet.create({
   feedbackBackText: { color: "#475569", fontSize: 12, fontWeight: "900" },
   feedbackConfirmButton: { minHeight: 48, flex: 1.4, borderRadius: 15, backgroundColor: "#B42332", alignItems: "center", justifyContent: "center" },
   feedbackConfirmText: { color: "#FFFFFF", fontSize: 12, fontWeight: "900" },
-  ratingOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 81, backgroundColor: "rgba(5,13,27,0.72)", justifyContent: "flex-end", padding: 10 },
+  ratingOverlay: { ...StyleSheet.absoluteFill, zIndex: 81, backgroundColor: "rgba(5,13,27,0.72)", justifyContent: "flex-end", padding: 10 },
   ratingCard: { maxHeight: "90%", backgroundColor: "#F8FAFC", borderRadius: 28, padding: 17, borderWidth: 1, borderColor: "rgba(255,255,255,0.78)", elevation: 24 },
   ratingTitle: { fontSize: 20, fontWeight: "900", color: "#14253D", textAlign: "center", marginTop: 4 },
   ratingSubtitle: { color: "#64748B", fontSize: 10, fontWeight: "700", textAlign: "center", marginTop: 5, marginBottom: 12, lineHeight: 16 },

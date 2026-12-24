@@ -1,4 +1,4 @@
-name: Build customer SDK 54 API 36 APK
+name: Build customer SDK 59 API 37 APK
 
 on:
   pull_request:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build-apk:
-    name: Build and verify customer API 36 APK
+    name: Build and verify customer API 37 APK
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -30,6 +30,9 @@ jobs:
       GOOGLE_SERVICES_FILE: ./google-services.json
     steps:
       - name: Check out PR head source
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -40,8 +43,6 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 26
-          cache: yarn
-          cache-dependency-path: expo-app/yarn.lock
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -49,19 +50,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK 36
+      - name: Install Android SDK 37
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" "platform-tools"
 
-      - name: Install Yarn and locked dependencies
+      - name: Install Bun and locked dependencies
         run: |
-          npm install --global yarn@1.22.22
-          yarn install --frozen-lockfile
+          bun install --frozen-lockfile
 
       - name: Install ffmpeg for Android splash conversion
         run: |
@@ -84,7 +84,7 @@ jobs:
           npx tsc --noEmit
 
       - name: Verify native route and screen parity
-        run: yarn test:parity
+        run: bun run test:parity
 
       - name: Verify customer app identity
         run: |
@@ -129,7 +129,7 @@ jobs:
         env:
           CI: "1"
         run: |
-          npx expo prebuild --platform android --no-install
+          bunx expo prebuild --platform android --no-install
           grep -R -n -E "compileSdkVersion|targetSdkVersion|compileSdk|targetSdk" android/build.gradle android/app/build.gradle android/gradle.properties || true
           # The final APK metadata check below is authoritative for targetSdkVersion 36.
 
@@ -172,7 +172,7 @@ jobs:
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           set -euo pipefail
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
           APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
           test -n "$APK" && test -s "$APK"
           keytool -genkeypair -v -keystore "$RUNNER_TEMP/mamnoon-sdk54-test.keystore" -storepass android -keypass android -alias mamnoon-test -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mamnoon Test,O=Mamnoon,C=IQ"
