@@ -102,7 +102,6 @@ export function IncomingRequestModal() {
   const [attachmentPath, setAttachmentPath] = useState<string | null>(null);
   const loadSequence = useRef(0);
   const currentOfferId = useRef<string | null>(null);
-  const lastNotifiedOfferId = useRef<string | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
 
   const loadOffer = useCallback(async () => {
@@ -168,26 +167,6 @@ export function IncomingRequestModal() {
     }
     setOffer(data as Offer);
     setVisible(true);
-    if (lastNotifiedOfferId.current !== data.id) {
-      lastNotifiedOfferId.current = data.id;
-      void (async () => {
-        const preferences = await loadNotificationPreferences();
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: "طلب جديد من ممنون",
-            body: data.service_requests?.type === "taxi" ? "وصلك طلب تكسي جديد. افتح التطبيق للتفاصيل." : `وصلك طلب ${data.service_requests?.services?.name_ar || "خدمة"} جديد. افتح التطبيق للتفاصيل.`,
-            sound: preferences.soundEnabled ? "default" : false,
-            vibrate: preferences.vibrationEnabled ? [0, 250, 180, 250, 180, 350] : [],
-            data: { request_id: data.request_id, type: "incoming_request" },
-          },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-            seconds: 1,
-            channelId: getNotificationChannelId(preferences.soundEnabled, preferences.vibrationEnabled),
-          },
-        });
-      })().catch((error) => console.warn("[incoming-offer] Local notification failed:", error));
-    }
   }, [user, canReceive, attachmentPath, attachmentUrl]);
 
   useEffect(() => {
