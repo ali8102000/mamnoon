@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 const source = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
 
 assert.match(source, /function AnimatedMamnoonMark\(\)/, "The cancellation sheet must use the branded animated Mamnoon mark.");
-assert.match(source, /require\("\.\.\/\.\.\/assets\/mamnoon-logo\.png"\)/, "The animated mark must use the official Mamnoon logo asset.");
+assert.match(source, /import mamnoonLogo from "\.\.\/\.\.\/assets\/mamnoon-logo\.png";/, "The animated mark must import the official Mamnoon logo asset.");
+assert.match(source, /<Animated\.Image source=\{mamnoonLogo\}/, "The animated mark must render the official Mamnoon logo asset.");
 assert.match(source, /withRepeat\(withTiming\(1\.055/, "The brand mark must have a subtle breathing animation.");
 const cancelHeaderStart = source.indexOf("styles.cancelIconBadge}><AnimatedMamnoonMark />");
 assert.notEqual(cancelHeaderStart, -1, "The AI sparkle must be replaced in the cancellation sheet.");

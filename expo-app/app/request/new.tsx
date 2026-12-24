@@ -15,6 +15,7 @@ import {
   Alert,
   Modal,
   TextInput,
+  type TextInputInstance,
   ActivityIndicator,
   Image,
   BackHandler,
@@ -326,7 +327,7 @@ export default function NewRequest() {
   const [searchingPlaces, setSearchingPlaces] = useState(false);
   const [placeSearchError, setPlaceSearchError] = useState<string | null>(null);
   const [focusSearchAfterProvince, setFocusSearchAfterProvince] = useState(false);
-  const placeSearchInputRef = useRef<TextInput>(null);
+  const placeSearchInputRef = useRef<TextInputInstance>(null);
   const regionChangeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userPannedMapRef = useRef(false);
   const mapRef = useRef<MapViewHandle | null>(null);
@@ -1444,12 +1445,11 @@ export default function NewRequest() {
         {GOOGLE_MAPS_CONFIGURED ? (
           <MapView
             ref={mapRef}
-            style={StyleSheet.absoluteFillObject}
+            style={StyleSheet.absoluteFill}
             provider={PROVIDER_GOOGLE}
             initialRegion={region}
             onMapReady={handleMapReady}
             testID="mamnoon-taxi-map"
-            enableTreasureMagnifier
             mapPadding={{ top: 158, right: 0, bottom: taxiSheetHeight, left: 0 }}
             onPanDrag={() => { userPannedMapRef.current = true; }}
             onRegionChangeComplete={handleRegionChangeComplete}
@@ -1476,7 +1476,7 @@ export default function NewRequest() {
             ))}
           </MapView>
         ) : (
-          <View style={[StyleSheet.absoluteFillObject, { backgroundColor: palette.canvas, alignItems: "center", justifyContent: "center", padding: 24 }]}>
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.canvas, alignItems: "center", justifyContent: "center", padding: 24 }]}>
             <Text style={{ color: palette.ink, fontSize: 16, fontWeight: "900", textAlign: "center" }}>الخريطة غير مفعّلة حالياً</Text>
             <Text style={{ color: palette.muted, fontSize: 12, textAlign: "center", marginTop: 8, lineHeight: 20 }}>فعّل مفتاح Google Maps حتى تظهر الخريطة. تقدر حالياً تحدد موقعك عبر زر «موقعي» وتكمل بيانات الطلب.</Text>
           </View>
@@ -2022,7 +2022,6 @@ export default function NewRequest() {
               <MapView
                 ref={mapRef}
                 style={styles.map}
-                enableTreasureMagnifier
                 provider={PROVIDER_GOOGLE}
                 initialRegion={region}
             onMapReady={handleMapReady}
@@ -2092,8 +2091,7 @@ export default function NewRequest() {
           {GOOGLE_MAPS_CONFIGURED ? (
             <MapView
               ref={mapRef}
-              style={StyleSheet.absoluteFillObject}
-              enableTreasureMagnifier
+              style={StyleSheet.absoluteFill}
               provider={PROVIDER_GOOGLE}
               initialRegion={region}
             onMapReady={handleMapReady}

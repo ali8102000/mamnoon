@@ -2,16 +2,11 @@
   "expo": {
     "name": "ممنون",
     "slug": "kfw",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/app-icon-original.png",
     "scheme": "mamnoon",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
-    "splash": {
-      "resizeMode": "cover",
-      "backgroundColor": "#0800ff"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.mamnoon.app",
@@ -40,7 +35,7 @@
         "INTERNET",
         "android.permission.POST_NOTIFICATIONS"
       ],
-      "versionCode": 298
+      "versionCode": 299
     },
     "web": {
       "bundler": "metro",
@@ -56,6 +51,12 @@
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0800ff"
+        }
       ]
     ],
     "extra": {
@@ -66,6 +67,9 @@
     },
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "experiments": {
+      "autolinkingModuleResolution": true
     }
   }
 }
