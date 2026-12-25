@@ -168,4 +168,5 @@ assert.ok(arrivalMigration.includes("'provider_arrived'"), 'arrival must notify 
 assert.ok(arrivalMigration.includes('IF v.provider_arrived_at IS NULL THEN'), 'arrival notification must be idempotent');
 assert.ok(walletNativeRequest.includes('const arrivalRequired = request.type === "service" || request.type === "taxi";'), 'provider UI must require arrival for every taxi');
 assert.ok(walletNativeRequest.includes('request.type === "taxi" ? "وصلت لمكان الانطلاق" : "وصلت للموقع"'), 'taxi arrival action must identify the pickup point');
+assert.ok(walletNativeRequest.includes('وصل الكابتن إلى نقطة الانطلاق'), 'customer tracking must show taxi pickup arrival');
 console.log('PASS taxi arrival-before-start lifecycle contract');
