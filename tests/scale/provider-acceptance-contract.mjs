@@ -237,4 +237,6 @@ console.log('PASS taxi customer no-show wait, authorization, contact, and penalt
 
 const noShowCustomerScreen = fs.readFileSync(path.join(root, 'expo-app', 'app', 'request', '[id].tsx'), 'utf8');
 assert.ok(noShowCustomerScreen.includes('request.cancellation_reason === "customer_no_show"'), 'customer must see why the taxi was cancelled after a no-show');
+assert.ok(taxiNoShowFunction.includes('public.payment_transactions'), 'no-show must serialize against ZainCash settlement');
+assert.ok(taxiNoShowFunction.includes('ORDER BY id') && taxiNoShowFunction.includes('FOR UPDATE'), 'no-show must lock pending/paid payment rows before locking the request');
 console.log('PASS customer no-show cancellation explanation');
