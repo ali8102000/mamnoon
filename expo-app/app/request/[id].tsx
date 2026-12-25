@@ -3038,6 +3038,12 @@ export default function RequestDetail() {
             </TouchableOpacity>
           </View>
         )}
+        {isCustomer && request.status === "cancelled" && request.cancellation_reason === "customer_no_show" && (
+          <View style={{ marginTop: 14, borderRadius: 18, padding: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.gold, gap: 7 }}>
+            <Text style={{ color: palette.ink, fontSize: 16, fontWeight: "900", textAlign: "right" }}>أُلغيت الرحلة لعدم الحضور</Text>
+            <Text style={{ color: palette.muted, fontSize: 12, lineHeight: 20, textAlign: "right" }}>أكد الكابتن وصوله إلى موقع الانطلاق، وانتظر خمس دقائق وحاول التواصل معك، ثم أنهى الطلب لعدم حضورك.</Text>
+          </View>
+        )}
         {isCustomer && request.status === "cancelled" && request.cancellation_reason === "dispatch_no_provider" && (
           <View style={{ marginTop: 14, borderRadius: 22, padding: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.gold }}>
             <Text style={{ color: palette.ink, fontSize: 17, fontWeight: "900", textAlign: "right" }}>🤍 نعتذر منك، ما حصلنا مزوّد متاح</Text>
