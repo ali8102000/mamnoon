@@ -174,3 +174,33 @@ assert.ok(walletNativeRequest.includes('request.type === "taxi" ? "وصلت لم
 assert.ok(walletNativeRequest.includes('وصل الكابتن إلى نقطة الانطلاق'), 'customer tracking must show taxi pickup arrival');
 assert.ok(walletNativeRequest.includes('Linking.openURL("tel:911")'), 'trip safety menu must offer Iraq emergency 911');
 console.log('PASS taxi arrival-before-start lifecycle contract');
+
+
+// Service-team members must retain the same arrival/start permissions as the
+// team lead, while taxi commission is charged only at the correct milestone.
+assert.ok(arrivalMigration.includes("public.is_service_request_provider(_request_id, auth.uid())"), 'accepted Usta team members must be authorized for arrival and start');
+assert.ok(
+  commissionMigration.includes("NEW.type::text = 'taxi'\n    AND COALESCE(NEW.vehicle_category::text, '') <> 'large'"),
+  'only ordinary taxi rides charge commission at the in-progress milestone',
+);
+assert.ok(
+  !commissionMigration.includes(") OR (\n    OLD.status::text IS DISTINCT FROM 'in_progress'"),
+  'service and large-taxi arrival commission must not be re-triggered at ride start',
+);
+console.log('PASS service team lifecycle authorization and commission milestone isolation');
+
+// Verify the customer request flow exposes the core Baly-like interactions:
+// direct call, in-app chat, mutually approved route changes, and coupon pricing.
+assert.ok(walletNativeRequest.includes('callMamnoonPhone(otherProfile.phone!)'), 'request screen must expose direct phone contact');
+assert.ok(walletNativeRequest.includes('pathname: "/request/chat/[id]"'), 'request screen must expose in-app messaging');
+assert.ok(walletNativeRequest.includes('submitTripChange("second_destination"'), 'request screen must support adding a second destination/stop');
+assert.ok(walletNativeRequest.includes('respondToTripChangeProposal'), 'route changes must require the other party response');
+assert.ok(walletNativeRequest.includes('finalizeApprovedTripChange'), 'approved route changes must finalize the new route and fare');
+const newRequestPath = path.join(root, 'expo-app', 'app', 'request', 'new.tsx');
+const newRequestSource = fs.readFileSync(newRequestPath, 'utf8');
+assert.ok(newRequestSource.includes('preview_my_coupon_for_request'), 'customer must validate a coupon before creating a request');
+assert.ok(newRequestSource.includes('couponPreview.payable'), 'customer must see the post-discount payable amount');
+assert.ok(newRequestSource.includes('الخصم تتحمله ممنون ولا يقلل مستحقات السائق'), 'coupon subsidy must not reduce provider earnings');
+assert.ok(walletNativeRequest.includes('find_nearby_provider_map_pins'), 'customer search must show anonymous nearby-provider matching pins');
+assert.ok(walletNativeRequest.includes('SearchingMapArtwork'), 'customer search must show the treasure-map search artwork');
+console.log('PASS contact, messaging, second destination, coupon and Baly-style search UI contract');
