@@ -204,3 +204,6 @@ assert.ok(newRequestSource.includes('الخصم تتحمله ممنون ولا �
 assert.ok(walletNativeRequest.includes('find_nearby_provider_map_pins'), 'customer search must show anonymous nearby-provider matching pins');
 assert.ok(walletNativeRequest.includes('SearchingMapArtwork'), 'customer search must show the treasure-map search artwork');
 console.log('PASS contact, messaging, second destination, coupon and Baly-style search UI contract');
+
+assert.ok(newRequestSource.includes('coupon_code: couponCode.trim().toUpperCase() || null'), 'Usta service requests must persist the validated coupon so the database applies the subsidy');
+console.log('PASS coupon application on Usta service request creation');
