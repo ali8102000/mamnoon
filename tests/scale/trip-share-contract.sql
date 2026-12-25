@@ -128,7 +128,7 @@ BEGIN
 END $$;
 
 -- Expired links are rejected even if they were never explicitly revoked.
-DO $
+DO $$
 BEGIN
  PERFORM public.create_trip_share_link(
   '10000000-0000-0000-0000-000000000002',
@@ -142,6 +142,6 @@ BEGIN
   IF SQLERRM='expired link was still readable' THEN RAISE; END IF;
   IF SQLERRM<>'share_link_unavailable' THEN RAISE; END IF;
  END;
-END $;
+END $$;
 
 \echo 'PASS secure live trip sharing PostgreSQL contract'
