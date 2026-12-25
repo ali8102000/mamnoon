@@ -317,6 +317,8 @@ type RequestRecord = {
   dest_text: string | null;
   price_estimate: number | null;
   customer_payable?: number | null;
+  coupon_id?: string | null;
+  coupon_discount?: number | null;
   payment_method?: string | null;
   customer_price: number | null;
   cash_change_iqd?: number | null;
@@ -2722,10 +2724,22 @@ export default function RequestDetail() {
                         <Text style={styles.customerTripLocationText}>{request.dest_text}</Text>
                       </View>
                     )}
-                    {(request.customer_price ?? request.price_estimate) != null && (
-                      <Text style={styles.customerTripPrice}>
-                        {Number(request.customer_price ?? request.price_estimate).toLocaleString("en")} دينار
-                      </Text>
+                    {(request.customer_payable ?? request.customer_price ?? request.price_estimate) != null && (
+                      <View style={{ alignItems: "flex-end", gap: 4 }}>
+                        {Number(request.coupon_discount ?? 0) > 0 && (
+                          <Text style={{ color: palette.muted, fontSize: 11, textDecorationLine: "line-through" }}>
+                            قبل الخصم: {Number(request.customer_price ?? request.price_estimate ?? 0).toLocaleString("ar-IQ")} د.ع
+                          </Text>
+                        )}
+                        <Text style={styles.customerTripPrice}>
+                          {Number(request.customer_payable ?? request.customer_price ?? request.price_estimate).toLocaleString("ar-IQ")} د.ع
+                        </Text>
+                        {Number(request.coupon_discount ?? 0) > 0 && (
+                          <Text style={{ color: "#087653", fontSize: 11, fontWeight: "900" }}>
+                            خصم ممنون: {Number(request.coupon_discount).toLocaleString("ar-IQ")} د.ع
+                          </Text>
+                        )}
+                      </View>
                     )}
                   </View>
                   <Text style={styles.customerTripSafetyNote}>
