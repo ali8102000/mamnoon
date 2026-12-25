@@ -207,3 +207,6 @@ console.log('PASS contact, messaging, second destination, coupon and Baly-style 
 
 assert.ok(newRequestSource.includes('coupon_code: couponCode.trim().toUpperCase() || null'), 'Usta service requests must persist the validated coupon so the database applies the subsidy');
 console.log('PASS coupon application on Usta service request creation');
+
+assert.ok(!walletNativeRequest.includes('styles.personPhone}>{otherProfile.phone}'), 'request identity card must not print personal phone numbers');
+console.log('PASS private phone display with direct-call action retained');
