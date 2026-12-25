@@ -157,3 +157,15 @@ const journeyShareBlock = walletNativeRequest.slice(journeyShareStart, journeySh
 assert.ok(journeyShareStart >= 0 && journeyShareEnd > journeyShareStart, 'journey share action must be present');
 assert.ok(!journeyShareBlock.includes('otherProfile.phone'), 'journey sharing must not expose the passenger/provider phone number');
 console.log('PASS safe journey sharing details contract');
+
+
+// Every taxi must explicitly confirm arrival before the passenger-boarded
+// transition; arrival is persisted and pushed to the customer exactly once.
+const arrivalMigrationPath = path.join(root, 'supabase', 'migrations', '20261225010000_require_arrival_before_all_taxi_starts.sql');
+const arrivalMigration = fs.readFileSync(arrivalMigrationPath, 'utf8');
+assert.ok(arrivalMigration.includes("v.type::text IN ('taxi', 'service')"), 'taxi and service start must require arrival');
+assert.ok(arrivalMigration.includes("'provider_arrived'"), 'arrival must notify the customer');
+assert.ok(arrivalMigration.includes('IF v.provider_arrived_at IS NULL THEN'), 'arrival notification must be idempotent');
+assert.ok(walletNativeRequest.includes('const arrivalRequired = request.type === "service" || request.type === "taxi";'), 'provider UI must require arrival for every taxi');
+assert.ok(walletNativeRequest.includes('request.type === "taxi" ? "وصلت لمكان الانطلاق" : "وصلت للموقع"'), 'taxi arrival action must identify the pickup point');
+console.log('PASS taxi arrival-before-start lifecycle contract');
