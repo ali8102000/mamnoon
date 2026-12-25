@@ -214,3 +214,27 @@ console.log('PASS private phone display with direct-call action retained');
 assert.ok(walletNativeRequest.includes('request.customer_payable ?? request.customer_price ?? request.price_estimate'), 'customer search must display the final amount payable');
 assert.ok(walletNativeRequest.includes('خصم ممنون:'), 'customer search must disclose the applied coupon savings');
 console.log('PASS customer final payable and coupon savings display');
+
+
+// Taxi customer no-show is provider-authenticated, arrival-gated, contact-confirmed,
+// server-timed, and excluded from provider cancellation penalties.
+const taxiNoShowMigrationPath = path.join(root, 'supabase', 'migrations', '20261225090000_taxi_customer_no_show.sql');
+const taxiNoShowMigration = fs.readFileSync(taxiNoShowMigrationPath, 'utf8');
+const taxiNoShowFunctionStart = taxiNoShowMigration.indexOf('CREATE OR REPLACE FUNCTION public.report_taxi_customer_no_show');
+const taxiNoShowFunctionEnd = taxiNoShowMigration.indexOf('$function$;', taxiNoShowFunctionStart);
+assert.ok(taxiNoShowFunctionStart >= 0 && taxiNoShowFunctionEnd > taxiNoShowFunctionStart, 'taxi no-show RPC must be defined');
+const taxiNoShowFunction = taxiNoShowMigration.slice(taxiNoShowFunctionStart, taxiNoShowFunctionEnd);
+assert.ok(taxiNoShowFunction.includes('r.provider_id IS DISTINCT FROM auth.uid()'), 'only the assigned captain may report a no-show');
+assert.ok(taxiNoShowFunction.includes("public.has_role(auth.uid(), 'driver')"), 'no-show must be restricted to taxi-driver role');
+assert.ok(taxiNoShowFunction.includes("r.type::text <> 'taxi'"), 'no-show must be restricted to taxi requests');
+assert.ok(taxiNoShowFunction.includes("r.status <> 'accepted'"), 'no-show must not cancel a started or terminal request');
+assert.ok(taxiNoShowFunction.includes('r.provider_arrived_at IS NULL'), 'captain arrival must be persisted before no-show');
+assert.ok(taxiNoShowFunction.includes("interval '5 minutes'"), 'server must enforce the five-minute waiting period');
+assert.ok(taxiNoShowFunction.includes('COALESCE(_contact_attempted, false)'), 'captain must attest that they attempted to contact the customer');
+assert.ok(taxiNoShowMigration.includes("NEW.cancellation_reason IS DISTINCT FROM 'customer_no_show'"), 'customer no-show must not incur provider cancellation penalties');
+assert.ok(taxiNoShowMigration.includes('GRANT EXECUTE ON FUNCTION public.report_taxi_customer_no_show(uuid, boolean) TO authenticated'), 'no-show RPC must be available to authenticated users only');
+console.log('PASS taxi customer no-show wait, authorization, contact, and penalty-exemption contract');
+
+const noShowCustomerScreen = fs.readFileSync(path.join(root, 'expo-app', 'app', 'request', '[id].tsx'), 'utf8');
+assert.ok(noShowCustomerScreen.includes('request.cancellation_reason === "customer_no_show"'), 'customer must see why the taxi was cancelled after a no-show');
+console.log('PASS customer no-show cancellation explanation');
