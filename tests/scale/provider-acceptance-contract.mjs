@@ -124,3 +124,93 @@ console.log('PASS exact worker specialty and level matching');
 console.log('PASS Naql profile isolation and worker offer acceptance/rejection');
 console.log('PASS role-scoped request locks and parallel dispatch queue claims');
 console.log('PASS four-repository migration parity');
+
+
+// Wallet-paid requests must follow the electronic settlement path in the
+// customer request screen, matching the backend payment-method contract.
+const walletNativeRequestPath = path.join(root, 'expo-app', 'app', 'request', '[id].tsx');
+const walletNativeRequest = fs.readFileSync(walletNativeRequestPath, 'utf8');
+assert.ok(
+  walletNativeRequest.includes('["zaincash","customer_wallet"].includes(request.payment_method ?? "") ? ('),
+  'customer-wallet requests must display the electronic settlement instructions',
+);
+const walletPaymentMigrationPath = path.join(root, 'supabase', 'migrations', '20261128150000_customer_wallet_payments_and_coupon_payables.sql');
+const walletPaymentMigration = fs.readFileSync(walletPaymentMigrationPath, 'utf8');
+assert.ok(
+  walletPaymentMigration.includes("v.payment_method in ('zaincash','customer_wallet')"),
+  'backend completion must classify customer-wallet payments as electronic',
+);
+console.log('PASS customer-wallet request completion UI and backend contract');
+
+
+// Shared journey details must include verified driver/vehicle identity,
+// pickup and destination, and the current location without exposing phone data.
+assert.ok(walletNativeRequest.includes('details.push(`الانطلاق: ${request.pickup_text}`)'), 'journey sharing must include pickup');
+assert.ok(walletNativeRequest.includes('details.push(`الوصول: ${request.dest_text}`)'), 'journey sharing must include destination');
+assert.ok(walletNativeRequest.includes('vehicleDetails.vehicle_plate'), 'journey sharing must include the verified vehicle plate when available');
+assert.ok(walletNativeRequest.includes('otherProfile?.full_name'), 'journey sharing must include the captain name when available');
+assert.ok(walletNativeRequest.includes('https://www.google.com/maps/dir/?api=1&origin='), 'taxi journey sharing must include the route');
+assert.ok(walletNativeRequest.includes('details.join("\\n")'), 'journey details must be shared as readable separate lines');
+const journeyShareStart = walletNativeRequest.indexOf('مشاركة تفاصيل الرحلة');
+const journeyShareEnd = walletNativeRequest.indexOf('التواصل مع الدعم', journeyShareStart);
+const journeyShareBlock = walletNativeRequest.slice(journeyShareStart, journeyShareEnd);
+assert.ok(journeyShareStart >= 0 && journeyShareEnd > journeyShareStart, 'journey share action must be present');
+assert.ok(!journeyShareBlock.includes('otherProfile.phone'), 'journey sharing must not expose the passenger/provider phone number');
+console.log('PASS safe journey sharing details contract');
+
+
+// Every taxi must explicitly confirm arrival before the passenger-boarded
+// transition; arrival is persisted and pushed to the customer exactly once.
+const arrivalMigrationPath = path.join(root, 'supabase', 'migrations', '20261225010000_require_arrival_before_all_taxi_starts.sql');
+const arrivalMigration = fs.readFileSync(arrivalMigrationPath, 'utf8');
+assert.ok(arrivalMigration.includes("v.type::text IN ('taxi', 'service')"), 'taxi and service start must require arrival');
+assert.ok(arrivalMigration.includes("'provider_arrived'"), 'arrival must notify the customer');
+assert.ok(arrivalMigration.includes('IF v.provider_arrived_at IS NULL THEN'), 'arrival notification must be idempotent');
+const commissionMigration = arrivalMigration.slice(arrivalMigration.indexOf('CREATE OR REPLACE FUNCTION public.charge_commission_on_provider_milestone()'));
+assert.ok(commissionMigration.includes("NEW.type::text = 'taxi'"), 'large taxi arrival must retain its arrival commission milestone');
+assert.ok(commissionMigration.includes("OLD.status::text IS DISTINCT FROM 'in_progress'"), 'normal taxi commission must be charged when the ride starts');
+assert.ok(walletNativeRequest.includes('const arrivalRequired = request.type === "service" || request.type === "taxi";'), 'provider UI must require arrival for every taxi');
+assert.ok(walletNativeRequest.includes('request.type === "taxi" ? "وصلت لمكان الانطلاق" : "وصلت للموقع"'), 'taxi arrival action must identify the pickup point');
+assert.ok(walletNativeRequest.includes('وصل الكابتن إلى نقطة الانطلاق'), 'customer tracking must show taxi pickup arrival');
+assert.ok(walletNativeRequest.includes('Linking.openURL("tel:911")'), 'trip safety menu must offer Iraq emergency 911');
+console.log('PASS taxi arrival-before-start lifecycle contract');
+
+
+// Service-team members must retain the same arrival/start permissions as the
+// team lead, while taxi commission is charged only at the correct milestone.
+assert.ok(arrivalMigration.includes("public.is_service_request_provider(_request_id, auth.uid())"), 'accepted Usta team members must be authorized for arrival and start');
+assert.ok(
+  commissionMigration.includes("NEW.type::text = 'taxi'\n    AND COALESCE(NEW.vehicle_category::text, '') <> 'large'"),
+  'only ordinary taxi rides charge commission at the in-progress milestone',
+);
+assert.ok(
+  !commissionMigration.includes(") OR (\n    OLD.status::text IS DISTINCT FROM 'in_progress'"),
+  'service and large-taxi arrival commission must not be re-triggered at ride start',
+);
+console.log('PASS service team lifecycle authorization and commission milestone isolation');
+
+// Verify the customer request flow exposes the core Baly-like interactions:
+// direct call, in-app chat, mutually approved route changes, and coupon pricing.
+assert.ok(walletNativeRequest.includes('callMamnoonPhone(otherProfile.phone!)'), 'request screen must expose direct phone contact');
+assert.ok(walletNativeRequest.includes('pathname: "/request/chat/[id]"'), 'request screen must expose in-app messaging');
+assert.ok(walletNativeRequest.includes('submitTripChange("second_destination"'), 'request screen must support adding a second destination/stop');
+assert.ok(walletNativeRequest.includes('respondToTripChangeProposal'), 'route changes must require the other party response');
+assert.ok(walletNativeRequest.includes('finalizeApprovedTripChange'), 'approved route changes must finalize the new route and fare');
+const newRequestPath = path.join(root, 'expo-app', 'app', 'request', 'new.tsx');
+const newRequestSource = fs.readFileSync(newRequestPath, 'utf8');
+assert.ok(newRequestSource.includes('preview_my_coupon_for_request'), 'customer must validate a coupon before creating a request');
+assert.ok(newRequestSource.includes('couponPreview.payable'), 'customer must see the post-discount payable amount');
+assert.ok(newRequestSource.includes('الخصم تتحمله ممنون ولا يقلل مستحقات السائق'), 'coupon subsidy must not reduce provider earnings');
+assert.ok(walletNativeRequest.includes('find_nearby_provider_map_pins'), 'customer search must show anonymous nearby-provider matching pins');
+assert.ok(walletNativeRequest.includes('SearchingMapArtwork'), 'customer search must show the treasure-map search artwork');
+console.log('PASS contact, messaging, second destination, coupon and Baly-style search UI contract');
+
+assert.ok(newRequestSource.includes('coupon_code: couponCode.trim().toUpperCase() || null'), 'Usta service requests must persist the validated coupon so the database applies the subsidy');
+console.log('PASS coupon application on Usta service request creation');
+
+assert.ok(!walletNativeRequest.includes('styles.personPhone}>{otherProfile.phone}'), 'request identity card must not print personal phone numbers');
+console.log('PASS private phone display with direct-call action retained');
+
+assert.ok(walletNativeRequest.includes('request.customer_payable ?? request.customer_price ?? request.price_estimate'), 'customer search must display the final amount payable');
+assert.ok(walletNativeRequest.includes('خصم ممنون:'), 'customer search must disclose the applied coupon savings');
+console.log('PASS customer final payable and coupon savings display');

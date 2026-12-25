@@ -1366,7 +1366,7 @@ export default function NewRequest() {
           .from("service_requests")
           .insert({
             customer_id: user.id,
-            coupon_code: null,
+            coupon_code: couponCode.trim().toUpperCase() || null,
             type: "service",
             status: "pending",
             governorate_key: effectivePickupGovernorateKey,

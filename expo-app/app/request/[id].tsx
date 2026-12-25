@@ -317,6 +317,8 @@ type RequestRecord = {
   dest_text: string | null;
   price_estimate: number | null;
   customer_payable?: number | null;
+  coupon_id?: string | null;
+  coupon_discount?: number | null;
   payment_method?: string | null;
   customer_price: number | null;
   cash_change_iqd?: number | null;
@@ -2130,8 +2132,7 @@ export default function RequestDetail() {
 
   async function startRide() {
     if (!request || !isProvider || request.status !== "accepted" || transitionBusy) return;
-    const arrivalRequired = request.type === "service" ||
-      (request.type === "taxi" && request.vehicle_category === "large");
+    const arrivalRequired = request.type === "service" || request.type === "taxi";
     if (arrivalRequired && !request.provider_arrived_at) {
       Alert.alert("تأكيد الوصول مطلوب", "أكد وصولك إلى موقع الزبون أولاً قبل بدء تنفيذ الطلب.");
       return;
@@ -2605,10 +2606,30 @@ export default function RequestDetail() {
                 <Svg width={26} height={26} viewBox="0 0 24 24"><SvgPath d="m3 10 9-7 9 7M5.5 9v11h13V9M9.5 20v-6h5v6" fill="none" stroke="#667085" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" /></Svg>
               </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="خيارات أمان الرحلة" onPress={() => Alert.alert("أمان الرحلة", "اختر الإجراء المطلوب", [
-                { text: "مشاركة موقع الرحلة الحالي", onPress: () => {
+                { text: "مشاركة تفاصيل الرحلة", onPress: () => {
                   const location = isCustomer ? otherLocation ?? myLocation : myLocation ?? otherLocation;
                   if (!location) { Alert.alert("الموقع غير متاح", "انتظر تحديث موقع الرحلة ثم حاول مجدداً."); return; }
-                  void Share.share({ message: `موقع رحلة ممنون: https://maps.google.com/?q=${location.latitude},${location.longitude}` });
+                  const details: string[] = ["تفاصيل رحلة ممنون"];
+                  if (isCustomer && otherProfile?.full_name) details.push(`الكابتن: ${otherProfile.full_name}`);
+                  if (isCustomer && vehicleDetails) {
+                    const vehicleLabel = [
+                      vehicleDetails.vehicle_make,
+                      vehicleDetails.vehicle_model,
+                      vehicleDetails.vehicle_color,
+                      vehicleDetails.vehicle_plate ? `اللوحة ${vehicleDetails.vehicle_plate}` : null,
+                    ].filter(Boolean).join(" · ");
+                    if (vehicleLabel) details.push(`السيارة: ${vehicleLabel}`);
+                  }
+                  if (request?.pickup_text) details.push(`الانطلاق: ${request.pickup_text}`);
+                  if (request?.dest_text) details.push(`الوصول: ${request.dest_text}`);
+                  if (request?.type === "taxi" && request.pickup_lat != null && request.pickup_lng != null && request.dest_lat != null && request.dest_lng != null) {
+                    details.push(`مسار الرحلة: https://www.google.com/maps/dir/?api=1&origin=${request.pickup_lat},${request.pickup_lng}&destination=${request.dest_lat},${request.dest_lng}`);
+                  }
+                  details.push(`الموقع الحالي: https://maps.google.com/?q=${location.latitude},${location.longitude}`);
+                  void Share.share({ message: details.join("\n") });
+                }},
+                { text: "اتصال طوارئ 911", style: "destructive", onPress: () => {
+                  void Linking.openURL("tel:911").catch(() => Alert.alert("تعذر الاتصال", "افتح تطبيق الهاتف واتصل بالرقم 911."));
                 }},
                 { text: "التواصل مع الدعم", onPress: () => router.push("/support") },
                 { text: "إغلاق", style: "cancel" },
@@ -2703,10 +2724,22 @@ export default function RequestDetail() {
                         <Text style={styles.customerTripLocationText}>{request.dest_text}</Text>
                       </View>
                     )}
-                    {(request.customer_price ?? request.price_estimate) != null && (
-                      <Text style={styles.customerTripPrice}>
-                        {Number(request.customer_price ?? request.price_estimate).toLocaleString("en")} دينار
-                      </Text>
+                    {(request.customer_payable ?? request.customer_price ?? request.price_estimate) != null && (
+                      <View style={{ alignItems: "flex-end", gap: 4 }}>
+                        {Number(request.coupon_discount ?? 0) > 0 && (
+                          <Text style={{ color: palette.muted, fontSize: 11, textDecorationLine: "line-through" }}>
+                            قبل الخصم: {Number(request.customer_price ?? request.price_estimate ?? 0).toLocaleString("ar-IQ")} د.ع
+                          </Text>
+                        )}
+                        <Text style={styles.customerTripPrice}>
+                          {Number(request.customer_payable ?? request.customer_price ?? request.price_estimate).toLocaleString("ar-IQ")} د.ع
+                        </Text>
+                        {Number(request.coupon_discount ?? 0) > 0 && (
+                          <Text style={{ color: "#087653", fontSize: 11, fontWeight: "900" }}>
+                            خصم ممنون: {Number(request.coupon_discount).toLocaleString("ar-IQ")} د.ع
+                          </Text>
+                        )}
+                      </View>
                     )}
                   </View>
                   <Text style={styles.customerTripSafetyNote}>
@@ -2778,7 +2811,7 @@ export default function RequestDetail() {
               {request.type === "taxi" && request.status === "in_progress"
                 ? "الرحلة مستمرة إلى وجهتك"
                 : request.provider_arrived_at
-                  ? "وصل مقدم الخدمة إلى الموقع"
+                  ? request.type === "taxi" ? "وصل الكابتن إلى نقطة الانطلاق" : "وصل مقدم الخدمة إلى الموقع"
                   : driverEtaMinutes != null
                   ? `الوصول المتوقع خلال ${driverEtaMinutes} دقيقة`
                   : driverLocationFresh
@@ -2860,7 +2893,6 @@ export default function RequestDetail() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.personName}>{otherProfile.full_name || "مستخدم"}</Text>
-              {!!otherProfile.phone && <Text style={styles.personPhone}>{otherProfile.phone}</Text>}
               <View style={styles.personQuickActions}>
                 {!!otherProfile.phone && <TouchableOpacity accessibilityRole="button" accessibilityLabel="اتصال هاتفي بالطرف الآخر" style={[styles.personQuickButton, styles.personCallButton]} onPress={() => callMamnoonPhone(otherProfile.phone!)}><Text style={styles.personQuickButtonText}>📞 اتصال هاتفي</Text></TouchableOpacity>}
                 {!!chatId && !["completed", "cancelled"].includes(request.status) && <TouchableOpacity accessibilityRole="button" accessibilityLabel="فتح المحادثة" style={[styles.personQuickButton, styles.personChatButton]} onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })}><Text style={styles.personQuickButtonText}>💬 المحادثة{messages.length ? ` · ${messages.length}` : ""}</Text></TouchableOpacity>}
@@ -3262,14 +3294,13 @@ export default function RequestDetail() {
             </TouchableOpacity>
           )}
           {request.status === "accepted" && isProvider &&
-            (request.type !== "taxi" || request.vehicle_category === "large") &&
             !request.provider_arrived_at && (
               <TouchableOpacity style={styles.actionBtn} onPress={markProviderArrived} disabled={transitionBusy}>
-                <Text style={styles.actionBtnText}>{transitionBusy ? "جارٍ التأكيد..." : request.vehicle_category === "large" ? "وصلت للزبون" : "وصلت للموقع"}</Text>
+                <Text style={styles.actionBtnText}>{transitionBusy ? "جارٍ التأكيد..." : request.type === "taxi" ? "وصلت لمكان الانطلاق" : "وصلت للموقع"}</Text>
               </TouchableOpacity>
           )}
           {request.status === "accepted" && isProvider &&
-            ((request.type === "taxi" && request.vehicle_category !== "large") || !!request.provider_arrived_at) && (
+            !!request.provider_arrived_at && (
               <TouchableOpacity style={styles.actionBtn} onPress={startRide} disabled={transitionBusy}>
                 <Text style={styles.actionBtnText}>{transitionBusy ? "جارٍ البدء..." : request.type === "taxi" ? "ركب الزبون" : "بدء تنفيذ الخدمة"}</Text>
               </TouchableOpacity>
@@ -3304,7 +3335,7 @@ export default function RequestDetail() {
                   <Text style={{ color: palette.muted, fontSize: 13, fontWeight: "800" }}>الأجرة المطلوبة</Text>
                   <Text style={{ color: palette.ink, fontSize: 27, fontWeight: "900" }}>{Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0).toLocaleString("ar-IQ")} د.ع</Text>
                 </View>
-                {request.payment_method === "zaincash" ? (
+                {["zaincash","customer_wallet"].includes(request.payment_method ?? "") ? (
                   <View style={{ backgroundColor: palette.surfaceSoft, borderRadius: 14, padding: 15 }}>
                     <Text style={{ color: palette.muted, fontSize: 14, fontWeight: "800", textAlign: "center" }}>الطلب مدفوع إلكترونياً، ما تحتاج تستلم مبلغ نقدي.</Text>
                   </View>
