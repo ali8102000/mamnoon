@@ -29,7 +29,7 @@ INSERT INTO public.service_requests(id,customer_id,provider_id,provider_role,sta
 VALUES ('10000000-0000-0000-0000-000000000001',
  '00000000-0000-0000-0000-000000000001',
  '00000000-0000-0000-0000-000000000002',
- 'driver','accepted','النجف - حي الأنصار','النجف - شارع الروان');
+ 'driver','accepted','النجف - حي الأنصار 07801234567','النجف - شارع الروان');
 INSERT INTO public.live_locations(request_id,user_id,role,provider_role,lat,lng,heading)
 VALUES ('10000000-0000-0000-0000-000000000001',
  '00000000-0000-0000-0000-000000000002','provider','driver',32.0259,44.3462,90);
@@ -48,7 +48,8 @@ BEGIN
     OR v_snapshot->'provider_location'->>'latitude'<>'32.0259'
     OR v_snapshot ? 'phone'
     OR v_snapshot ? 'customer_id'
-    OR v_snapshot ? 'provider_id' THEN
+    OR v_snapshot ? 'provider_id'
+    OR v_snapshot->>'pickup_label' ~ '[0-9]{8}' THEN
    RAISE EXCEPTION 'public snapshot contains wrong or excessive data: %',v_snapshot;
  END IF;
  v_revoked:=public.revoke_trip_share_link(
