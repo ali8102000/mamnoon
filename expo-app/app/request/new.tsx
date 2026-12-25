@@ -233,17 +233,26 @@ export default function NewRequest() {
   const activeGovernorateKey = mapMode === "pickup" ? pickupGovernorateKey : destinationGovernorateKey ?? pickupGovernorateKey;
   useEffect(() => {
     let active = true;
-    if (!user?.id) { setFavoritePlaces([]); return; }
+    if (!user?.id) { setFavoritePlaces([]); setFavoritePlacesLoading(false); return; }
     setFavoritePlacesLoading(true);
-    (supabase as any).from("customer_favorite_places")
-      .select("id,label,address,latitude,longitude,governorate_key")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .then(({ data, error }: any) => {
+    void (async () => {
+      try {
+        const { data, error } = await (supabase as any).from("customer_favorite_places")
+          .select("id,label,address,latitude,longitude,governorate_key")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false });
         if (!active) return;
-        if (!error) setFavoritePlaces((data ?? []) as FavoritePlace[]);
-        setFavoritePlacesLoading(false);
-      });
+        if (error) throw error;
+        setFavoritePlaces((data ?? []) as FavoritePlace[]);
+      } catch (error) {
+        if (active) {
+          setFavoritePlaces([]);
+          console.warn("[request] Favorite places could not be loaded:", error);
+        }
+      } finally {
+        if (active) setFavoritePlacesLoading(false);
+      }
+    })();
     return () => { active = false; };
   }, [user?.id]);
 
@@ -398,13 +407,18 @@ export default function NewRequest() {
 
   useEffect(() => {
     let active = true;
-    (supabase as any).from("app_ui_elements_public").select("element_key,published_config,title,sort_order")
-      .then(({ data, error }: any) => {
+    void (async () => {
+      try {
+        const { data, error } = await (supabase as any).from("app_ui_elements_public")
+          .select("element_key,published_config,title,sort_order");
         if (!active || error) return;
         const next: Record<string, any> = {};
         for (const item of data ?? []) next[item.element_key] = { ...(item.published_config ?? {}), title: item.title, sort_order: item.sort_order };
         setUiVisuals(next);
-      });
+      } catch (error) {
+        if (active) console.warn("[request] Optional UI configuration could not be loaded:", error);
+      }
+    })();
     return () => { active = false; };
   }, []);
 
@@ -541,13 +555,6 @@ export default function NewRequest() {
     return () => { active = false; };
   }, []);
 
-
-  useEffect(() => {
-    // Automatically acquire the customer's pickup/service location on every
-    // request category, using the same multi-sample GPS routine as the
-    // explicit locate-me action (accuracy checks, retry and reverse geocoding).
-    void locateMe();
-  }, []);
 
   useEffect(() => {
     if (!pickupCoords || !isTaxi) {
