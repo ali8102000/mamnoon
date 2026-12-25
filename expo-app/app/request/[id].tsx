@@ -3304,7 +3304,7 @@ export default function RequestDetail() {
                   <Text style={{ color: palette.muted, fontSize: 13, fontWeight: "800" }}>الأجرة المطلوبة</Text>
                   <Text style={{ color: palette.ink, fontSize: 27, fontWeight: "900" }}>{Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0).toLocaleString("ar-IQ")} د.ع</Text>
                 </View>
-                {request.payment_method === "zaincash" ? (
+                {["zaincash","customer_wallet"].includes(request.payment_method ?? "") ? (
                   <View style={{ backgroundColor: palette.surfaceSoft, borderRadius: 14, padding: 15 }}>
                     <Text style={{ color: palette.muted, fontSize: 14, fontWeight: "800", textAlign: "center" }}>الطلب مدفوع إلكترونياً، ما تحتاج تستلم مبلغ نقدي.</Text>
                   </View>
