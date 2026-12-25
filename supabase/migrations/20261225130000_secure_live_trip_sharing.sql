@@ -49,7 +49,7 @@ BEGIN
   FOR UPDATE;
 
   IF NOT FOUND OR v_request.status NOT IN ('accepted', 'in_progress')
-     OR p_created_by NOT IN (v_request.customer_id, v_request.provider_id) THEN
+     OR (p_created_by IS DISTINCT FROM v_request.customer_id AND p_created_by IS DISTINCT FROM v_request.provider_id) THEN
     RAISE EXCEPTION 'trip_share_not_allowed';
   END IF;
 
@@ -82,7 +82,7 @@ BEGIN
   WHERE id = p_request_id
   FOR UPDATE;
 
-  IF NOT FOUND OR p_user_id IS NULL OR p_user_id NOT IN (v_customer, v_provider) THEN
+  IF NOT FOUND OR p_user_id IS NULL OR (p_user_id IS DISTINCT FROM v_customer AND p_user_id IS DISTINCT FROM v_provider) THEN
     RAISE EXCEPTION 'trip_share_not_allowed';
   END IF;
 
