@@ -67,3 +67,6 @@ verify_jwt = true
 
 [functions.weather-monitor]
 verify_jwt = false
+
+[functions.trip-share]
+verify_jwt = false
