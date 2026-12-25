@@ -127,4 +127,21 @@ BEGIN
  END LOOP;
 END $$;
 
+-- Expired links are rejected even if they were never explicitly revoked.
+DO $
+BEGIN
+ PERFORM public.create_trip_share_link(
+  '10000000-0000-0000-0000-000000000002',
+  '00000000-0000-0000-0000-000000000001',
+  repeat('e',64),now()+interval '100 milliseconds');
+ PERFORM pg_sleep(0.2);
+ BEGIN
+  PERFORM public.read_trip_share_snapshot(repeat('e',64));
+  RAISE EXCEPTION 'expired link was still readable';
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM='expired link was still readable' THEN RAISE; END IF;
+  IF SQLERRM<>'share_link_unavailable' THEN RAISE; END IF;
+ END;
+END $;
+
 \echo 'PASS secure live trip sharing PostgreSQL contract'
