@@ -25,4 +25,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check admin-users Edge Function
-        run: deno check supabase/functions/auto-taxi-pricing/index.ts supabase/functions/admin-users/index.ts supabase/functions/admin-finance/index.ts supabase/functions/admin-rights/index.ts supabase/functions/admin-governance/index.ts supabase/functions/friends-proxy/index.ts
+        run: deno check supabase/functions/auto-taxi-pricing/index.ts supabase/functions/admin-users/index.ts supabase/functions/admin-finance/index.ts supabase/functions/admin-rights/index.ts supabase/functions/admin-governance/index.ts supabase/functions/friends-proxy/index.ts supabase/functions/trip-share/index.ts
