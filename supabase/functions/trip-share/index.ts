@@ -117,10 +117,7 @@ Deno.serve(async (req) => {
   const authorization = req.headers.get("Authorization") ?? "";
   const accessToken = authorization.replace(/^Bearer\s+/i, "");
   if (!accessToken || accessToken === authorization) return json({ error: "unauthorized" }, 401);
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  if (!anonKey) return json({ error: "service_unavailable" }, 503);
-  const authClient = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: userData, error: authError } = await authClient.auth.getUser(accessToken);
+  const { data: userData, error: authError } = await admin.auth.getUser(accessToken);
   if (authError || !userData.user) return json({ error: "unauthorized" }, 401);
   const userId = userData.user.id;
 
