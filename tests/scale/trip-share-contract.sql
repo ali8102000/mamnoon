@@ -134,7 +134,10 @@ BEGIN
   '10000000-0000-0000-0000-000000000002',
   '00000000-0000-0000-0000-000000000001',
   repeat('e',64),now()+interval '100 milliseconds');
- PERFORM pg_sleep(0.2);
+END $$;
+SELECT pg_sleep(0.2);
+DO $$
+BEGIN
  BEGIN
   PERFORM public.read_trip_share_snapshot(repeat('e',64));
   RAISE EXCEPTION 'expired link was still readable';
