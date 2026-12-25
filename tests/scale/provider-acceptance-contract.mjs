@@ -210,3 +210,7 @@ console.log('PASS coupon application on Usta service request creation');
 
 assert.ok(!walletNativeRequest.includes('styles.personPhone}>{otherProfile.phone}'), 'request identity card must not print personal phone numbers');
 console.log('PASS private phone display with direct-call action retained');
+
+assert.ok(walletNativeRequest.includes('request.customer_payable ?? request.customer_price ?? request.price_estimate'), 'customer search must display the final amount payable');
+assert.ok(walletNativeRequest.includes('خصم ممنون:'), 'customer search must disclose the applied coupon savings');
+console.log('PASS customer final payable and coupon savings display');
