@@ -156,8 +156,8 @@ BEGIN
 
   RETURN jsonb_build_object(
     'status', v_request.status::text,
-    'pickup_label', CASE WHEN v_request.pickup_text IS NULL THEN NULL ELSE regexp_replace(v_request.pickup_text, '[0-9+() -]{8,}', '[رقم مخفي]', 'g') END,
-    'destination_label', CASE WHEN v_request.dest_text IS NULL THEN NULL ELSE regexp_replace(v_request.dest_text, '[0-9+() -]{8,}', '[رقم مخفي]', 'g') END,
+    'pickup_label', CASE WHEN v_request.pickup_text IS NULL THEN NULL ELSE regexp_replace(v_request.pickup_text, '[0-9٠-٩+() -]{8,}', '[رقم مخفي]', 'g') END,
+    'destination_label', CASE WHEN v_request.dest_text IS NULL THEN NULL ELSE regexp_replace(v_request.dest_text, '[0-9٠-٩+() -]{8,}', '[رقم مخفي]', 'g') END,
     'provider_location', v_location,
     'expires_at', v_link.expires_at
   );
