@@ -151,5 +151,5 @@ assert.ok(walletNativeRequest.includes('vehicleDetails.vehicle_plate'), 'journey
 assert.ok(walletNativeRequest.includes('otherProfile?.full_name'), 'journey sharing must include the captain name when available');
 assert.ok(walletNativeRequest.includes('https://www.google.com/maps/dir/?api=1&origin='), 'taxi journey sharing must include the route');
 assert.ok(walletNativeRequest.includes('details.join("\\n")'), 'journey details must be shared as readable separate lines');
-assert.ok(!walletNativeRequest.includes('otherProfile.phone}\n'), 'journey sharing must not expose the passenger/provider phone number');
+assert.ok(!walletNativeRequest.includes('otherProfile.phone'), 'journey sharing must not expose the passenger/provider phone number');
 console.log('PASS safe journey sharing details contract');
