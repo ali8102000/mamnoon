@@ -34,6 +34,7 @@ INSERT INTO public.live_locations(request_id,user_id,role,provider_role,lat,lng,
 VALUES ('10000000-0000-0000-0000-000000000001',
  '00000000-0000-0000-0000-000000000002','provider','driver',32.0259,44.3462,90);
 
+-- A participant can create and read a minimal public snapshot.
 DO $$
 DECLARE v_expiry timestamptz; v_snapshot jsonb; v_revoked boolean;
 BEGIN
@@ -61,6 +62,7 @@ BEGIN
   IF SQLERRM='revoked link was still readable' THEN RAISE; END IF;
   IF SQLERRM<>'share_link_unavailable' THEN RAISE; END IF;
  END;
+
  PERFORM public.create_trip_share_link(
   '10000000-0000-0000-0000-000000000001',
   '00000000-0000-0000-0000-000000000001',
@@ -76,12 +78,17 @@ BEGIN
  END;
 END $$;
 
--- A non-participant must not be able to create a share link.
-DO $
+-- Non-participants cannot create or revoke links, including when provider_id is nullable.
+INSERT INTO public.service_requests(id,customer_id,provider_id,provider_role,status,pickup_text,dest_text)
+VALUES ('10000000-0000-0000-0000-000000000002',
+ '00000000-0000-0000-0000-000000000001',
+ '00000000-0000-0000-0000-000000000002',
+ 'driver','in_progress','نقطة انطلاق','الوجهة');
+DO $$
 BEGIN
  BEGIN
   PERFORM public.create_trip_share_link(
-   '10000000-0000-0000-0000-000000000001',
+   '10000000-0000-0000-0000-000000000002',
    '00000000-0000-0000-0000-000000000003',
    repeat('c',64),now()+interval '6 hours');
   RAISE EXCEPTION 'non-participant created a share link';
@@ -89,31 +96,35 @@ BEGIN
   IF SQLERRM='non-participant created a share link' THEN RAISE; END IF;
   IF SQLERRM<>'trip_share_not_allowed' THEN RAISE; END IF;
  END;
-END $;
+ BEGIN
+  PERFORM public.revoke_trip_share_link(
+   '10000000-0000-0000-0000-000000000002',
+   '00000000-0000-0000-0000-000000000003');
+  RAISE EXCEPTION 'non-participant revoked a share link';
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM='non-participant revoked a share link' THEN RAISE; END IF;
+  IF SQLERRM<>'trip_share_not_allowed' THEN RAISE; END IF;
+ END;
+END $$;
 
--- A fresh active request is used to test the atomic per-link rate limit.
-INSERT INTO public.service_requests(id,customer_id,provider_id,provider_role,status,pickup_text,dest_text)
-VALUES ('10000000-0000-0000-0000-000000000002',
- '00000000-0000-0000-0000-000000000001',
- '00000000-0000-0000-0000-000000000002',
- 'driver','in_progress','نقطة انطلاق','الوجهة');
-DO $
+-- Enforce the atomic per-link rate limit: 60 reads per minute, then HTTP 429.
+DO $$
 DECLARE i integer; v_message text;
 BEGIN
  PERFORM public.create_trip_share_link(
   '10000000-0000-0000-0000-000000000002',
   '00000000-0000-0000-0000-000000000001',
   repeat('d',64),now()+interval '6 hours');
- FOR i IN 1..60 LOOP
+ FOR i IN 1..61 LOOP
   BEGIN
    PERFORM public.read_trip_share_snapshot(repeat('d',64));
-   IF i=60 THEN RAISE EXCEPTION 'rate limit did not stop request 61'; END IF;
+   IF i=61 THEN RAISE EXCEPTION 'rate limit did not stop request 61'; END IF;
   EXCEPTION WHEN OTHERS THEN
    GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
    IF v_message='rate limit did not stop request 61' THEN RAISE; END IF;
-   IF v_message<>'share_rate_limited' OR i<>60 THEN RAISE; END IF;
+   IF v_message<>'share_rate_limited' OR i<>61 THEN RAISE; END IF;
   END;
  END LOOP;
-END $;
+END $$;
 
 \echo 'PASS secure live trip sharing PostgreSQL contract'
