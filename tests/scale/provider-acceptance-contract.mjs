@@ -128,10 +128,10 @@ console.log('PASS four-repository migration parity');
 
 // Wallet-paid requests must follow the electronic settlement path in the
 // customer request screen, matching the backend payment-method contract.
-const nativeRequestPath = path.join(root, 'expo-app', 'app', 'request', '[id].tsx');
-const nativeRequest = fs.readFileSync(nativeRequestPath, 'utf8');
+const walletNativeRequestPath = path.join(root, 'expo-app', 'app', 'request', '[id].tsx');
+const walletNativeRequest = fs.readFileSync(walletNativeRequestPath, 'utf8');
 assert.ok(
-  nativeRequest.includes('["zaincash","customer_wallet"].includes(request.payment_method ?? "") ? ('),
+  walletNativeRequest.includes('["zaincash","customer_wallet"].includes(request.payment_method ?? "") ? (')
   'customer-wallet requests must display the electronic settlement instructions',
 );
 const walletPaymentMigrationPath = path.join(root, 'supabase', 'migrations', '20261128150000_customer_wallet_payments_and_coupon_payables.sql');
