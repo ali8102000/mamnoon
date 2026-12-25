@@ -141,3 +141,14 @@ assert.ok(
   'backend completion must classify customer-wallet payments as electronic',
 );
 console.log('PASS customer-wallet request completion UI and backend contract');
+
+
+// Shared journey details must include verified driver/vehicle identity,
+// pickup and destination, and the current location without exposing phone data.
+assert.ok(walletNativeRequest.includes('details.push(`الانطلاق: ${request.pickup_text}`)'), 'journey sharing must include pickup');
+assert.ok(walletNativeRequest.includes('details.push(`الوصول: ${request.dest_text}`)'), 'journey sharing must include destination');
+assert.ok(walletNativeRequest.includes('vehicleDetails.vehicle_plate'), 'journey sharing must include the verified vehicle plate when available');
+assert.ok(walletNativeRequest.includes('otherProfile?.full_name'), 'journey sharing must include the captain name when available');
+assert.ok(walletNativeRequest.includes('https://www.google.com/maps/dir/?api=1&origin='), 'taxi journey sharing must include the route');
+assert.ok(!walletNativeRequest.includes('otherProfile.phone}\n'), 'journey sharing must not expose the passenger/provider phone number');
+console.log('PASS safe journey sharing details contract');
