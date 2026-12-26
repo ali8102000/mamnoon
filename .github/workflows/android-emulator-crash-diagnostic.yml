@@ -28,6 +28,8 @@ jobs:
 
       - name: Install Android SDK and x86_64 Android 15 image
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Install emulator packages
         run: |
