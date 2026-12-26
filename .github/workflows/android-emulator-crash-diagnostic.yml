@@ -46,15 +46,19 @@ jobs:
           if [ -e /dev/kvm ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; then ACCEL=on; else ACCEL=off; fi
           nohup "$ANDROID_HOME/emulator/emulator" -avd mamnoon-api35-x86_64 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel "$ACCEL" > "$RUNNER_TEMP/emulator.log" 2>&1 &
           adb start-server
-          adb wait-for-device
+          if ! timeout 90s adb wait-for-device; then
+            echo "::error::ADB did not detect the emulator within 90 seconds."
+            cat "$RUNNER_TEMP/emulator.log" || true
+            exit 1
+          fi
           BOOTED=0
-          for attempt in $(seq 1 60); do
+          for attempt in $(seq 1 120); do
             BOOT="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
             if [ "$BOOT" = "1" ]; then BOOTED=1; break; fi
             sleep 5
           done
           if [ "$BOOTED" != "1" ]; then
-            echo "::error::Android emulator did not complete boot within 5 minutes."
+            echo "::error::Android emulator did not complete boot within 10 minutes."
             cat "$RUNNER_TEMP/emulator.log" || true
             exit 1
           fi
