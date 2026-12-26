@@ -18,6 +18,15 @@ on:
       - "expo-app/**"
       - "config/public-backend.json"
   workflow_dispatch:
+    inputs:
+      apk_arch:
+        description: "APK architecture (universal for all devices, arm64-v8a for POCO X6 Pro diagnostic build)"
+        required: true
+        type: choice
+        default: universal
+        options:
+          - universal
+          - arm64-v8a
 
 permissions:
   contents: write
@@ -210,8 +219,16 @@ jobs:
       - name: Build standalone release APK
         working-directory: expo-app/android
         run: |
+          set -euo pipefail
+          APK_ARCH="${{ github.event.inputs.apk_arch || 'universal' }}"
+          case "$APK_ARCH" in
+            universal) GRADLE_ARCH_ARGS=() ;;
+            arm64-v8a) GRADLE_ARCH_ARGS=(-PreactNativeArchitectures=arm64-v8a) ;;
+            *) echo "::error::Unsupported APK architecture: $APK_ARCH"; exit 1 ;;
+          esac
+          echo "Building customer APK architecture: $APK_ARCH"
           for attempt in 1 2 3; do
-            if ./gradlew assembleRelease --no-daemon --stacktrace; then exit 0; fi
+            if ./gradlew clean assembleRelease --no-daemon --stacktrace "${GRADLE_ARCH_ARGS[@]}"; then exit 0; fi
             echo "Gradle attempt ${attempt} failed (often a Maven Central 429); retrying in 45s"
             sleep 45
           done
@@ -252,6 +269,13 @@ jobs:
           test -n "$ACTUAL_CERT_NORMALIZED" || { echo "::error::Could not read signed APK certificate"; cat "$RUNNER_TEMP/signed-apk-certificate.txt"; exit 1; }
           test "$ACTUAL_CERT_NORMALIZED" = "$EXPECTED_CERT_NORMALIZED" || { echo "::error::Signed APK certificate fingerprint mismatch"; echo "Expected: $EXPECTED_CERT_NORMALIZED"; echo "Actual: $ACTUAL_CERT_NORMALIZED"; exit 1; }
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/app-signed.apk" | head -n 3
+          APK_ARCH="${{ github.event.inputs.apk_arch || 'universal' }}"
+          if [ "$APK_ARCH" = "arm64-v8a" ]; then
+            APK_ABIS="$(unzip -Z1 "$RUNNER_TEMP/app-signed.apk" | awk -F/ '$1 == "lib" && NF >= 3 { print $2 }' | sort -u | paste -sd ',')"
+            test "$APK_ABIS" = "arm64-v8a" || { echo "::error::Expected arm64-only APK, found ABIs: $APK_ABIS"; exit 1; }
+            echo "Verified device-specific APK ABI: $APK_ABIS"
+          fi
+          unzip -t "$RUNNER_TEMP/app-signed.apk" >/dev/null
           mkdir -p app/build/outputs/apk/verified
           cp "$RUNNER_TEMP/app-signed.apk" app/build/outputs/apk/verified/Mamnoon-Customer-Official.apk
           echo "Official signing verified: $EXPECTED_UPLOAD_CERT_SHA256"
