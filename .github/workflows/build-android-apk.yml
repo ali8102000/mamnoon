@@ -304,12 +304,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - name: Enable KVM hardware acceleration
+      - name: Verify KVM hardware acceleration
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=/dev/kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+          set -euo pipefail
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::GitHub runner does not expose /dev/kvm; emulator cannot boot with hardware acceleration."
+            exit 1
+          fi
+          sudo chmod 0666 /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
       - name: Locate runner-provided Android SDK tools
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
