@@ -69,6 +69,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             compileSdkVersion: 37,
             buildToolsVersion: "37.0.0",
             targetSdkVersion: 36,
+            // Keep constructors instantiated reflectively by Room/WorkManager.
+            // Required by R8 full mode in Expo SDK 58 release builds.
+            extraProguardRules:
+              "-keep class * extends androidx.room.RoomDatabase { <init>(); }\\n" +
+              "-keep class * extends androidx.work.InputMerger { <init>(); }",
           },
         },
       ],
