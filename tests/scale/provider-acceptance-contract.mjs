@@ -218,7 +218,7 @@ console.log('PASS customer final payable and coupon savings display');
 
 // Taxi customer no-show is provider-authenticated, arrival-gated, contact-confirmed,
 // server-timed, and excluded from provider cancellation penalties.
-const taxiNoShowMigrationPath = path.join(root, 'supabase', 'migrations', '20261225090000_taxi_customer_no_show.sql');
+const taxiNoShowMigrationPath = path.join(root, 'supabase', 'migrations', '20261227222316_20261225090000_taxi_customer_no_show.sql');
 const taxiNoShowMigration = fs.readFileSync(taxiNoShowMigrationPath, 'utf8');
 const taxiNoShowFunctionStart = taxiNoShowMigration.indexOf('CREATE OR REPLACE FUNCTION public.report_taxi_customer_no_show');
 const taxiNoShowFunctionEnd = taxiNoShowMigration.indexOf('$function$;', taxiNoShowFunctionStart);
@@ -242,3 +242,16 @@ assert.ok(taxiNoShowMigration.includes("NEW.cancellation_reason = 'customer_no_s
 assert.ok(taxiNoShowFunction.includes('public.payment_transactions'), 'no-show must serialize against ZainCash settlement');
 assert.ok(taxiNoShowFunction.includes('ORDER BY id') && taxiNoShowFunction.includes('FOR UPDATE'), 'no-show must lock pending/paid payment rows before locking the request');
 console.log('PASS customer no-show cancellation explanation');
+
+const providerNoShowMigrationPath = path.join(root, 'supabase', 'migrations', '20261227222310_20261225020000_baly_taxi_no_show_requeue.sql');
+const providerNoShowMigration = fs.readFileSync(providerNoShowMigrationPath, 'utf8');
+assert.ok(providerNoShowMigration.includes('CREATE TABLE IF NOT EXISTS public.provider_no_show_reports'), 'provider no-show audit table must be defined');
+assert.ok(providerNoShowMigration.includes('provider_report_taxi_customer_no_show'), 'provider no-show release RPC must be defined');
+assert.ok(providerNoShowMigration.includes("interval '5 minutes'"), 'provider no-show release must use a server-enforced five-minute wait');
+assert.ok(providerNoShowMigration.includes("SET status = 'searching'"), 'customer no-show must release the request back to provider search');
+assert.ok(providerNoShowMigration.includes("SET provider_id = NULL"), 'released requests must clear the previous provider assignment');
+assert.ok(providerNoShowMigration.includes('ON public.provider_no_show_reports FOR SELECT TO authenticated'), 'no-show report reads must be scoped by RLS');
+assert.ok(providerNoShowMigration.includes('REVOKE INSERT, UPDATE, DELETE ON public.provider_no_show_reports'), 'clients must not write no-show reports directly');
+assert.ok(noShowCustomerScreen.includes('provider_report_taxi_customer_no_show'), 'provider request screen must call the server-side no-show release RPC');
+console.log('PASS Baly-aligned provider no-show release and redispatch contract');
+
