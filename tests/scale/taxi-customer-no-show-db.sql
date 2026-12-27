@@ -80,10 +80,10 @@ BEGIN
 END;
 $$;
 
-\ir ../../supabase/migrations/20261225090000_taxi_customer_no_show.sql
-\ir ../../supabase/migrations/20261225090000_taxi_customer_no_show.sql
-\ir ../../supabase/migrations/20261225100000_attach_taxi_no_show_guard.sql
-\ir ../../supabase/migrations/20261225100000_attach_taxi_no_show_guard.sql
+\ir ../../supabase/migrations/20261227222316_20261225090000_taxi_customer_no_show.sql
+\ir ../../supabase/migrations/20261227222316_20261225090000_taxi_customer_no_show.sql
+\ir ../../supabase/migrations/20261227222321_20261225100000_attach_taxi_no_show_guard.sql
+\ir ../../supabase/migrations/20261227222321_20261225100000_attach_taxi_no_show_guard.sql
 
 -- The migration itself must attach the production trigger.
 DO $verify$
