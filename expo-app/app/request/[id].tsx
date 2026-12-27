@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { runRequestLoader } from "@/lib/request-loader-safety";
+import { isLatestRequestLoad, runRequestLoader } from "@/lib/request-loader-safety";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Appearance, Linking } from "react-native";
 import {
@@ -890,7 +890,7 @@ export default function RequestDetail() {
     // Multiple realtime events can start overlapping reads. Only the newest
     // response may replace the request snapshot; otherwise a stale "searching"
     // response can overwrite an accepted request and revert the tracking UI.
-    if (loadSequence !== requestLoadSequenceRef.current) return;
+    if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
     const providerDisplayPrice = data && data.customer_id !== user?.id
       ? Number(data.provider_arrived_at ? (data.customer_payable ?? data.customer_price ?? data.price_estimate ?? 0) : (data.customer_payable ?? data.customer_price ?? data.price_estimate ?? 0) + Number(data.coupon_discount ?? 0))
       : null;
