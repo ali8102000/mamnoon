@@ -12,6 +12,7 @@ import {
   Modal,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { APP_VARIANT } from "@/lib/app-variant";
@@ -32,6 +33,7 @@ export default function WorkerOnboarding() {
 }
 
 function WorkerOnboardingScreen() {
+  const insets = useSafeAreaInsets();
   const { user, refresh, setActiveRole } = useAuth();
   const [companyName, setCompanyName] = useState("شركة ممنون");
   const [services, setServices] = useState<WorkerService[]>([]);
@@ -355,7 +357,7 @@ function WorkerOnboardingScreen() {
 
   return (
     <>
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 48 }}>
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 88 }}>
       <Text style={styles.title}>{specialtyOnlyMode ? "تحديث اختصاصات الفني" : "تسجيل الفني في ممنون"}</Text>
       <Text style={styles.note}>{specialtyOnlyMode ? "حدد الاختصاصات التي تريد اعتمادها. اختصاصاتك الحالية تبقى فعالة حتى توافق الإدارة." : "أكمل اختصاصاتك وارفق المستمسكات الثلاثة. يبقى الحساب قيد المراجعة لحين موافقة الإدارة."}</Text>
       {!!rejectionReason && <Text style={styles.rejection}>سبب الرفض السابق: {rejectionReason}</Text>}
