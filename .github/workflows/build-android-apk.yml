@@ -297,3 +297,71 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 # Rebuild trigger: verified main source after offer-range backend enforcement (customer).
+
+  android-emulator-smoke:
+    name: Android 15 emulator launch test
+    needs: build-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Enable KVM hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=/dev/kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools emulator "system-images;android-35;google_apis;x86_64"
+      - name: Download APK from this workflow run
+        uses: actions/download-artifact@v4
+        with:
+          name: mamnoon-customer-preview-apk
+          path: ./apk
+      - name: Create and boot Android 15 emulator
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/android-avd"
+          export ANDROID_SDK_HOME="$RUNNER_TEMP/android-sdk-home"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_SDK_HOME"
+          echo "no" | avdmanager create avd -n mamnoon-api35-x86_64 -k "system-images;android-35;google_apis;x86_64" --device pixel_6 --force
+          emulator -avd mamnoon-api35-x86_64 -no-window -no-audio -no-boot-anim -accel on -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 120); do
+            BOOT="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            [ "$BOOT" = "1" ] && break
+            sleep 5
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+      - name: Install and cold-launch customer APK
+        run: |
+          set -euo pipefail
+          APK="$(find ./apk -type f -name '*.apk' | head -n 1)"
+          test -s "$APK"
+          adb install -r "$APK"
+          adb logcat -c
+          adb shell monkey -p com.mamnoon.app 1
+          sleep 60
+          adb logcat -d -v threadtime > "$RUNNER_TEMP/logcat.txt"
+          if grep -E "FATAL EXCEPTION|Process: com[.]mamnoon[.]app.*has died|Fatal signal" "$RUNNER_TEMP/logcat.txt"; then
+            echo "::error::Mamnoon crashed during cold launch"
+            exit 1
+          fi
+          adb shell dumpsys activity activities | grep -F "com.mamnoon.app"
+          adb shell screencap -p /sdcard/mamnoon-home.png
+          adb pull /sdcard/mamnoon-home.png "$RUNNER_TEMP/mamnoon-home.png"
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mamnoon-apk-emulator-smoke
+          path: |
+            ${{ runner.temp }}/logcat.txt
+            ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/mamnoon-home.png
+          if-no-files-found: warn
+          retention-days: 7
