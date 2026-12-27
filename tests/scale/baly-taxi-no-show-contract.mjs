@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const migrationPath = path.join(root, 'supabase/migrations/20261225020000_baly_taxi_no_show_requeue.sql');
+const migrationPath = path.join(root, 'supabase/migrations/20261227222310_20261225020000_baly_taxi_no_show_requeue.sql');
 const screenPath = path.join(root, 'expo-app/app/request/[id].tsx');
 const sql = fs.readFileSync(migrationPath, 'utf8');
 const screen = fs.readFileSync(screenPath, 'utf8');
