@@ -2,7 +2,7 @@ name: Taxi customer no-show database contract
 on:
   pull_request:
     paths:
-      - "supabase/migrations/20261225090000_taxi_customer_no_show.sql"
+      - "supabase/migrations/20261227222316_20261225090000_taxi_customer_no_show.sql"
       - "tests/scale/taxi-customer-no-show-db.sql"
       - ".github/workflows/taxi-customer-no-show-db-test.yml"
 permissions:
