@@ -250,7 +250,7 @@ assert.ok(providerNoShowMigration.includes('provider_report_taxi_customer_no_sho
 assert.ok(providerNoShowMigration.includes("interval '5 minutes'"), 'provider no-show release must use a server-enforced five-minute wait');
 assert.ok(providerNoShowMigration.includes("SET status = 'searching'"), 'customer no-show must release the request back to provider search');
 assert.ok(providerNoShowMigration.includes("provider_id = NULL"), 'released requests must clear the previous provider assignment');
-assert.ok(providerNoShowMigration.includes('ON public.provider_no_show_reports FOR SELECT TO authenticated'), 'no-show report reads must be scoped by RLS');
+assert.match(providerNoShowMigration, /ON public\\.provider_no_show_reports\\s+FOR SELECT TO authenticated/, 'no-show report reads must be scoped by RLS');
 assert.ok(providerNoShowMigration.includes('REVOKE INSERT, UPDATE, DELETE ON public.provider_no_show_reports'), 'clients must not write no-show reports directly');
 assert.ok(noShowCustomerScreen.includes('provider_report_taxi_customer_no_show'), 'provider request screen must call the server-side no-show release RPC');
 console.log('PASS Baly-aligned provider no-show release and redispatch contract');
