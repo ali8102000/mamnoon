@@ -6,7 +6,7 @@ const migration = readFileSync(
   "utf8",
 );
 const largeTransportMigration = readFileSync(
-  new URL("../../supabase/migrations/20261222182300_allow_large_transport_stops.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261227222411_20261222182300_allow_large_transport_stops.sql", import.meta.url),
   "utf8",
 );
 const edgeFunction = readFileSync(
