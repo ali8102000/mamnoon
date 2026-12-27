@@ -1,0 +1,34 @@
+name: Secure live trip sharing database contract
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261225130000_secure_live_trip_sharing.sql"
+      - "tests/scale/trip-share-contract.sql"
+      - ".github/workflows/trip-share-db-test.yml"
+permissions:
+  contents: read
+jobs:
+  postgres-contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mamnoon_trip_share_contracts
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mamnoon_trip_share_contracts"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply migration twice and verify link lifecycle and data minimization
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mamnoon_trip_share_contracts
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/scale/trip-share-contract.sql
