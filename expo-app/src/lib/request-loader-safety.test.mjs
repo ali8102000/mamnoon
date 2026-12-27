@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import { runRequestLoader } from "./request-loader-safety.ts";
+import { isLatestRequestLoad, runRequestLoader } from "./request-loader-safety.ts";
 
 describe("runRequestLoader", () => {
   it("runs the loader and always finishes on success", async () => {
@@ -20,5 +20,15 @@ describe("runRequestLoader", () => {
     await runRequestLoader(task, onError, onFinally);
     expect(onError).toHaveBeenCalledWith(failure);
     expect(onFinally).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("isLatestRequestLoad", () => {
+  it("rejects an older response after a newer refresh starts", () => {
+    expect(isLatestRequestLoad(4, 5)).toBe(false);
+  });
+
+  it("accepts only the latest request snapshot", () => {
+    expect(isLatestRequestLoad(5, 5)).toBe(true);
   });
 });
