@@ -877,6 +877,7 @@ export default function RequestDetail() {
       )
       .eq("id", id)
       .maybeSingle();
+    if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
     if (error) {
       setRequest(null);
       setLoading(false);
@@ -904,6 +905,7 @@ export default function RequestDetail() {
         .select("provider_id,team_size,accepted_at")
         .eq("request_id", id)
         .order("accepted_at", { ascending: true });
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       if (membersError) {
         console.warn("[service request providers] membership read failed; using assigned-provider fallback:", membersError.message);
       }
@@ -918,6 +920,7 @@ export default function RequestDetail() {
           .select("team_size")
           .eq("user_id", data.provider_id)
           .maybeSingle();
+        if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
         const savedTeamSize = Number(primaryWorker?.team_size);
         if (Number.isFinite(savedTeamSize) && savedTeamSize >= 1) {
           primaryTeamSize = Math.min(10, Math.floor(savedTeamSize));
@@ -941,6 +944,7 @@ export default function RequestDetail() {
         .eq("status", "pending")
         .gt("expires_at", new Date().toISOString())
         .maybeSingle();
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       setActiveOffer(ownOffer ?? null);
     } else {
       setActiveOffer(null);
@@ -949,6 +953,7 @@ export default function RequestDetail() {
       const { data: signedAttachment, error: attachmentError } = await supabase.storage
         .from("request-attachments")
         .createSignedUrl(data.attachment_path, 60 * 60);
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       if (attachmentError) {
         console.warn("[request attachment] signed URL unavailable:", attachmentError.message);
         setAttachmentUrl(null);
@@ -964,6 +969,7 @@ export default function RequestDetail() {
         .select("vehicle_make, vehicle_model, vehicle_year, vehicle_color, vehicle_plate")
         .eq("provider_id", data.provider_id)
         .maybeSingle();
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       if (!vehicleError && vehicle) {
         setVehicleDetails(vehicle);
       } else if (vehicleError) {
@@ -976,12 +982,14 @@ export default function RequestDetail() {
     }
     if (data?.status === "completed" && user?.id && data.provider_id && data.customer_id) {
       const { data: existingRating } = await supabase.from("ratings").select("id").eq("request_id", id).eq("rater_id", user.id).maybeSingle();
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       if (existingRating) {
         setShowRating(false);
       } else {
         const rateeId = data.provider_id === user.id ? data.customer_id : data.provider_id;
         const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
         const { data: weeklyRating } = await (supabase as any).from("ratings").select("id").eq("rater_id", user.id).eq("ratee_id", rateeId).gte("created_at", weekAgo).limit(1).maybeSingle();
+        if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
         setShowRating(!weeklyRating);
         if (weeklyRating && weeklyRatingNoticeRef.current !== rateeId) {
           weeklyRatingNoticeRef.current = rateeId;
@@ -993,8 +1001,10 @@ export default function RequestDetail() {
     }
     try {
       const { data: gatewayStatus, error: gatewayStatusError } = await supabase.functions.invoke("zaincash-config-status", { body: {} });
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       setPaymentGatewayEnabled(!gatewayStatusError && gatewayStatus?.ready === true);
     } catch (gatewayError) {
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       console.warn("[payment] gateway status unavailable:", gatewayError);
       setPaymentGatewayEnabled(false);
     }
@@ -1008,10 +1018,12 @@ export default function RequestDetail() {
           .gt("expires_at", new Date().toISOString())
           .not("proposed_price", "is", null)
           .order("sent_at", { ascending: false });
+        if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
         const providerIds: string[] = [...new Set<string>((bids ?? []).map((bid: any) => String(bid.provider_id)))];
         const { data: profiles } = providerIds.length
           ? await supabase.from("profiles").select("id, full_name, phone, avatar_url").in("id", providerIds)
           : { data: [] };
+        if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
         const byId = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
         setLargeOffers((bids ?? []).map((bid: any) => ({ ...bid, profile: byId.get(bid.provider_id) ?? null })));
       } else {
@@ -1024,6 +1036,7 @@ export default function RequestDetail() {
           .eq("request_id", id)
           .eq("provider_id", user?.id)
           .maybeSingle();
+        if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
         setMyLargeOffer(ownOffer ?? null);
         if (ownOffer?.proposed_price) setLargeOfferPrice(String(ownOffer.proposed_price));
         if (ownOffer?.offer_message) setLargeOfferMessage(ownOffer.offer_message);
@@ -1042,10 +1055,12 @@ export default function RequestDetail() {
         .gt("expires_at", new Date().toISOString())
         .not("proposed_price", "is", null)
         .order("sent_at", { ascending: false });
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       const providerIds: string[] = [...new Set<string>((bids ?? []).map((bid: any) => String(bid.provider_id)))];
       const { data: profiles } = providerIds.length
         ? await supabase.from("profiles").select("id, full_name, phone, avatar_url").in("id", providerIds)
         : { data: [] };
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       const byId = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
       setServiceOffers((bids ?? []).map((bid: any) => ({ ...bid, profile: byId.get(bid.provider_id) ?? null })));
     } else {
@@ -1055,7 +1070,7 @@ export default function RequestDetail() {
     }, (error) => {
       console.warn("[request] request details refresh failed:", error);
     }, () => {
-      setLoading(false);
+      if (isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) setLoading(false);
     });
   }, [id, user?.id, roles]);
 
