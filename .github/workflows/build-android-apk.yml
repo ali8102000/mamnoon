@@ -313,7 +313,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools emulator "system-images;android-35;google_apis;x86_64"
+          packages: |
+            platform-tools
+            emulator
+            system-images;android-35;google_apis;x86_64
       - name: Download APK from this workflow run
         uses: actions/download-artifact@v4
         with:
