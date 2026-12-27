@@ -4,6 +4,7 @@ import {
   getTaxiRequestIdempotencyRecord,
   serializeTaxiRequestIdempotencyRecord,
 } from "@/lib/taxi-request-idempotency";
+import { acquireRequestSubmissionLock, releaseRequestSubmissionLock } from "@/lib/request-submission-lock";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   View,
@@ -316,6 +317,7 @@ export default function NewRequest() {
   const [pricingMode, setPricingMode] = useState<"fixed" | "hourly" | "negotiable">("fixed");
   const [workHours, setWorkHours] = useState("");
   const [busy, setBusy] = useState(false);
+  const submitInFlightRef = useRef(false);
   const [activeRequestPreview, setActiveRequestPreview] = useState<ActiveRequestPreview | null>(null);
   const [activeRequestChoice, setActiveRequestChoice] = useState<"keep" | "cancel">("keep");
   const [activeRequestPromptVisible, setActiveRequestPromptVisible] = useState(false);
@@ -1211,6 +1213,7 @@ export default function NewRequest() {
       return;
     }
 
+    if (!acquireRequestSubmissionLock(submitInFlightRef)) return;
     setBusy(true);
     try {
       if (!skipActiveRequestPrompt) {
@@ -1414,6 +1417,7 @@ export default function NewRequest() {
         : message);
     } finally {
       setBusy(false);
+      releaseRequestSubmissionLock(submitInFlightRef);
     }
   }
 
