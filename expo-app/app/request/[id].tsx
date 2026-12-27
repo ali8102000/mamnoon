@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { isLatestRequestLoad, runRequestLoader } from "@/lib/request-loader-safety";
+import { isLatestRequestLoad, parseProviderReputation, runRequestLoader } from "@/lib/request-loader-safety";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Appearance, Linking } from "react-native";
 import {
@@ -467,6 +467,7 @@ export default function RequestDetail() {
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
   const [otherProfile, setOtherProfile] = useState<{ full_name: string | null; avatar_url: string | null; phone: string | null } | null>(null);
   const [vehicleDetails, setVehicleDetails] = useState<any>(null);
+  const [driverReputation, setDriverReputation] = useState<ReturnType<typeof parseProviderReputation>>(null);
   const [workerProviderRating, setWorkerProviderRating] = useState<number | null>(null);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -662,6 +663,21 @@ export default function RequestDetail() {
     const interval = setInterval(() => { void checkPendingZainCash(); }, 30000);
     return () => { active = false; clearInterval(interval); };
   }, [isCustomer, request?.id, request?.status, user?.id]);
+  useEffect(() => {
+    let active = true;
+    setDriverReputation(null);
+    if (!isCustomer || request?.type !== "taxi" || !request.provider_id || !["accepted", "in_progress"].includes(request.status)) {
+      return () => { active = false; };
+    }
+    void (supabase as any)
+      .rpc("get_provider_reputation", { p_user_id: request.provider_id })
+      .then(({ data, error }: { data: unknown; error: unknown }) => {
+        if (!active || error) return;
+        setDriverReputation(parseProviderReputation(data));
+      });
+    return () => { active = false; };
+  }, [isCustomer, request?.id, request?.type, request?.provider_id, request?.status]);
+
   useEffect(() => {
     let active = true;
     setWorkerProviderRating(null);
@@ -3499,6 +3515,11 @@ export default function RequestDetail() {
                   </View>
                   <View style={styles.acceptedDriverDetails}>
                     <Text style={styles.collapsedDriverName} numberOfLines={1}>{otherProfile?.full_name || "السائق"}</Text>
+                    {driverReputation && (
+                      <Text style={{ color: "#667085", fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 3 }}>
+                        ★ {driverReputation.averageStars.toFixed(1)} · {driverReputation.ratingsCount.toLocaleString("ar-IQ")} تقييم · {driverReputation.completedTrips.toLocaleString("ar-IQ")} رحلة مكتملة
+                      </Text>
+                    )}
                     <Text style={styles.acceptedVehicleName} numberOfLines={2}>
                       {vehicleDetails
                         ? [
