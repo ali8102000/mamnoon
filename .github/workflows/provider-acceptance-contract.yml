@@ -4,7 +4,7 @@ on:
     paths:
       - "tests/scale/provider-acceptance-contract.mjs"
       - "supabase/migrations/20261224020000_provider_acceptance_concurrency_and_worker_offers.sql"
-      - "supabase/migrations/20261225090000_taxi_customer_no_show.sql"
+      - "supabase/migrations/20261227222316_20261225090000_taxi_customer_no_show.sql"
       - "expo-app/app/request/[id].tsx"
       - ".github/workflows/provider-acceptance-contract.yml"
 permissions:
