@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import { isLatestRequestLoad, runRequestLoader } from "./request-loader-safety.ts";
+import { isLatestRequestLoad, parseProviderReputation, runRequestLoader } from "./request-loader-safety.ts";
 
 describe("runRequestLoader", () => {
   it("runs the loader and always finishes on success", async () => {
@@ -36,7 +36,6 @@ describe("isLatestRequestLoad", () => {
 
 describe("parseProviderReputation", () => {
   it("parses the public provider reputation response", async () => {
-    const { parseProviderReputation } = await import("./request-loader-safety.ts");
     expect(parseProviderReputation({ avg_stars: 4.8, ratings_count: 24, completed_jobs: 61 })).toEqual({
       averageStars: 4.8,
       ratingsCount: 24,
