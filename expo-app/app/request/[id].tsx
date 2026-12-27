@@ -466,7 +466,10 @@ export default function RequestDetail() {
   const requestLoadSequenceRef = useRef(0);
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
   const [otherProfile, setOtherProfile] = useState<{ full_name: string | null; avatar_url: string | null; phone: string | null } | null>(null);
+  const otherProfileUserIdRef = useRef<string | null>(null);
+  const otherProfileRouteIdRef = useRef<string | null>(null);
   const [vehicleDetails, setVehicleDetails] = useState<any>(null);
+  const vehicleProviderIdRef = useRef<string | null>(null);
   const [driverReputation, setDriverReputation] = useState<ReturnType<typeof parseProviderReputation>>(null);
   const [workerProviderRating, setWorkerProviderRating] = useState<number | null>(null);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
@@ -980,6 +983,10 @@ export default function RequestDetail() {
       setAttachmentUrl(null);
     }
     if (data?.type === "taxi" && data.provider_id) {
+      if (vehicleProviderIdRef.current !== data.provider_id) {
+        vehicleProviderIdRef.current = data.provider_id;
+        setVehicleDetails(null);
+      }
       const { data: vehicle, error: vehicleError } = await (supabase as any)
         .from("provider_vehicle_public")
         .select("vehicle_make, vehicle_model, vehicle_year, vehicle_color, vehicle_plate")
@@ -993,7 +1000,8 @@ export default function RequestDetail() {
         // view/RLS/network failures instead of blanking the driver's card.
         console.warn("[driver vehicle] public vehicle details unavailable:", vehicleError.message);
       }
-    } else if (data?.type !== "taxi" || ["completed", "cancelled"].includes(data?.status ?? "")) {
+    } else if (data?.type !== "taxi" || !data?.provider_id || ["completed", "cancelled"].includes(data?.status ?? "")) {
+      vehicleProviderIdRef.current = null;
       setVehicleDetails(null);
     }
     if (data?.status === "completed" && user?.id && data.provider_id && data.customer_id) {
@@ -1129,15 +1137,29 @@ export default function RequestDetail() {
   }, [id, isCustomer, request?.status, request?.provider_id, request?.provider_role, loadRequest]);
 
   useEffect(() => {
-    const otherId = request && ["accepted", "in_progress", "completed"].includes(request.status)
+    if (otherProfileRouteIdRef.current !== id) {
+      otherProfileRouteIdRef.current = id;
+      otherProfileUserIdRef.current = null;
+      setOtherProfile(null);
+      setAvatarLoadFailed(false);
+    }
+    const otherId = request?.id === id && request && ["accepted", "in_progress", "completed"].includes(request.status)
       ? request.customer_id === user?.id
         ? request.provider_id
         : request.customer_id
       : null;
     if (!otherId) {
-      // Do not erase a loaded identity during a transient request refresh.
-      if (request && ["completed", "cancelled"].includes(request.status)) setOtherProfile(null);
+      // Preserve the current identity only during a transient refresh of this same request.
+      if (request && ["completed", "cancelled"].includes(request.status)) {
+        otherProfileUserIdRef.current = null;
+        setOtherProfile(null);
+      }
       return;
+    }
+    if (otherProfileUserIdRef.current !== otherId) {
+      otherProfileUserIdRef.current = otherId;
+      setOtherProfile(null);
+      setAvatarLoadFailed(false);
     }
     let active = true;
     supabase
@@ -1150,7 +1172,7 @@ export default function RequestDetail() {
         if (active && !error && data) setOtherProfile(data);
       });
     return () => { active = false; };
-  }, [request?.customer_id, request?.provider_id, request?.status, user?.id]);
+  }, [id, request?.id, request?.customer_id, request?.provider_id, request?.status, user?.id]);
 
   const loadChat = useCallback(async () => {
     if (!request || ["completed", "cancelled"].includes(request.status)) { setChatId(null); setMessages([]); return; }
