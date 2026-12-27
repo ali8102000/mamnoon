@@ -28,7 +28,7 @@ const [
   read("../../expo-app/src/components/active-customer-request-banner.tsx"),
   read("../../supabase/functions/auto-taxi-pricing/index.ts"),
   read("../../expo-app/app/request/new.tsx"),
-  read("../../supabase/migrations/20261221213000_taxi_request_idempotency.sql"),
+  read("../../supabase/migrations/20261223223916_taxi_request_idempotency_20261224010000.sql"),
   read("../../.github/workflows/supabase-edge-function-check.yml"),
   read("../../supabase/migrations/20261127052529_role_isolation_dispatch_v1.sql"),
   read("../../supabase/migrations/20261201131505_fix_worker_offer_acceptance_provider_role_check.sql"),
