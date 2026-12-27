@@ -11,3 +11,6 @@ export async function runRequestLoader(
     onFinally();
   }
 }
+export function isLatestRequestLoad(loadSequence: number, latestSequence: number): boolean {
+  return loadSequence === latestSequence;
+}
