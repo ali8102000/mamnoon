@@ -463,6 +463,7 @@ export default function RequestDetail() {
   const insets = useSafeAreaInsets();
   const { user, roles, activeRole } = useAuth();
   const [request, setRequest] = useState<RequestRecord | null>(null);
+  const requestLoadSequenceRef = useRef(0);
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
   const [otherProfile, setOtherProfile] = useState<{ full_name: string | null; avatar_url: string | null; phone: string | null } | null>(null);
   const [vehicleDetails, setVehicleDetails] = useState<any>(null);
@@ -867,6 +868,7 @@ export default function RequestDetail() {
   }, []);
 
   const loadRequest = useCallback(async () => {
+    const loadSequence = ++requestLoadSequenceRef.current;
     await runRequestLoader(async () => {
     const { data, error } = await (supabase as any)
       .from("service_requests")
@@ -885,6 +887,10 @@ export default function RequestDetail() {
       const { data: codeRow } = await (supabase as any).from("service_requests").select("request_code").eq("id", id).maybeSingle();
       requestCode = (codeRow as any)?.request_code ?? null;
     }
+    // Multiple realtime events can start overlapping reads. Only the newest
+    // response may replace the request snapshot; otherwise a stale "searching"
+    // response can overwrite an accepted request and revert the tracking UI.
+    if (loadSequence !== requestLoadSequenceRef.current) return;
     const providerDisplayPrice = data && data.customer_id !== user?.id
       ? Number(data.provider_arrived_at ? (data.customer_payable ?? data.customer_price ?? data.price_estimate ?? 0) : (data.customer_payable ?? data.customer_price ?? data.price_estimate ?? 0) + Number(data.coupon_discount ?? 0))
       : null;
