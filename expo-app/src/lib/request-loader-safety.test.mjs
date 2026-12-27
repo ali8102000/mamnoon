@@ -35,7 +35,7 @@ describe("isLatestRequestLoad", () => {
 
 
 describe("parseProviderReputation", () => {
-  it("parses the public provider reputation response", async () => {
+  it("parses the public provider reputation response", () => {
     expect(parseProviderReputation({ avg_stars: 4.8, ratings_count: 24, completed_jobs: 61 })).toEqual({
       averageStars: 4.8,
       ratingsCount: 24,
@@ -43,13 +43,11 @@ describe("parseProviderReputation", () => {
     });
   });
 
-  it("does not show a default five-star score without ratings", async () => {
-    const { parseProviderReputation } = await import("./request-loader-safety.ts");
+  it("does not show a default five-star score without ratings", () => {
     expect(parseProviderReputation({ avg_stars: 5, ratings_count: 0, completed_jobs: 0 })).toBeNull();
   });
 
-  it("rejects malformed reputation payloads", async () => {
-    const { parseProviderReputation } = await import("./request-loader-safety.ts");
+  it("rejects malformed reputation payloads", () => {
     expect(parseProviderReputation({ avg_stars: "unknown", ratings_count: 2, completed_jobs: 3 })).toBeNull();
   });
 });
