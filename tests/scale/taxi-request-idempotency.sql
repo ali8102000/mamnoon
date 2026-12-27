@@ -3,8 +3,8 @@ CREATE TABLE public.service_requests (
   customer_id uuid NOT NULL
 );
 
-\i supabase/migrations/20261221213000_taxi_request_idempotency.sql
-\i supabase/migrations/20261221213000_taxi_request_idempotency.sql
+\i supabase/migrations/20261223223916_taxi_request_idempotency_20261224010000.sql
+\i supabase/migrations/20261223223916_taxi_request_idempotency_20261224010000.sql
 
 DO $test$
 DECLARE

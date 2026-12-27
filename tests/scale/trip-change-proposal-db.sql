@@ -59,8 +59,8 @@ BEFORE UPDATE ON public.service_requests
 FOR EACH ROW EXECUTE FUNCTION public.prevent_request_coupon_tampering();
 \ir ../../supabase/migrations/20261222180901_secure_trip_change_proposals.sql
 \ir ../../supabase/migrations/20261222180901_secure_trip_change_proposals.sql
-\ir ../../supabase/migrations/20261222182300_allow_large_transport_stops.sql
-\ir ../../supabase/migrations/20261222182300_allow_large_transport_stops.sql
+\ir ../../supabase/migrations/20261227222411_20261222182300_allow_large_transport_stops.sql
+\ir ../../supabase/migrations/20261227222411_20261222182300_allow_large_transport_stops.sql
 DO $trip_change_test$
 DECLARE
  c uuid:='10000000-0000-4000-8000-000000000001';

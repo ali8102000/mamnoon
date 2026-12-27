@@ -18,8 +18,8 @@ CREATE TABLE public.live_locations(
  heading double precision, updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-\ir ../../supabase/migrations/20261225130000_secure_live_trip_sharing.sql
-\ir ../../supabase/migrations/20261225130000_secure_live_trip_sharing.sql
+\ir ../../supabase/migrations/20261227221749_secure_live_trip_sharing.sql
+\ir ../../supabase/migrations/20261227221749_secure_live_trip_sharing.sql
 
 INSERT INTO public.profiles(id) VALUES
  ('00000000-0000-0000-0000-000000000001'),

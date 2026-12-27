@@ -2,7 +2,7 @@ name: Secure live trip sharing database contract
 on:
   pull_request:
     paths:
-      - "supabase/migrations/20261225130000_secure_live_trip_sharing.sql"
+      - "supabase/migrations/20261227221749_secure_live_trip_sharing.sql"
       - "tests/scale/trip-share-contract.sql"
       - ".github/workflows/trip-share-db-test.yml"
 permissions:
