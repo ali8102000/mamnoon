@@ -2930,6 +2930,11 @@ export default function RequestDetail() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.personName}>{otherProfile.full_name || "مستخدم"}</Text>
+              {isCustomer && request.type === "taxi" && driverReputation && (
+                <Text style={{ color: "#667085", fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 3 }}>
+                  ★ {driverReputation.averageStars.toFixed(1)} · {driverReputation.ratingsCount.toLocaleString("ar-IQ")} تقييم · {driverReputation.completedTrips.toLocaleString("ar-IQ")} رحلة مكتملة
+                </Text>
+              )}
               <View style={styles.personQuickActions}>
                 {!!otherProfile.phone && <TouchableOpacity accessibilityRole="button" accessibilityLabel="اتصال هاتفي بالطرف الآخر" style={[styles.personQuickButton, styles.personCallButton]} onPress={() => callMamnoonPhone(otherProfile.phone!)}><Text style={styles.personQuickButtonText}>📞 اتصال هاتفي</Text></TouchableOpacity>}
                 {!!chatId && !["completed", "cancelled"].includes(request.status) && <TouchableOpacity accessibilityRole="button" accessibilityLabel="فتح المحادثة" style={[styles.personQuickButton, styles.personChatButton]} onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })}><Text style={styles.personQuickButtonText}>💬 المحادثة{messages.length ? ` · ${messages.length}` : ""}</Text></TouchableOpacity>}
