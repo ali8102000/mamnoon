@@ -268,7 +268,7 @@ assert.ok(expiryGuardMigration.includes('REVOKE ALL ON FUNCTION public.reject_wo
 assert.ok(expiryGuardMigration.includes('GRANT EXECUTE ON FUNCTION public.reject_worker_service_offer(uuid) TO authenticated'), 'worker rejection RPC must remain available to authenticated users');
 console.log('PASS expired technician offer rejection guard and RPC grants');
 
-const reconciliationMigrationPath = path.join(root, 'supabase', 'migrations', '20261228070000_reconcile_provider_offer_and_team_lifecycle.sql');
+const reconciliationMigrationPath = path.join(root, 'supabase', 'migrations', '20261228064503_reconcile_provider_offer_and_team_lifecycle.sql');
 const reconciliationMigration = fs.readFileSync(reconciliationMigrationPath, 'utf8');
 const reconciliationFn = (name) => {
   const start = reconciliationMigration.indexOf(`CREATE OR REPLACE FUNCTION public.${name}`);
