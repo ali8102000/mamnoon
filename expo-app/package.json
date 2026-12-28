@@ -17,7 +17,7 @@
     "test:customer-search-sheet": "node scripts/check-customer-search-sheet.mjs",
     "test:live-road-routing": "node scripts/check-live-road-routing.mjs",
     "test:animated-splash": "node scripts/check-animated-splash.mjs",
-    "test:treasure-map": "node scripts/check-treasure-map-artwork.mjs && node scripts/check-refractive-search-lens.mjs",
+    "test:treasure-map": "node scripts/check-treasure-map-artwork.mjs && node scripts/check-refractive-search-lens.mjs && node scripts/check-skia-shader.mjs",
     "test:live-tracking-map": "node scripts/check-live-tracking-map-ui.mjs",
     "test:customer-trip-privacy-brand": "node scripts/check-customer-trip-privacy-and-brand.mjs",
     "test:urgency-admin-pricing": "node scripts/check-urgency-admin-pricing.mjs",
