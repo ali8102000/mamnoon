@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const migration = readFileSync("supabase/migrations/20261228110000_dedupe_offer_notifications.sql", "utf8");
+const migration = readFileSync("supabase/migrations/20261228072559_dedupe_offer_notifications.sql", "utf8");
 assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS public.notification_offer_dedupe"));
 assert.ok(migration.includes("PRIMARY KEY (provider_id, offer_id)"));
 assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.dedupe_ride_offer_notification()"));
