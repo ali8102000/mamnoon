@@ -593,7 +593,6 @@ export default function RequestDetail() {
 
   useEffect(() => {
     if (
-      !isProvider ||
       activeRole !== "large_driver" ||
       request?.type !== "taxi" ||
       request?.vehicle_category !== "large" ||
@@ -602,7 +601,7 @@ export default function RequestDetail() {
     ) return;
     initializedLargeOfferRequestRef.current = request.id;
     setLargeOfferPrice(String(getProviderOfferFloor(request.customer_price)));
-  }, [activeRole, isProvider, request?.id, request?.type, request?.vehicle_category, request?.status, request?.customer_price]);
+  }, [activeRole, request?.id, request?.type, request?.vehicle_category, request?.status, request?.customer_price]);
   const tripChangeExpiresAt = Date.parse(tripChangeProposal?.expires_at ?? "");
   const tripChangePending = tripChangeProposal?.status === "pending" &&
     (!Number.isFinite(tripChangeExpiresAt) || tripChangeExpiresAt > dispatchClock);
