@@ -29,13 +29,13 @@ test("preserves the best available reading when all readings exceed the UI thres
   });
 });
 
-test("treats a missing accuracy value as unknown rather than precise", () => {
+test("prefers a known accuracy over a reading with unknown accuracy", () => {
   const unknownAccuracy = { coords: { accuracy: null } };
   const inaccurate = { coords: { accuracy: 74 } };
 
   expect(selectBestLocationFix([unknownAccuracy, inaccurate])).toEqual({
-    position: unknownAccuracy,
-    accuracy: Number.POSITIVE_INFINITY,
+    position: inaccurate,
+    accuracy: 74,
   });
 });
 
