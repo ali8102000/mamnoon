@@ -30,5 +30,3 @@ for (const match of imageModule.matchAll(/base64,([A-Za-z0-9+/=]+)"/g)) {
 }
 
 console.log("Clear treasure map and live magnifier reveal checks passed.");
-
-[Shellway operation op_my6v6fvpcaf4cbc9: completed · sha256 21908e5cafbc6f84…]
