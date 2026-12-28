@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const migration = readFileSync("supabase/migrations/20261228110000_dedupe_offer_notifications.sql", "utf8");
+assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS public.notification_offer_dedupe"));
+assert.ok(migration.includes("PRIMARY KEY (provider_id, offer_id)"));
+assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.dedupe_ride_offer_notification()"));
+assert.ok(migration.includes("BEFORE INSERT ON public.notifications"));
+assert.ok(migration.includes("RETURN NULL"));
+assert.ok(migration.includes("app_variant"));
+assert.ok(migration.includes("ON CONFLICT (provider_id, offer_id) DO NOTHING"));
+assert.ok(migration.includes("o.provider_role::text = 'large_driver'"));
+assert.ok(migration.includes("row_number() OVER"));
+assert.ok(migration.includes("IF NEW.provider_role = 'large_driver' THEN RETURN NEW; END IF;"));
+assert.ok(migration.includes("INSERT INTO public.notification_offer_dedupe(provider_id, offer_id)"));
+console.log("Offer notification deduplication contract checks passed.");
