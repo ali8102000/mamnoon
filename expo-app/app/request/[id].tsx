@@ -4220,4 +4220,3 @@ const styles = StyleSheet.create({
   ratingSubmit: { flex: 1.4, backgroundColor: "#142B4B", borderRadius: 15, paddingHorizontal: 18, paddingVertical: 14, alignItems: "center", justifyContent: "center" },
   ratingSubmitText: { color: "#FFFFFF", fontSize: 12, fontWeight: "900" },
 });
-[Shellway operation op_my6v63f2134af2b1: completed · sha256 3fa7d0e3362a9d2c…]
