@@ -26,6 +26,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { SvgUri } from "react-native-svg";
 import Svg, { Circle as SvgCircle, Defs as SvgDefs, LinearGradient as SvgLinearGradient, Path as SvgPath, Rect as SvgRect, Stop as SvgStop } from "react-native-svg";
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import { RefractiveMagnifier } from "@/components/search-refractive-lens";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { getNotificationChannelId, loadNotificationPreferences } from "@/lib/notification-sound";
@@ -180,19 +181,6 @@ function SearchingMapArtwork() {
     ],
   }));
 
-  const revealMapStyle = useAnimatedStyle(() => {
-    const x = lensX(sweep.value);
-    const y = lensY(sweep.value);
-    const zoom = 2.25;
-    return {
-      transform: [
-        { translateX: -x * (zoom - 1) },
-        { translateY: -y * (zoom - 1) },
-        { scale: zoom },
-      ],
-    };
-  });
-
   return (
     <View
       style={{ width: "100%", height: 238, alignItems: "flex-start", justifyContent: "flex-start", overflow: "hidden", borderRadius: 18, backgroundColor: "#152B32" }}
@@ -207,30 +195,15 @@ function SearchingMapArtwork() {
         accessibilityLabel="تفاصيل خريطة الكنز"
       />
 
+      <RefractiveMagnifier width={windowWidth} height={238} progress={sweep} />
+
       <Animated.View
         pointerEvents="none"
         style={[
-          {
-            position: "absolute",
-            left: 0,
-            top: 0,
-            width: 84,
-            height: 84,
-            borderRadius: 42,
-            overflow: "hidden",
-            borderWidth: 1.5,
-            borderColor: "rgba(245,220,160,0.95)",
-            backgroundColor: "#FFFFFF",
-          },
+          { position: "absolute", left: 0, top: 0, width: 84, height: 84 },
           lensPositionStyle,
         ]}
       >
-        <Animated.Image
-          source={{ uri: TREASURE_MAP_IMAGE }}
-          resizeMode="cover"
-          fadeDuration={0}
-          style={[{ width: windowWidth, height: 238 }, revealMapStyle]}
-        />
         <Svg pointerEvents="none" width="100%" height="100%" viewBox="0 0 84 84" style={StyleSheet.absoluteFill}>
           <SvgDefs>
             <SvgLinearGradient id="treasureLensGlass" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -4247,3 +4220,4 @@ const styles = StyleSheet.create({
   ratingSubmit: { flex: 1.4, backgroundColor: "#142B4B", borderRadius: 15, paddingHorizontal: 18, paddingVertical: 14, alignItems: "center", justifyContent: "center" },
   ratingSubmitText: { color: "#FFFFFF", fontSize: 12, fontWeight: "900" },
 });
+[Shellway operation op_my6v63f2134af2b1: completed · sha256 3fa7d0e3362a9d2c…]
