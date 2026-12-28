@@ -59,10 +59,15 @@ Deno.serve(async(req:Request)=>{
    }
   }
   const requestedReturn=(payment.metadata as any)?.returnUrl;
-  const safeReturn=new URL(fallback);
-  const candidate=requestedReturn ? new URL(requestedReturn) : new URL("/home",fallback);
-  if(candidate.origin!==safeReturn.origin) throw new Error("invalid_return_origin");
-  const finalUrl=candidate; finalUrl.searchParams.set("payment",finalStatus); finalUrl.searchParams.set("ref",reference);
+  const candidate=requestedReturn ? new URL(requestedReturn) : new URL("/",fallback);
+  // Accept only the app's wallet or a UUID request route; never redirect to an arbitrary URL.
+  const appPath=candidate.pathname==="/" ? "/profile" : candidate.pathname;
+  if(appPath!=="/profile" && !/^\\/request\\/[0-9a-f-]{36}$/i.test(appPath)) throw new Error("invalid_return_path");
+  const route=appPath.replace(/^\\/+/, "");
+  const finalUrl=new URL("mamnoon://"+route);
+  candidate.searchParams.forEach((value,key)=>finalUrl.searchParams.set(key,value));
+  finalUrl.searchParams.set("payment",finalStatus);
+  finalUrl.searchParams.set("ref",reference);
   return Response.redirect(finalUrl.toString(),303);
  }catch(_error){
   const finalUrl=new URL("/home",fallback); finalUrl.searchParams.set("payment","pending");
