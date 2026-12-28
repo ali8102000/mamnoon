@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { resolveMamnoonBuildConfig } from "./app-build-variant";
+import { resolveMamnoonBuildConfig } from "./app-build-variant.js";
 
 describe("resolveMamnoonBuildConfig", () => {
   it("keeps the customer app as the default build", () => {
