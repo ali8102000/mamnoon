@@ -25,7 +25,8 @@ for (const section of manifest.adminSections) {
 }
 
 const webAdmin = readWeb("src/routes/admin.tsx");
-const nativeAdmin = read("app/admin.tsx");
+const nativeAdmin = read("app/admin/index.tsx");
+check("admin dashboard route has one canonical Expo Router entry", existsNative("app/admin/index.tsx") && !existsNative("app/admin.tsx"), "Dashboard must live inside the admin directory to avoid a file/folder route collision");
 const nativeStaffHub = read("app/admin/staff.tsx");
 for (const section of manifest.adminSections) {
   check("web admin section key: " + section.key, webAdmin.includes('key: "' + section.key + '"'), section.label);
