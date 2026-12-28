@@ -1,10 +1,10 @@
+import { useMemo } from "react";
 import {
   Canvas,
   Circle,
   ImageShader,
   Shader,
   Skia,
-  useImage,
 } from "@shopify/react-native-skia";
 import {
   interpolate,
@@ -55,7 +55,10 @@ export function RefractiveMagnifier({
   height,
   progress,
 }: RefractiveMagnifierProps) {
-  const mapImage = useImage(TREASURE_MAP_IMAGE);
+  const mapImage = useMemo(() => {
+    const encodedMap = TREASURE_MAP_IMAGE.slice(TREASURE_MAP_IMAGE.indexOf(",") + 1);
+    return Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(encodedMap));
+  }, []);
   const left = useDerivedValue(() =>
     interpolate(progress.value, [0, 0.25, 0.5, 0.75, 1], [8, width - 94, width - 94, 8, 8]),
   );
