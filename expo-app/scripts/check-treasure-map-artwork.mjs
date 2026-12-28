@@ -11,10 +11,11 @@ assert.ok(componentEnd > componentStart, "SearchingMapArtwork must have a comple
 
 const component = requestScreen.slice(componentStart, componentEnd);
 assert.ok(component.includes("source={{ uri: TREASURE_MAP_IMAGE }}"), "base map must use the bundled image");
-assert.ok(component.includes("borderRadius: 42") && component.includes('overflow: "hidden"'), "magnifier aperture must clip to a circle");
-assert.ok(component.includes("const zoom = 2.25"), "lens must magnify the underlying map");
-assert.ok(component.includes("translateX: -x * (zoom - 1)"), "magnified map must track horizontal lens position");
-assert.ok(component.includes("translateY: -y * (zoom - 1)"), "magnified map must track vertical lens position");
+const lensComponent = readFileSync(new URL("../src/components/search-refractive-lens.tsx", import.meta.url), "utf8");
+assert.ok(component.includes("<RefractiveMagnifier"), "search artwork must use the GPU refractive magnifier");
+assert.ok(lensComponent.includes("Skia.RuntimeEffect.Make("), "magnifier must use a compiled Skia shader");
+assert.ok(lensComponent.includes("lensCenter + delta / zoom"), "shader must sample a genuinely magnified map region");
+assert.ok(lensComponent.includes("samplePoint += direction * refraction"), "shader must distort the sampled image coordinates");
 assert.doesNotMatch(component, /fogDrift|SvgEllipse|ضباب|دخان|opacity=\{0\.94\}/, "search map must remain clear without a fog or smoke overlay");
 assert.ok(component.includes("withRepeat("), "magnifier must keep its continuous sweep animation");
 assert.ok(component.includes("source={{ uri: SEARCH_LENS_IMAGE }}"), "separate lens frame must remain layered above the reveal");
@@ -29,3 +30,5 @@ for (const match of imageModule.matchAll(/base64,([A-Za-z0-9+/=]+)"/g)) {
 }
 
 console.log("Clear treasure map and live magnifier reveal checks passed.");
+
+[Shellway operation op_my6v6fvpcaf4cbc9: completed · sha256 21908e5cafbc6f84…]
