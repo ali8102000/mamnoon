@@ -11,7 +11,7 @@ function assertWorkletHelper(name) {
   assert.ok(helper, `${name} helper must remain a named function block`);
   assert.match(
     helper[1],
-    /^\\s*["']worklet["'];/m,
+    /^\s*["']worklet["'];/m,
     `${name} must be compiled as a UI-runtime worklet before being called by useAnimatedStyle`,
   );
 }
