@@ -8,7 +8,7 @@ const callback = readFileSync(resolve(here, "../../supabase/functions/zaincash-c
 const payment = readFileSync(resolve(here, "../../supabase/functions/zaincash-create-payment/index.ts"), "utf8");
 
 assert.ok(callback.includes('appPath!=="/profile"') && callback.includes("invalid_return_path"), "callback must allow only the wallet or UUID request path");
-assert.ok(callback.includes('appPath!=="/profile"') && callback.includes("invalid_return_path"), "callback must allow only the wallet or UUID request path");
+assert.ok(callback.includes("[0-9a-f-]{36}"), "request deep-links must use UUID identifiers");
 assert.match(callback, /new URL\(\"mamnoon:\/\/\"\+route\)/);
 assert.match(callback, /candidate\.searchParams\.forEach/);
 assert.doesNotMatch(callback, /const finalUrl=candidate/);
