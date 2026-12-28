@@ -14,6 +14,8 @@ const requestDetails = read("../app/request/[id].tsx");
 const appVariant = read("../src/lib/app-variant.ts");
 assert.ok(appVariant.includes('"customer"') && appVariant.includes('"driver"') && appVariant.includes('"large_driver"') && appVariant.includes('"worker"'), "all four native app variants must remain represented");
 assert.ok(providerModal.includes("submit_large_vehicle_offer"), "Naql must submit large-vehicle bids");
+assert.ok(providerModal.includes("accept_large_vehicle_request"), "Naql must be able to accept the customer budget directly");
+assert.ok(providerModal.includes("قبول ميزانية الزبون مباشرة"), "Naql incoming offer must expose direct acceptance and counteroffer choices");
 assert.ok(providerModal.includes("submit_worker_service_offer"), "Usta negotiable requests must submit worker bids");
 assert.ok(providerModal.includes("isNegotiableWorker"), "Usta must receive a bid form for negotiable service requests");
 assert.ok(providerModal.includes("getProviderOfferFloor"), "incoming provider offers must start from the customer budget");
