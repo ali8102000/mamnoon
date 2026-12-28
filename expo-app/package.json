@@ -27,7 +27,7 @@
     "test:expo-sdk-alignment": "expo install --check",
     "test:system-navigation-layout": "bun test src/lib/native-bottom-navigation-layout.test.mjs",
     "test:request-submission-lock": "bun test src/lib/request-submission-lock.test.mjs",
-    "test:app-build-variant": "bun test src/lib/app-build-variant.test.ts"
+    "test:app-build-variant": "bun test src/lib/app-build-variant.test.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/tajawal": "0.4.1",
