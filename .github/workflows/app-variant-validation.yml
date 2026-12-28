@@ -50,6 +50,10 @@ jobs:
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
 
+      - name: Install Expo app dependencies
+        working-directory: expo-app
+        run: bun install --frozen-lockfile
+
       - name: Test build variant mapping
         working-directory: expo-app
         run: bun run test:app-build-variant
