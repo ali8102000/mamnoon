@@ -170,7 +170,7 @@ const commissionMigration = arrivalMigration.slice(arrivalMigration.indexOf('CRE
 assert.ok(commissionMigration.includes("NEW.type::text = 'taxi'"), 'large taxi arrival must retain its arrival commission milestone');
 assert.ok(commissionMigration.includes("OLD.status::text IS DISTINCT FROM 'in_progress'"), 'normal taxi commission must be charged when the ride starts');
 assert.ok(walletNativeRequest.includes('const arrivalRequired = request.type === "service" || request.type === "taxi";'), 'provider UI must require arrival for every taxi');
-assert.ok(walletNativeRequest.includes('request.type === "taxi" ? "وصلت لمكان الانطلاق" : "وصلت للموقع"'), 'taxi arrival action must identify the pickup point');
+assert.ok(walletNativeRequest.includes('"وصلت لمكان الانطلاق"') && walletNativeRequest.includes('"وصلت لموقع التحميل"'), 'taxi and Naql arrival actions must identify their pickup points');
 assert.ok(walletNativeRequest.includes('وصل الكابتن إلى نقطة الانطلاق'), 'customer tracking must show taxi pickup arrival');
 assert.ok(walletNativeRequest.includes('Linking.openURL("tel:911")'), 'trip safety menu must offer Iraq emergency 911');
 console.log('PASS taxi arrival-before-start lifecycle contract');
