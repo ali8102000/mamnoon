@@ -36,9 +36,11 @@ export function getSupabasePublishableKey(): string {
  * without downtime while Edge Function secrets are rolled out.
  */
 export function getSupabaseSecretKey(): string {
+  // Privileged PostgREST and Storage calls require the service_role JWT.
+  // Keep the opaque secret API key as a fallback for gateway-only auth.
   const key =
-    readKeyFromDictionary("SUPABASE_SECRET_KEYS") ??
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() ??
+    readKeyFromDictionary("SUPABASE_SECRET_KEYS");
   if (!key) {
     throw new Error("missing_supabase_secret_key");
   }
