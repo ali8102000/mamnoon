@@ -18,7 +18,7 @@ function assertWorkletHelper(name) {
 
 assertWorkletHelper("lensX");
 assertWorkletHelper("lensY");
-assert.match(requestScreen, /lensX\\(sweep\\.value\\)/, "search lens animation must use the worklet-safe X helper");
-assert.match(requestScreen, /lensY\\(sweep\\.value\\)/, "search lens animation must use the worklet-safe Y helper");
+assert.match(requestScreen, /lensX\(sweep\.value\)/, "search lens animation must use the worklet-safe X helper");
+assert.match(requestScreen, /lensY\(sweep\.value\)/, "search lens animation must use the worklet-safe Y helper");
 
 console.log("Worklet runtime crash regression checks passed.");
