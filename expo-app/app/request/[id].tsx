@@ -24,7 +24,7 @@ import {
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
 import { LinearGradient } from "expo-linear-gradient";
 import { SvgUri } from "react-native-svg";
-import Svg, { Circle as SvgCircle, Defs as SvgDefs, Ellipse as SvgEllipse, LinearGradient as SvgLinearGradient, Path as SvgPath, Rect as SvgRect, Stop as SvgStop } from "react-native-svg";
+import Svg, { Circle as SvgCircle, Defs as SvgDefs, LinearGradient as SvgLinearGradient, Path as SvgPath, Rect as SvgRect, Stop as SvgStop } from "react-native-svg";
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
@@ -151,7 +151,6 @@ const SERVICE_IMAGES: Record<string, number> = {
 function SearchingMapArtwork() {
   const { width: windowWidth } = useWindowDimensions();
   const sweep = useSharedValue(0);
-  const fogDrift = useSharedValue(0);
 
   useEffect(() => {
     sweep.value = withRepeat(
@@ -159,16 +158,10 @@ function SearchingMapArtwork() {
       -1,
       true,
     );
-    fogDrift.value = withRepeat(
-      withTiming(1, { duration: 18000, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
     return () => {
       sweep.value = 0;
-      fogDrift.value = 0;
     };
-  }, [fogDrift, sweep]);
+  }, [sweep]);
 
   const lensX = (progress: number) => {
     "worklet";
@@ -200,14 +193,10 @@ function SearchingMapArtwork() {
     };
   });
 
-  const fogStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: interpolate(fogDrift.value, [0, 1], [-12, 12]) }],
-  }));
-
   return (
     <View
       style={{ width: "100%", height: 238, alignItems: "flex-start", justifyContent: "flex-start", overflow: "hidden", borderRadius: 18, backgroundColor: "#152B32" }}
-      accessibilityLabel="خريطة كنز بضباب كثيف وعدسة تكشف تفاصيل الخريطة نفسها"
+      accessibilityLabel="خريطة كنز واضحة وعدسة مكبرة تكشف تفاصيلها"
     >
       <Image
         source={{ uri: TREASURE_MAP_IMAGE }}
@@ -217,19 +206,6 @@ function SearchingMapArtwork() {
         accessible
         accessibilityLabel="تفاصيل خريطة الكنز"
       />
-
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, fogStyle]}>
-        <Svg width="100%" height="100%" viewBox="0 0 400 238" preserveAspectRatio="xMidYMid slice">
-          <SvgRect x="0" y="0" width="400" height="238" fill="#E7EEF2" opacity={0.94} />
-          <SvgEllipse cx="55" cy="55" rx="104" ry="70" fill="#FFFFFF" opacity={0.96} />
-          <SvgEllipse cx="166" cy="30" rx="118" ry="67" fill="#F8FBFD" opacity={0.97} />
-          <SvgEllipse cx="286" cy="65" rx="130" ry="82" fill="#FFFFFF" opacity={0.95} />
-          <SvgEllipse cx="365" cy="170" rx="112" ry="88" fill="#EDF3F6" opacity={0.97} />
-          <SvgEllipse cx="205" cy="178" rx="142" ry="82" fill="#F9FCFD" opacity={0.96} />
-          <SvgEllipse cx="48" cy="188" rx="112" ry="78" fill="#F2F7F9" opacity={0.97} />
-          <SvgPath d="M0 112 C42 78 78 145 120 111 S194 76 232 116 S312 148 354 111 S390 100 400 116 L400 238 L0 238Z" fill="#FFFFFF" opacity={0.82} />
-        </Svg>
-      </Animated.View>
 
       <Animated.View
         pointerEvents="none"
@@ -276,7 +252,7 @@ function SearchingMapArtwork() {
           fadeDuration={0}
           style={{ width: 94, height: 94 }}
           accessible
-          accessibilityLabel="عدسة مكبرة ذهبية تكشف الخريطة تحت الضباب"
+          accessibilityLabel="عدسة مكبرة ذهبية فوق الخريطة"
         />
       </Animated.View>
     </View>
