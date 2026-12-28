@@ -268,4 +268,40 @@ assert.ok(expiryGuardMigration.includes('REVOKE ALL ON FUNCTION public.reject_wo
 assert.ok(expiryGuardMigration.includes('GRANT EXECUTE ON FUNCTION public.reject_worker_service_offer(uuid) TO authenticated'), 'worker rejection RPC must remain available to authenticated users');
 console.log('PASS expired technician offer rejection guard and RPC grants');
 
+const reconciliationMigrationPath = path.join(root, 'supabase', 'migrations', '20261228060000_reconcile_provider_offer_and_team_lifecycle.sql');
+const reconciliationMigration = fs.readFileSync(reconciliationMigrationPath, 'utf8');
+const reconciliationFn = (name) => {
+  const start = reconciliationMigration.indexOf(`CREATE OR REPLACE FUNCTION public.${name}`);
+  assert.notEqual(start, -1, `missing reconciled function ${name}`);
+  const end = reconciliationMigration.indexOf('$function$;', start);
+  assert.notEqual(end, -1, `unterminated reconciled function ${name}`);
+  return reconciliationMigration.slice(start, end + '$function$;'.length);
+};
+const reconciledServiceAccept = reconciliationFn('accept_service_request');
+assert.ok(reconciledServiceAccept.includes('INSERT INTO public.service_request_providers'), 'service acceptance must persist multi-worker team assignments');
+assert.ok(reconciledServiceAccept.includes('v_people_after >= v_target'), 'service acceptance must wait for requested team capacity');
+assert.ok(reconciledServiceAccept.includes('hashtextextended(_request_id::text, 91840061)'), 'service acceptance must lock the request');
+assert.ok(reconciledServiceAccept.includes("auth.uid()::text || ':' || v_role"), 'service acceptance must lock the selected provider role');
+const reconciledLargeAccept = reconciliationFn('accept_large_vehicle_request');
+assert.ok(reconciledLargeAccept.includes('hashtextextended(_request_id::text, 91840061)'), 'large vehicle acceptance must lock the request');
+assert.ok(reconciledLargeAccept.includes("auth.uid()::text || ':large_driver'"), 'large vehicle acceptance must lock the large-driver role');
+const reconciledWorkerSubmit = reconciliationFn('submit_worker_service_offer');
+assert.ok(reconciledWorkerSubmit.includes('hashtextextended(_request_id::text, 91840061)'), 'worker offer submission must lock the request');
+assert.ok(reconciledWorkerSubmit.includes("auth.uid()::text || ':worker'"), 'worker offer submission must lock the worker role');
+assert.ok(reconciledWorkerSubmit.includes('worker_team_capacity_insufficient'), 'worker offer submission must enforce team capacity');
+const reconciledLargeSubmit = reconciliationFn('submit_large_vehicle_offer');
+assert.ok(reconciledLargeSubmit.includes('hashtextextended(_request_id::text, 91840061)'), 'large vehicle offer submission must lock the request');
+assert.ok(reconciledLargeSubmit.includes("auth.uid()::text || ':large_driver'"), 'large vehicle offer submission must lock the large-driver role');
+for (const [signature, role] of [
+  ['public.accept_service_request(uuid)', 'accept_service_request'],
+  ['public.accept_large_vehicle_request(uuid)', 'accept_large_vehicle_request'],
+  ['public.submit_large_vehicle_offer(uuid, integer, text)', 'submit_large_vehicle_offer'],
+  ['public.submit_worker_service_offer(uuid, integer, text)', 'submit_worker_service_offer'],
+]) {
+  assert.ok(reconciliationMigration.includes(`REVOKE ALL ON FUNCTION ${signature} FROM PUBLIC, anon`), `${role} must not be executable by PUBLIC or anon`);
+  assert.ok(reconciliationMigration.includes(`GRANT EXECUTE ON FUNCTION ${signature} TO authenticated`), `${role} must remain available to authenticated users`);
+}
+console.log('PASS provider request locks, role locks, and multi-worker team reconciliation');
+
+
 
