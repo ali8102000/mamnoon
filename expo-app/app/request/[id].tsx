@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { runRequestLoader } from "@/lib/request-loader-safety";
+import { isLatestRequestLoad, parseProviderReputation, runRequestLoader } from "@/lib/request-loader-safety";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Appearance, Linking } from "react-native";
 import {
@@ -463,9 +463,14 @@ export default function RequestDetail() {
   const insets = useSafeAreaInsets();
   const { user, roles, activeRole } = useAuth();
   const [request, setRequest] = useState<RequestRecord | null>(null);
+  const requestLoadSequenceRef = useRef(0);
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
   const [otherProfile, setOtherProfile] = useState<{ full_name: string | null; avatar_url: string | null; phone: string | null } | null>(null);
+  const otherProfileUserIdRef = useRef<string | null>(null);
+  const otherProfileRouteIdRef = useRef<string | null>(null);
   const [vehicleDetails, setVehicleDetails] = useState<any>(null);
+  const vehicleProviderIdRef = useRef<string | null>(null);
+  const [driverReputation, setDriverReputation] = useState<ReturnType<typeof parseProviderReputation>>(null);
   const [workerProviderRating, setWorkerProviderRating] = useState<number | null>(null);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -662,6 +667,21 @@ export default function RequestDetail() {
     const interval = setInterval(() => { void checkPendingZainCash(); }, 30000);
     return () => { active = false; clearInterval(interval); };
   }, [isCustomer, request?.id, request?.status, user?.id]);
+  useEffect(() => {
+    let active = true;
+    setDriverReputation(null);
+    if (!isCustomer || request?.type !== "taxi" || !request.provider_id || !["accepted", "in_progress"].includes(request.status)) {
+      return () => { active = false; };
+    }
+    void (supabase as any)
+      .rpc("get_provider_reputation", { p_user_id: request.provider_id })
+      .then(({ data, error }: { data: unknown; error: unknown }) => {
+        if (!active || error) return;
+        setDriverReputation(parseProviderReputation(data));
+      });
+    return () => { active = false; };
+  }, [isCustomer, request?.id, request?.type, request?.provider_id, request?.status]);
+
   useEffect(() => {
     let active = true;
     setWorkerProviderRating(null);
@@ -868,6 +888,7 @@ export default function RequestDetail() {
   }, []);
 
   const loadRequest = useCallback(async () => {
+    const loadSequence = ++requestLoadSequenceRef.current;
     await runRequestLoader(async () => {
     const { data, error } = await (supabase as any)
       .from("service_requests")
@@ -876,6 +897,7 @@ export default function RequestDetail() {
       )
       .eq("id", id)
       .maybeSingle();
+    if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
     if (error) {
       setRequest(null);
       setLoading(false);
@@ -886,6 +908,10 @@ export default function RequestDetail() {
       const { data: codeRow } = await (supabase as any).from("service_requests").select("request_code").eq("id", id).maybeSingle();
       requestCode = (codeRow as any)?.request_code ?? null;
     }
+    // Multiple realtime events can start overlapping reads. Only the newest
+    // response may replace the request snapshot; otherwise a stale "searching"
+    // response can overwrite an accepted request and revert the tracking UI.
+    if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
     const providerDisplayPrice = data && data.customer_id !== user?.id
       ? Number(data.provider_arrived_at ? (data.customer_payable ?? data.customer_price ?? data.price_estimate ?? 0) : (data.customer_payable ?? data.customer_price ?? data.price_estimate ?? 0) + Number(data.coupon_discount ?? 0))
       : null;
@@ -899,6 +925,7 @@ export default function RequestDetail() {
         .select("provider_id,team_size,accepted_at")
         .eq("request_id", id)
         .order("accepted_at", { ascending: true });
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       if (membersError) {
         console.warn("[service request providers] membership read failed; using assigned-provider fallback:", membersError.message);
       }
@@ -913,6 +940,7 @@ export default function RequestDetail() {
           .select("team_size")
           .eq("user_id", data.provider_id)
           .maybeSingle();
+        if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
         const savedTeamSize = Number(primaryWorker?.team_size);
         if (Number.isFinite(savedTeamSize) && savedTeamSize >= 1) {
           primaryTeamSize = Math.min(10, Math.floor(savedTeamSize));
@@ -936,6 +964,7 @@ export default function RequestDetail() {
         .eq("status", "pending")
         .gt("expires_at", new Date().toISOString())
         .maybeSingle();
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       setActiveOffer(ownOffer ?? null);
     } else {
       setActiveOffer(null);
@@ -944,6 +973,7 @@ export default function RequestDetail() {
       const { data: signedAttachment, error: attachmentError } = await supabase.storage
         .from("request-attachments")
         .createSignedUrl(data.attachment_path, 60 * 60);
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       if (attachmentError) {
         console.warn("[request attachment] signed URL unavailable:", attachmentError.message);
         setAttachmentUrl(null);
@@ -954,11 +984,16 @@ export default function RequestDetail() {
       setAttachmentUrl(null);
     }
     if (data?.type === "taxi" && data.provider_id) {
+      if (vehicleProviderIdRef.current !== data.provider_id) {
+        vehicleProviderIdRef.current = data.provider_id;
+        setVehicleDetails(null);
+      }
       const { data: vehicle, error: vehicleError } = await (supabase as any)
         .from("provider_vehicle_public")
         .select("vehicle_make, vehicle_model, vehicle_year, vehicle_color, vehicle_plate")
         .eq("provider_id", data.provider_id)
         .maybeSingle();
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       if (!vehicleError && vehicle) {
         setVehicleDetails(vehicle);
       } else if (vehicleError) {
@@ -966,17 +1001,20 @@ export default function RequestDetail() {
         // view/RLS/network failures instead of blanking the driver's card.
         console.warn("[driver vehicle] public vehicle details unavailable:", vehicleError.message);
       }
-    } else if (data?.type !== "taxi" || ["completed", "cancelled"].includes(data?.status ?? "")) {
+    } else if (data?.type !== "taxi" || !data?.provider_id || ["completed", "cancelled"].includes(data?.status ?? "")) {
+      vehicleProviderIdRef.current = null;
       setVehicleDetails(null);
     }
     if (data?.status === "completed" && user?.id && data.provider_id && data.customer_id) {
       const { data: existingRating } = await supabase.from("ratings").select("id").eq("request_id", id).eq("rater_id", user.id).maybeSingle();
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       if (existingRating) {
         setShowRating(false);
       } else {
         const rateeId = data.provider_id === user.id ? data.customer_id : data.provider_id;
         const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
         const { data: weeklyRating } = await (supabase as any).from("ratings").select("id").eq("rater_id", user.id).eq("ratee_id", rateeId).gte("created_at", weekAgo).limit(1).maybeSingle();
+        if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
         setShowRating(!weeklyRating);
         if (weeklyRating && weeklyRatingNoticeRef.current !== rateeId) {
           weeklyRatingNoticeRef.current = rateeId;
@@ -988,8 +1026,10 @@ export default function RequestDetail() {
     }
     try {
       const { data: gatewayStatus, error: gatewayStatusError } = await supabase.functions.invoke("zaincash-config-status", { body: {} });
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       setPaymentGatewayEnabled(!gatewayStatusError && gatewayStatus?.ready === true);
     } catch (gatewayError) {
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       console.warn("[payment] gateway status unavailable:", gatewayError);
       setPaymentGatewayEnabled(false);
     }
@@ -1003,10 +1043,12 @@ export default function RequestDetail() {
           .gt("expires_at", new Date().toISOString())
           .not("proposed_price", "is", null)
           .order("sent_at", { ascending: false });
+        if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
         const providerIds: string[] = [...new Set<string>((bids ?? []).map((bid: any) => String(bid.provider_id)))];
         const { data: profiles } = providerIds.length
           ? await supabase.from("profiles").select("id, full_name, phone, avatar_url").in("id", providerIds)
           : { data: [] };
+        if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
         const byId = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
         setLargeOffers((bids ?? []).map((bid: any) => ({ ...bid, profile: byId.get(bid.provider_id) ?? null })));
       } else {
@@ -1019,6 +1061,7 @@ export default function RequestDetail() {
           .eq("request_id", id)
           .eq("provider_id", user?.id)
           .maybeSingle();
+        if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
         setMyLargeOffer(ownOffer ?? null);
         if (ownOffer?.proposed_price) setLargeOfferPrice(String(ownOffer.proposed_price));
         if (ownOffer?.offer_message) setLargeOfferMessage(ownOffer.offer_message);
@@ -1037,10 +1080,12 @@ export default function RequestDetail() {
         .gt("expires_at", new Date().toISOString())
         .not("proposed_price", "is", null)
         .order("sent_at", { ascending: false });
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       const providerIds: string[] = [...new Set<string>((bids ?? []).map((bid: any) => String(bid.provider_id)))];
       const { data: profiles } = providerIds.length
         ? await supabase.from("profiles").select("id, full_name, phone, avatar_url").in("id", providerIds)
         : { data: [] };
+      if (!isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) return;
       const byId = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
       setServiceOffers((bids ?? []).map((bid: any) => ({ ...bid, profile: byId.get(bid.provider_id) ?? null })));
     } else {
@@ -1050,7 +1095,7 @@ export default function RequestDetail() {
     }, (error) => {
       console.warn("[request] request details refresh failed:", error);
     }, () => {
-      setLoading(false);
+      if (isLatestRequestLoad(loadSequence, requestLoadSequenceRef.current)) setLoading(false);
     });
   }, [id, user?.id, roles]);
 
@@ -1093,15 +1138,29 @@ export default function RequestDetail() {
   }, [id, isCustomer, request?.status, request?.provider_id, request?.provider_role, loadRequest]);
 
   useEffect(() => {
-    const otherId = request && ["accepted", "in_progress", "completed"].includes(request.status)
+    if (otherProfileRouteIdRef.current !== id) {
+      otherProfileRouteIdRef.current = id;
+      otherProfileUserIdRef.current = null;
+      setOtherProfile(null);
+      setAvatarLoadFailed(false);
+    }
+    const otherId = request?.id === id && request && ["accepted", "in_progress", "completed"].includes(request.status)
       ? request.customer_id === user?.id
         ? request.provider_id
         : request.customer_id
       : null;
     if (!otherId) {
-      // Do not erase a loaded identity during a transient request refresh.
-      if (request && ["completed", "cancelled"].includes(request.status)) setOtherProfile(null);
+      // Preserve the current identity only during a transient refresh of this same request.
+      if (request && ["completed", "cancelled"].includes(request.status)) {
+        otherProfileUserIdRef.current = null;
+        setOtherProfile(null);
+      }
       return;
+    }
+    if (otherProfileUserIdRef.current !== otherId) {
+      otherProfileUserIdRef.current = otherId;
+      setOtherProfile(null);
+      setAvatarLoadFailed(false);
     }
     let active = true;
     supabase
@@ -1114,7 +1173,7 @@ export default function RequestDetail() {
         if (active && !error && data) setOtherProfile(data);
       });
     return () => { active = false; };
-  }, [request?.customer_id, request?.provider_id, request?.status, user?.id]);
+  }, [id, request?.id, request?.customer_id, request?.provider_id, request?.status, user?.id]);
 
   const loadChat = useCallback(async () => {
     if (!request || ["completed", "cancelled"].includes(request.status)) { setChatId(null); setMessages([]); return; }
@@ -2985,6 +3044,11 @@ export default function RequestDetail() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.personName}>{otherProfile.full_name || "مستخدم"}</Text>
+              {isCustomer && request.type === "taxi" && driverReputation && (
+                <Text style={{ color: "#667085", fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 3 }}>
+                  ★ {driverReputation.averageStars.toFixed(1)} · {driverReputation.ratingsCount.toLocaleString("ar-IQ")} تقييم · {driverReputation.completedTrips.toLocaleString("ar-IQ")} رحلة مكتملة
+                </Text>
+              )}
               <View style={styles.personQuickActions}>
                 {!!otherProfile.phone && <TouchableOpacity accessibilityRole="button" accessibilityLabel="اتصال هاتفي بالطرف الآخر" style={[styles.personQuickButton, styles.personCallButton]} onPress={() => callMamnoonPhone(otherProfile.phone!)}><Text style={styles.personQuickButtonText}>📞 اتصال هاتفي</Text></TouchableOpacity>}
                 {!!chatId && !["completed", "cancelled"].includes(request.status) && <TouchableOpacity accessibilityRole="button" accessibilityLabel="فتح المحادثة" style={[styles.personQuickButton, styles.personChatButton]} onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })}><Text style={styles.personQuickButtonText}>💬 المحادثة{messages.length ? ` · ${messages.length}` : ""}</Text></TouchableOpacity>}
@@ -3587,6 +3651,11 @@ export default function RequestDetail() {
                   </View>
                   <View style={styles.acceptedDriverDetails}>
                     <Text style={styles.collapsedDriverName} numberOfLines={1}>{otherProfile?.full_name || "السائق"}</Text>
+                    {driverReputation && (
+                      <Text style={{ color: "#667085", fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 3 }}>
+                        ★ {driverReputation.averageStars.toFixed(1)} · {driverReputation.ratingsCount.toLocaleString("ar-IQ")} تقييم · {driverReputation.completedTrips.toLocaleString("ar-IQ")} رحلة مكتملة
+                      </Text>
+                    )}
                     <Text style={styles.acceptedVehicleName} numberOfLines={2}>
                       {vehicleDetails
                         ? [
