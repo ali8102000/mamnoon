@@ -2189,7 +2189,7 @@ export default function RequestDetail() {
   }
 
   function reportCustomerNoShow() {
-    if (!request || !isProvider || request.type !== "taxi" ||
+    if (!request || !isProvider || request.type !== "taxi" || request.vehicle_category === "large" ||
         request.status !== "accepted" || !request.provider_arrived_at ||
         noShowRemainingSeconds > 0 || transitionBusy) return;
 
@@ -3439,13 +3439,13 @@ export default function RequestDetail() {
           {request.status === "accepted" && isProvider &&
             !request.provider_arrived_at && (
               <TouchableOpacity style={styles.actionBtn} onPress={markProviderArrived} disabled={transitionBusy}>
-                <Text style={styles.actionBtnText}>{transitionBusy ? "جارٍ التأكيد..." : request.type === "taxi" ? "وصلت لمكان الانطلاق" : "وصلت للموقع"}</Text>
+                <Text style={styles.actionBtnText}>{transitionBusy ? "جارٍ التأكيد..." : request.type === "taxi" ? (request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "وصلت لنقطة انطلاق الركاب" : "وصلت لموقع التحميل") : "وصلت لمكان الانطلاق") : "وصلت للموقع"}</Text>
               </TouchableOpacity>
           )}
           {request.status === "accepted" && isProvider &&
             !!request.provider_arrived_at && (
               <>
-                {request.type === "taxi" && (
+                {request.type === "taxi" && request.vehicle_category !== "large" && (
                   noShowRemainingSeconds > 0 ? (
                     <Text style={[styles.actionBtnText, { textAlign: "center", opacity: 0.75 }]}>
                       تسجيل عدم الحضور بعد {Math.floor(noShowRemainingSeconds / 60)}:{String(noShowRemainingSeconds % 60).padStart(2, "0")} من الانتظار
@@ -3461,7 +3461,7 @@ export default function RequestDetail() {
                   )
                 )}
                 <TouchableOpacity style={styles.actionBtn} onPress={startRide} disabled={transitionBusy}>
-                  <Text style={styles.actionBtnText}>{transitionBusy ? "جارٍ البدء..." : request.type === "taxi" ? "ركب الزبون" : "بدء تنفيذ الخدمة"}</Text>
+                  <Text style={styles.actionBtnText}>{transitionBusy ? "جارٍ البدء..." : request.type === "taxi" ? (request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "بدأ صعود الركاب" : "بدأ التحميل") : "ركب الزبون") : "بدء تنفيذ الخدمة"}</Text>
                 </TouchableOpacity>
               </>
           )}
@@ -3471,7 +3471,7 @@ export default function RequestDetail() {
               onPress={completeRide}
               disabled={transitionBusy}
             >
-              <Text style={styles.actionBtnText}>تأكيد الإكمال</Text>
+              <Text style={styles.actionBtnText}>{request.type === "taxi" && request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "تأكيد الوصول" : "تأكيد التسليم") : "تأكيد الإكمال"}</Text>
             </TouchableOpacity>
           )}
           <Modal
