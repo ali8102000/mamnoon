@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const migration = readFileSync("supabase/migrations/20261228090000_optimize_participant_read_policies.sql", "utf8");
+const migration = readFileSync("supabase/migrations/20261228070642_optimize_participant_read_policies.sql", "utf8");
 assert.ok(migration.includes("provider_no_show_reports_participant_read"));
 assert.ok(migration.includes('provider_id = (SELECT auth.uid())'));
 assert.ok(migration.includes('public.has_admin_access((SELECT auth.uid()))'));
