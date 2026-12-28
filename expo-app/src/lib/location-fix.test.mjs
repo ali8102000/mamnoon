@@ -1,34 +1,50 @@
-import assert from "node:assert/strict";
-import { selectBestLocationFix } from "../src/lib/location-fix.ts";
+import { expect, test } from "bun:test";
+import { selectBestLocationFix } from "./location-fix.ts";
 
-const precise = { coords: { accuracy: 8 } };
-const acceptable = { coords: { accuracy: 32 } };
-const inaccurate = { coords: { accuracy: 74 } };
-
-assert.deepEqual(selectBestLocationFix([]), {
-  position: null,
-  accuracy: Number.POSITIVE_INFINITY,
+test("returns no fix when the GPS batch is empty", () => {
+  expect(selectBestLocationFix([])).toEqual({
+    position: null,
+    accuracy: Number.POSITIVE_INFINITY,
+  });
 });
 
-assert.deepEqual(selectBestLocationFix([inaccurate, acceptable, precise]), {
-  position: precise,
-  accuracy: 8,
+test("selects the candidate with the lowest reported accuracy", () => {
+  const inaccurate = { coords: { accuracy: 74 } };
+  const acceptable = { coords: { accuracy: 32 } };
+  const precise = { coords: { accuracy: 8 } };
+
+  expect(selectBestLocationFix([inaccurate, acceptable, precise])).toEqual({
+    position: precise,
+    accuracy: 8,
+  });
 });
 
-assert.deepEqual(selectBestLocationFix([acceptable, inaccurate]), {
-  position: acceptable,
-  accuracy: 32,
+test("preserves the best available reading when all readings exceed the UI threshold", () => {
+  const acceptable = { coords: { accuracy: 32 } };
+  const inaccurate = { coords: { accuracy: 74 } };
+
+  expect(selectBestLocationFix([acceptable, inaccurate])).toEqual({
+    position: acceptable,
+    accuracy: 32,
+  });
 });
 
-const unknownAccuracy = { coords: { accuracy: null } };
-assert.deepEqual(selectBestLocationFix([unknownAccuracy, inaccurate]), {
-  position: unknownAccuracy,
-  accuracy: Number.POSITIVE_INFINITY,
+test("treats a missing accuracy value as unknown rather than precise", () => {
+  const unknownAccuracy = { coords: { accuracy: null } };
+  const inaccurate = { coords: { accuracy: 74 } };
+
+  expect(selectBestLocationFix([unknownAccuracy, inaccurate])).toEqual({
+    position: unknownAccuracy,
+    accuracy: Number.POSITIVE_INFINITY,
+  });
 });
 
-assert.deepEqual(selectBestLocationFix([inaccurate, unknownAccuracy]), {
-  position: inaccurate,
-  accuracy: 74,
-});
+test("does not replace a known accuracy with a later unknown reading", () => {
+  const inaccurate = { coords: { accuracy: 74 } };
+  const unknownAccuracy = { coords: { accuracy: null } };
 
-console.log("GPS best-fix selection tests passed (5 cases).");
+  expect(selectBestLocationFix([inaccurate, unknownAccuracy])).toEqual({
+    position: inaccurate,
+    accuracy: 74,
+  });
+});
