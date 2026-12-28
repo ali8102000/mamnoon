@@ -63,10 +63,18 @@ jobs:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
           set -euo pipefail
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
+          # sdkmanager may close stdin before yes exits; do not let pipefail treat that SIGPIPE as a license failure.
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" "platform-tools" "ndk;27.1.12297006"
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+          # Reinstall the exact NDK revision requested by the generated React Native project.
+          rm -rf "$ANDROID_HOME/ndk/27.1.12297006"
+          "$SDKMANAGER" "ndk;27.1.12297006"
           test -s "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
+          grep -F "Pkg.Revision = 27.1.12297006" "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
 
       - name: Install locked dependencies
         working-directory: .
