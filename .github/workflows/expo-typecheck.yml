@@ -57,6 +57,8 @@ jobs:
         run: bun run test:fcm-config
       - name: Expo SDK dependency alignment
         run: bun run test:expo-sdk-alignment
+      - name: Least-privilege request insert payload regression checks
+        run: bun run test:request-insert-payload
       - name: Request loader safety regression checks
         run: bun run test:request-loader-safety
       - name: Worklets UI-runtime crash regression checks
