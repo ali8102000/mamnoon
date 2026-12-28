@@ -546,7 +546,7 @@ export default function RequestDetail() {
   const [driverEtaMinutes, setDriverEtaMinutes] = useState<number | null>(null);
   const [driverEtaUpdatedAt, setDriverEtaUpdatedAt] = useState<number | null>(null);
   const [freshnessClock, setFreshnessClock] = useState(Date.now());
-  const lastEtaRequestRef = useRef<{ latitude: number; longitude: number; requestedAt: number } | null>(null);
+  const lastEtaRequestRef = useRef<{ requestId: string; latitude: number; longitude: number; requestedAt: number } | null>(null);
   const etaSequenceRef = useRef(0);
   const [newMsg, setNewMsg] = useState("");
   const [loading, setLoading] = useState(true);
@@ -1834,9 +1834,10 @@ export default function RequestDetail() {
           return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         })()
       : Number.POSITIVE_INFINITY;
-    if (previous && movedMeters < 120 && Date.now() - previous.requestedAt < 30000) return;
+    if (previous?.requestId === request.id && movedMeters < 120 && Date.now() - previous.requestedAt < 30000) return;
 
     lastEtaRequestRef.current = {
+      requestId: request.id,
       latitude: otherLocation.latitude,
       longitude: otherLocation.longitude,
       requestedAt: Date.now(),
