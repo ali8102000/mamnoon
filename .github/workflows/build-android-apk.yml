@@ -383,6 +383,21 @@ jobs:
           adb shell dumpsys activity activities | grep -F "com.mamnoon.app"
           adb shell screencap -p /sdcard/mamnoon-home.png
           adb pull /sdcard/mamnoon-home.png "$RUNNER_TEMP/mamnoon-home.png"
+
+      - name: Open customer request map route and capture diagnostics
+        run: |
+          set -euo pipefail
+          adb logcat -c
+          adb shell am start -W -a android.intent.action.VIEW -d "mamnoon://request/new" | tee "$RUNNER_TEMP/request-route-launch.txt"
+          sleep 30
+          adb logcat -d -v threadtime > "$RUNNER_TEMP/request-route-logcat.txt"
+          adb shell pidof com.mamnoon.app | tee "$RUNNER_TEMP/request-route-pid.txt"
+          if grep -E "FATAL EXCEPTION|Process: com[.]mamnoon[.]app.*has died|Fatal signal|AndroidRuntime" "$RUNNER_TEMP/request-route-logcat.txt"; then
+            echo "::error::Mamnoon crashed while opening the customer request/map route"
+            exit 1
+          fi
+          adb shell screencap -p /sdcard/mamnoon-request-route.png
+          adb pull /sdcard/mamnoon-request-route.png "$RUNNER_TEMP/mamnoon-request-route.png"
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -392,5 +407,9 @@ jobs:
             ${{ runner.temp }}/logcat.txt
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/mamnoon-home.png
+            ${{ runner.temp }}/request-route-launch.txt
+            ${{ runner.temp }}/request-route-logcat.txt
+            ${{ runner.temp }}/request-route-pid.txt
+            ${{ runner.temp }}/mamnoon-request-route.png
           if-no-files-found: warn
           retention-days: 7
