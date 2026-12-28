@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { isLatestRequestLoad, parseProviderReputation, runRequestLoader } from "@/lib/request-loader-safety";
+import { isLatestRequestLoad, mergeRequestSnapshot, parseProviderReputation, runRequestLoader } from "@/lib/request-loader-safety";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Appearance, Linking } from "react-native";
 import {
