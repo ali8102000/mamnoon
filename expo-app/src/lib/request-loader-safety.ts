@@ -15,6 +15,26 @@ export function isLatestRequestLoad(loadSequence: number, latestSequence: number
   return loadSequence === latestSequence;
 }
 
+const activeRequestStatuses = new Set(["accepted", "in_progress"]);
+
+/**
+ * Prevent a delayed/stale dispatch snapshot from reverting an already accepted
+ * customer request back to the searching UI.
+ */
+export function mergeRequestSnapshot<T extends { status?: string | null }>(
+  current: T | null,
+  incoming: T | null,
+): T | null {
+  if (!incoming) return current;
+  if (
+    current?.status === "accepted" &&
+    (incoming.status === "pending" || incoming.status === "searching")
+  ) {
+    return { ...incoming, ...current, ...incoming, status: current.status };
+  }
+  return incoming;
+}
+
 export type ProviderReputationSummary = {
   averageStars: number;
   ratingsCount: number;
