@@ -3316,7 +3316,7 @@ export default function RequestDetail() {
             <Text style={{ color: palette.muted, fontSize: 12, textAlign: "right", lineHeight: 20, marginBottom: 10 }}>
               اختَر الطريقة المناسبة: اقبل أجرة الزبون مباشرة إذا تناسبك، أو اكتب أجرتك وأرسل عرضاً جديداً.
             </Text>
-            {Number(request.customer_price ?? request.customer_payable ?? request.price_estimate ?? 0) > 0 ? (
+            {request.customer_price != null && Number(request.customer_price) > 0 ? (
               <View style={{ backgroundColor: palette.goldSoft, borderWidth: 1, borderColor: palette.gold, borderRadius: 14, padding: 12, marginBottom: 10 }}>
                 <Text style={{ color: palette.muted, fontSize: 11, textAlign: "right" }}>الأجرة التي حددها الزبون</Text>
                 <Text style={{ color: palette.brand, fontSize: 22, fontWeight: "900", textAlign: "right", marginTop: 3 }}>
