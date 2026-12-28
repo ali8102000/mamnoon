@@ -381,16 +381,36 @@ jobs:
           adb shell screencap -p /sdcard/mamnoon-home.png
           adb pull /sdcard/mamnoon-home.png "$RUNNER_TEMP/mamnoon-home.png"
 
-      - name: Open customer request map route and capture diagnostics
+      - name: Open customer request map route from a granted-permission cold start
         run: |
           set -euo pipefail
+          PACKAGE="com.mamnoon.app"
+          # Location permissions are declared by expo-app/app.json; grant them before
+          # launching the route so Android's permission sheet cannot hide the screen.
+          adb shell pm grant "$PACKAGE" android.permission.ACCESS_COARSE_LOCATION
+          adb shell pm grant "$PACKAGE" android.permission.ACCESS_FINE_LOCATION
+          adb shell dumpsys package "$PACKAGE" > "$RUNNER_TEMP/request-route-package.txt"
+          grep -F "android.permission.ACCESS_COARSE_LOCATION: granted=true" "$RUNNER_TEMP/request-route-package.txt"
+          grep -F "android.permission.ACCESS_FINE_LOCATION: granted=true" "$RUNNER_TEMP/request-route-package.txt"
+
+          # Force-stop first: the deep link must cold-start the app, not be delivered
+          # to an already-running MainActivity.
+          adb shell am force-stop "$PACKAGE"
           adb logcat -c
-          adb shell am start -W -a android.intent.action.VIEW -d "mamnoon://request/new" | tee "$RUNNER_TEMP/request-route-launch.txt"
-          sleep 30
+          adb shell am start -W -a android.intent.action.VIEW \
+            -d "mamnoon://request/new" "$PACKAGE" | tee "$RUNNER_TEMP/request-route-launch.txt"
+          sleep 35
+
+          adb shell pidof "$PACKAGE" | tee "$RUNNER_TEMP/request-route-pid.txt"
+          test -s "$RUNNER_TEMP/request-route-pid.txt"
+          adb shell dumpsys activity activities > "$RUNNER_TEMP/request-route-activities.txt"
+          grep -F "$PACKAGE" "$RUNNER_TEMP/request-route-activities.txt"
+          adb shell dumpsys window > "$RUNNER_TEMP/request-route-window.txt"
+          grep -F "$PACKAGE" "$RUNNER_TEMP/request-route-window.txt"
+
           adb logcat -d -v threadtime > "$RUNNER_TEMP/request-route-logcat.txt"
-          adb shell pidof com.mamnoon.app | tee "$RUNNER_TEMP/request-route-pid.txt"
           if grep -E "FATAL EXCEPTION|Process: com[.]mamnoon[.]app.*has died|Fatal signal" "$RUNNER_TEMP/request-route-logcat.txt"; then
-            echo "::error::Mamnoon crashed while opening the customer request/map route"
+            echo "::error::Mamnoon crashed while cold-starting the customer request/map route"
             exit 1
           fi
           adb shell screencap -p /sdcard/mamnoon-request-route.png
