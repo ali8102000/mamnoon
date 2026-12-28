@@ -414,8 +414,9 @@ jobs:
             echo "::error::Mamnoon crashed while cold-starting the customer request/map route"
             exit 1
           fi
-          adb shell screencap -p /sdcard/mamnoon-request-route.png
-          adb pull /sdcard/mamnoon-request-route.png "$RUNNER_TEMP/mamnoon-request-route.png"
+          # Capture directly over adb exec-out; pulling a /sdcard path is flaky on the hosted API 35 emulator.
+          adb exec-out screencap -p > "$RUNNER_TEMP/mamnoon-request-route.png"
+          test -s "$RUNNER_TEMP/mamnoon-request-route.png"
 
       - name: Upload emulator diagnostics
         if: always()
