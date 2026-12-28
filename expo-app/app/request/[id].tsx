@@ -1558,6 +1558,7 @@ export default function RequestDetail() {
       setRoadTrafficSegments([]);
       setNextRouteInstruction(null);
       setLiveRouteSource(null);
+      if (isCustomer && request?.type === "taxi") setDriverEtaMinutes(null);
       return;
     }
     const serviceStops = Array.isArray(request?.extra_stops) ? request.extra_stops : [];
@@ -1572,7 +1573,10 @@ export default function RequestDetail() {
       return;
     }
     // A short GPS/network gap should not erase the last confirmed road route.
-    if (!providerLiveLocation || !driverLocationFresh) return;
+    if (!providerLiveLocation || !driverLocationFresh) {
+      if (isCustomer && request?.type === "taxi" && request.status === "accepted") setDriverEtaMinutes(null);
+      return;
+    }
     // Taxi routing targets the passenger until boarding; approved stops are used only on the trip leg.
     // Usta routes to the original work site first, then any approved additional sites.
     const origin = providerLiveLocation;
@@ -1601,6 +1605,7 @@ export default function RequestDetail() {
         : [];
     if (!destination) {
       setRoadRoutePoints([]);
+      if (isCustomer && request?.type === "taxi" && request.status === "accepted") setDriverEtaMinutes(null);
       return;
     }
     // Live GPS arrives every few seconds. Reuse the current road line until
@@ -1616,6 +1621,7 @@ export default function RequestDetail() {
       setRoadTrafficSegments([]);
       setNextRouteInstruction(null);
       setLiveRouteSource(null);
+      if (isCustomer && request?.type === "taxi" && request.status === "accepted") setDriverEtaMinutes(null);
     }
     const movedMeters = previousRouteRequest
       ? Math.hypot(
@@ -1636,6 +1642,7 @@ export default function RequestDetail() {
       };
       void callMamnoonMapsApi<{
         routePoints?: { lat: number; lng: number }[];
+        durationMin?: number;
         routeSteps?: { instruction: string; distanceMeters: number }[];
         trafficSegments?: { startIndex: number; endIndex: number; speed: string }[];
         routeSource?: string;
@@ -1664,6 +1671,12 @@ export default function RequestDetail() {
         ));
         setNextRouteInstruction(route.routeSteps?.[0]?.instruction ?? null);
         setLiveRouteSource(route.routeSource ?? null);
+        if (isCustomer && request?.type === "taxi" && request.status === "accepted") {
+          const durationMin = Number(route.durationMin);
+          setDriverEtaMinutes(Number.isFinite(durationMin) && durationMin > 0
+            ? Math.max(1, Math.round(durationMin))
+            : null);
+        }
       }).catch((error) => {
         if (sequence === roadRouteSequenceRef.current) {
           // Keep the last verified route visible during temporary routing failures.
@@ -1672,6 +1685,7 @@ export default function RequestDetail() {
             setRoadTrafficSegments([]);
             setNextRouteInstruction(null);
             setLiveRouteSource(null);
+            if (isCustomer && request?.type === "taxi" && request.status === "accepted") setDriverEtaMinutes(null);
           }
           console.warn("[Mamnoon] road route refresh failed; retaining last valid route:", error instanceof Error ? error.message : "unknown");
         }
@@ -1809,6 +1823,13 @@ export default function RequestDetail() {
   }, [id]);
 
   useEffect(() => {
+    // Taxi ETA is taken from the same traffic-aware route response that draws
+    // the visible road line, avoiding a second route request with stale traffic data.
+    if (request?.type === "taxi") {
+      if (!isCustomer || request.status !== "accepted") setDriverEtaMinutes(null);
+      lastEtaRequestRef.current = null;
+      return;
+    }
     if (!isCustomer || !request || request.status !== "accepted" ||
         !driverLocationFresh || !otherLocation || request.pickup_lat == null || request.pickup_lng == null) {
       setDriverEtaMinutes(null);
