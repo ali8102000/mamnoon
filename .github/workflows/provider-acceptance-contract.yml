@@ -4,8 +4,10 @@ on:
     paths:
       - "tests/scale/provider-acceptance-contract.mjs"
       - "supabase/migrations/20261224020000_provider_acceptance_concurrency_and_worker_offers.sql"
-      - "supabase/migrations/20261228050000_restore_worker_offer_expiry_guard.sql"
-      - "supabase/migrations/20261228060000_reconcile_provider_offer_and_team_lifecycle.sql"
+      - "supabase/migrations/20261228063004_restore_worker_offer_expiry_guard.sql"
+      - "supabase/migrations/20261228064503_reconcile_provider_offer_and_team_lifecycle.sql"
+      - "supabase/migrations/20261228090000_optimize_participant_read_policies.sql"
+      - "tests/scale/rls-initplan-contract.mjs"
       - "supabase/migrations/20261227222316_20261225090000_taxi_customer_no_show.sql"
       - "supabase/migrations/20261227222310_20261225020000_baly_taxi_no_show_requeue.sql"
       - "expo-app/app/request/[id].tsx"
@@ -22,3 +24,5 @@ jobs:
           node-version: 20
       - name: Verify provider lifecycle, role isolation, and no-show safeguards
         run: node tests/scale/provider-acceptance-contract.mjs
+      - name: Verify participant-read RLS initplan policies
+        run: node tests/scale/rls-initplan-contract.mjs

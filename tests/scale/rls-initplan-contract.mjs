@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const migration = readFileSync("supabase/migrations/20261228090000_optimize_participant_read_policies.sql", "utf8");
+assert.ok(migration.includes("provider_no_show_reports_participant_read"));
+assert.ok(migration.includes('provider_id = (SELECT auth.uid())'));
+assert.ok(migration.includes('public.has_admin_access((SELECT auth.uid()))'));
+assert.ok(migration.includes('r.customer_id = (SELECT auth.uid())'));
+assert.ok(migration.includes('"Trip parties read proposals"'));
+assert.ok(migration.includes('requested_by = (SELECT auth.uid())'));
+assert.ok(migration.includes('target_user = (SELECT auth.uid())'));
+assert.ok(migration.includes('sr.customer_id = (SELECT auth.uid())'));
+assert.ok(migration.includes('sr.provider_id = (SELECT auth.uid())'));
+console.log("RLS participant-read initplan contract checks passed.");
