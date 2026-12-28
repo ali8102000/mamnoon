@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 export function createMockApi() {
   let nextId = 1;
@@ -67,7 +69,7 @@ export function createMockApi() {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const port = Number(process.env.PORT || 8787);
   const server = createMockApi();
   server.listen(port, "127.0.0.1", () => {
