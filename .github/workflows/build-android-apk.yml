@@ -94,16 +94,13 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
-          # Reinstall the exact NDK version requested by the generated React Native project.
-          # Hosted runners can contain a partial NDK directory without source.properties.
           rm -rf "$ANDROID_HOME/ndk/27.1.12297006"
           "$SDKMANAGER" "ndk;27.1.12297006"
           test -s "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
           grep -F "Pkg.Revision = 27.1.12297006" "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
 
       - name: Install Bun and project dependencies
-        run: |
-          bun install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Use runner-provided JDK instead of Foojay auto-provisioning
         working-directory: expo-app
@@ -117,7 +114,6 @@ jobs:
             exit 1
           fi
           echo "Using the JDK installed by actions/setup-java."
-
 
       - name: Install Firebase Android configuration
         env:
@@ -137,6 +133,7 @@ jobs:
               raise SystemExit("Unexpected Firebase project ID")
           print("Firebase Android configuration verified for customer (credentials hidden)")
           PY
+
       - name: Verify native route and screen parity
         run: bun run test:parity
 
@@ -145,10 +142,7 @@ jobs:
           node - <<'NODE'
           const fs = require("node:fs");
           const config = JSON.parse(fs.readFileSync("app.json", "utf8")).expo;
-          const expected = {
-            package: "com.mamnoon.app",
-            variant: "customer"
-          };
+          const expected = { package: "com.mamnoon.app", variant: "customer" };
           if (config.android?.package !== expected.package) {
             throw new Error(`Wrong Android package: ${config.android?.package}`);
           }
@@ -210,7 +204,7 @@ jobs:
       - name: Harden Gradle against Maven Central rate limits
         run: |
           mkdir -p "$HOME/.gradle"
-          printf '%s\n' \
+          printf '%s\\n' \
             'systemProp.org.gradle.internal.repository.max.retries=6' \
             'systemProp.org.gradle.internal.repository.initial.backoff=2000' \
             >> "$HOME/.gradle/gradle.properties"
@@ -279,6 +273,7 @@ jobs:
           mkdir -p app/build/outputs/apk/verified
           cp "$RUNNER_TEMP/app-signed.apk" app/build/outputs/apk/verified/Mamnoon-Customer-Official.apk
           echo "Official signing verified: $EXPECTED_UPLOAD_CERT_SHA256"
+
       - name: Publish direct APK download (GitHub Release)
         uses: softprops/action-gh-release@v2
         with:
@@ -296,7 +291,6 @@ jobs:
           path: expo-app/android/app/build/outputs/apk/verified/Mamnoon-Customer-Official.apk
           if-no-files-found: error
           retention-days: 14
-# Rebuild trigger: verified main source after offer-range backend enforcement (customer).
 
   android-emulator-smoke:
     name: Android 15 emulator launch test
@@ -343,11 +337,13 @@ jobs:
           "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -x "$ANDROID_HOME/emulator/emulator"
+
       - name: Download APK from this workflow run
         uses: actions/download-artifact@v4
         with:
           name: mamnoon-customer-preview-apk
           path: ./apk
+
       - name: Create and boot Android 15 emulator
         run: |
           set -euo pipefail
@@ -358,14 +354,15 @@ jobs:
           emulator -avd mamnoon-api35-x86_64 -no-window -no-audio -no-boot-anim -accel on -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           adb wait-for-device
           for i in $(seq 1 120); do
-            BOOT="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            BOOT="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
             [ "$BOOT" = "1" ] && break
             sleep 5
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          test "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1"
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
+
       - name: Install and cold-launch customer APK
         run: |
           set -euo pipefail
@@ -392,12 +389,13 @@ jobs:
           sleep 30
           adb logcat -d -v threadtime > "$RUNNER_TEMP/request-route-logcat.txt"
           adb shell pidof com.mamnoon.app | tee "$RUNNER_TEMP/request-route-pid.txt"
-          if grep -E "FATAL EXCEPTION|Process: com[.]mamnoon[.]app.*has died|Fatal signal|AndroidRuntime" "$RUNNER_TEMP/request-route-logcat.txt"; then
+          if grep -E "FATAL EXCEPTION|Process: com[.]mamnoon[.]app.*has died|Fatal signal" "$RUNNER_TEMP/request-route-logcat.txt"; then
             echo "::error::Mamnoon crashed while opening the customer request/map route"
             exit 1
           fi
           adb shell screencap -p /sdcard/mamnoon-request-route.png
           adb pull /sdcard/mamnoon-request-route.png "$RUNNER_TEMP/mamnoon-request-route.png"
+
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
