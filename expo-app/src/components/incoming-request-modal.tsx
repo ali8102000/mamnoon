@@ -169,7 +169,7 @@ export function IncomingRequestModal() {
       const needsBid = (nextRequest?.type === "taxi" && nextRequest?.vehicle_category === "large")
         || (activeRole === "worker" && nextRequest?.type === "service" && nextRequest?.pricing_mode === "negotiable");
       setLargeOfferPrice(needsBid
-        ? String(getProviderOfferFloor(nextRequest?.customer_price ?? nextRequest?.price_estimate))
+        ? String(getProviderOfferFloor(nextRequest?.customer_price))
         : "");
       setLargeOfferMessage("");
     }
@@ -261,6 +261,7 @@ export function IncomingRequestModal() {
   const serviceSlug = request?.services?.slug ?? "";
   const imageSource = useMemo(() => SERVICE_IMAGES[serviceSlug], [serviceSlug]);
   const amount = request?.customer_price ?? request?.price_estimate;
+  const customerBudget = request?.customer_price;
   const code = offer?.request_id.slice(-6).toUpperCase();
   const isLargeVehicle = request?.type === "taxi" && request?.vehicle_category === "large";
   const isNegotiableWorker = activeRole === "worker" && request?.type === "service" && request?.pricing_mode === "negotiable";
@@ -268,9 +269,9 @@ export function IncomingRequestModal() {
 
   async function sendLargeVehicleOffer() {
     if (!offer || !isProviderBidRequest || busy) return;
-    const price = normalizeProviderOfferAmount(largeOfferPrice, amount);
+    const price = normalizeProviderOfferAmount(largeOfferPrice, customerBudget);
     if (price === null) {
-      const floor = getProviderOfferFloor(amount);
+      const floor = getProviderOfferFloor(customerBudget);
       Alert.alert("السعر غير صحيح", `أدخل أجرتك من ${floor.toLocaleString("en")} إلى 500,000 دينار، وبزيادات 5,000 دينار.`);
       return;
     }
@@ -446,8 +447,8 @@ export function IncomingRequestModal() {
                 <Text style={styles.detailValue}>{request?.vehicle_type === "kia_passenger" ? "كيا ركاب" : request?.vehicle_type === "bus" ? "باص" : "كيا حمل"}</Text>
               </>}
               <Text style={styles.detailLabel}>{isLargeVehicle ? "ميزانية الزبون" : "ميزانية الخدمة"}</Text>
-              <Text style={styles.detailValue}>{amount != null ? `${Number(amount).toLocaleString("en")} د.ع` : "بانتظار عروض الأسعار"}</Text>
-              {isLargeVehicle && amount != null && Number(amount) > 0 && (
+              <Text style={styles.detailValue}>{customerBudget != null ? `${Number(customerBudget).toLocaleString("en")} د.ع` : "لم يحدد الزبون ميزانية"}</Text>
+              {isLargeVehicle && customerBudget != null && Number(customerBudget) > 0 && (
                 <TouchableOpacity
                   style={[styles.action, styles.accept, { marginTop: 10 }]}
                   onPress={() => void respond("accept")}
@@ -459,12 +460,12 @@ export function IncomingRequestModal() {
               <Text style={{ color: palette.muted, fontSize: 11, marginTop: 8 }}>يبدأ عرضك من ميزانية الزبون أو 15,000 دينار كحد أدنى، وتكون الزيادة أو النقصان 5,000 دينار، والحد الأعلى 500,000.</Text>
               <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
                 <TouchableOpacity
-                  onPress={() => setLargeOfferPrice(String(Math.max(getProviderOfferFloor(amount), Number(largeOfferPrice || getProviderOfferFloor(amount)) - 5000)))}
-                  disabled={busy === "accept" || Number(largeOfferPrice) <= getProviderOfferFloor(amount)}
+                  onPress={() => setLargeOfferPrice(String(Math.max(getProviderOfferFloor(customerBudget), Number(largeOfferPrice || getProviderOfferFloor(customerBudget)) - 5000)))}
+                  disabled={busy === "accept" || Number(largeOfferPrice) <= getProviderOfferFloor(customerBudget)}
                   style={{ flex: 1, minHeight: 42, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, alignItems: "center", justifyContent: "center" }}
                 ><Text style={{ color: palette.brand, fontWeight: "900" }}>− 5,000</Text></TouchableOpacity>
                 <TouchableOpacity
-                  onPress={() => setLargeOfferPrice(String(Math.min(500000, Number(largeOfferPrice || getProviderOfferFloor(amount)) + 5000)))}
+                  onPress={() => setLargeOfferPrice(String(Math.min(500000, Number(largeOfferPrice || getProviderOfferFloor(customerBudget)) + 5000)))}
                   disabled={busy === "accept" || Number(largeOfferPrice) >= 500000}
                   style={{ flex: 1, minHeight: 42, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, alignItems: "center", justifyContent: "center" }}
                 ><Text style={{ color: palette.brand, fontWeight: "900" }}>＋ 5,000</Text></TouchableOpacity>
@@ -473,7 +474,7 @@ export function IncomingRequestModal() {
                 value={largeOfferPrice}
                 onChangeText={(value) => setLargeOfferPrice(value.replace(/[^0-9٠-٩۰-۹]/g, ""))}
                 onEndEditing={() => {
-                  const floor = getProviderOfferFloor(amount);
+                  const floor = getProviderOfferFloor(customerBudget);
                   const entered = Number(largeOfferPrice.replace(/[^0-9]/g, ""));
                   if (Number.isSafeInteger(entered) && entered > 0) {
                     setLargeOfferPrice(String(Math.min(500000, Math.max(floor, Math.ceil(entered / 5000) * 5000))));
