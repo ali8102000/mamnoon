@@ -15,8 +15,8 @@ assert.ok(component.includes("borderRadius: 42") && component.includes('overflow
 assert.ok(component.includes("const zoom = 2.25"), "lens must magnify the underlying map");
 assert.ok(component.includes("translateX: -x * (zoom - 1)"), "magnified map must track horizontal lens position");
 assert.ok(component.includes("translateY: -y * (zoom - 1)"), "magnified map must track vertical lens position");
-assert.ok(component.includes("SvgEllipse") && component.includes("opacity={0.94}"), "dense fog must cover the map outside the lens");
-assert.ok(component.includes("fogDrift") && component.includes("withRepeat("), "fog and lens must animate continuously");
+assert.doesNotMatch(component, /fogDrift|SvgEllipse|ضباب|دخان|opacity=\{0\.94\}/, "search map must remain clear without a fog or smoke overlay");
+assert.ok(component.includes("withRepeat("), "magnifier must keep its continuous sweep animation");
 assert.ok(component.includes("source={{ uri: SEARCH_LENS_IMAGE }}"), "separate lens frame must remain layered above the reveal");
 
 assert.ok(requestScreen.includes('import { TREASURE_MAP_IMAGE, SEARCH_LENS_IMAGE } from "../../assets/treasure-map-image"'), "request screen must import both map and lens artwork");
@@ -28,4 +28,4 @@ for (const match of imageModule.matchAll(/base64,([A-Za-z0-9+/=]+)"/g)) {
   assert.equal(match[1].length % 4, 0, "each base64 payload must be correctly padded");
 }
 
-console.log("Treasure map dense fog and live magnifier reveal checks passed.");
+console.log("Clear treasure map and live magnifier reveal checks passed.");
