@@ -38,5 +38,3 @@ for (const match of imageModule.matchAll(/base64,([A-Za-z0-9+/=]+)"/g)) {
 }
 
 console.log("GPU magnification, radial refraction, chromatic dispersion and clear-map regression checks passed.");
-
-[Shellway operation op_my6v6ic1b84963a8: completed · sha256 2cbae8477782cca5…]
