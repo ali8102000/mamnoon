@@ -1,6 +1,11 @@
 name: Free isolated k6 load test
 
 on:
+  push:
+    branches: [test/free-k6-load]
+    paths:
+      - ".github/workflows/free-k6-load-test.yml"
+      - "tests/load/**"
   workflow_dispatch:
 
 permissions:
