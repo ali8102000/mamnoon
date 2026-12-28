@@ -15,8 +15,6 @@ export function isLatestRequestLoad(loadSequence: number, latestSequence: number
   return loadSequence === latestSequence;
 }
 
-const activeRequestStatuses = new Set(["accepted", "in_progress"]);
-
 /**
  * Prevent a delayed/stale dispatch snapshot from reverting an already accepted
  * customer request back to the searching UI.
@@ -30,7 +28,7 @@ export function mergeRequestSnapshot<T extends { status?: string | null }>(
     current?.status === "accepted" &&
     (incoming.status === "pending" || incoming.status === "searching")
   ) {
-    return { ...incoming, ...current, ...incoming, status: current.status };
+    return { ...current, ...incoming, provider_id: (current as T & { provider_id?: unknown }).provider_id ?? (incoming as T & { provider_id?: unknown }).provider_id, status: current.status };
   }
   return incoming;
 }
