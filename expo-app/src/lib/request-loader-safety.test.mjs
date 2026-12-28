@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import { isLatestRequestLoad, parseProviderReputation, runRequestLoader } from "./request-loader-safety.ts";
+import { isLatestRequestLoad, mergeRequestSnapshot, parseProviderReputation, runRequestLoader } from "./request-loader-safety.ts";
 
 describe("runRequestLoader", () => {
   it("runs the loader and always finishes on success", async () => {
@@ -49,5 +49,41 @@ describe("parseProviderReputation", () => {
 
   it("rejects malformed reputation payloads", () => {
     expect(parseProviderReputation({ avg_stars: "unknown", ratings_count: 2, completed_jobs: 3 })).toBeNull();
+  });
+});
+
+
+describe("mergeRequestSnapshot", () => {
+  it("keeps an accepted request when a delayed read reports searching", () => {
+    const accepted = { id: "r1", status: "accepted", provider_id: "driver-1" };
+    expect(mergeRequestSnapshot(accepted, { id: "r1", status: "searching", provider_id: null })).toEqual(accepted);
+  });
+
+  it("keeps an accepted request when a delayed read reports pending", () => {
+    expect(mergeRequestSnapshot(
+      { id: "r1", status: "accepted", provider_id: "driver-1" },
+      { id: "r1", status: "pending", provider_id: null },
+    )).toEqual({ id: "r1", status: "accepted", provider_id: "driver-1" });
+  });
+
+  it("allows forward transitions after acceptance", () => {
+    expect(mergeRequestSnapshot(
+      { id: "r1", status: "accepted" },
+      { id: "r1", status: "in_progress" },
+    )).toEqual({ id: "r1", status: "in_progress" });
+  });
+
+  it("does not block terminal states", () => {
+    expect(mergeRequestSnapshot(
+      { id: "r1", status: "accepted" },
+      { id: "r1", status: "completed" },
+    )).toEqual({ id: "r1", status: "completed" });
+  });
+
+  it("does not replace an existing request with an empty response", () => {
+    expect(mergeRequestSnapshot(
+      { id: "r1", status: "accepted" },
+      null,
+    )).toEqual({ id: "r1", status: "accepted" });
   });
 });
