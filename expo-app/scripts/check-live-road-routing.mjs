@@ -29,6 +29,7 @@ const checks = [
   ["ETA responses are accepted only for the current fresh GPS fix", requestScreen.includes("responseIsCurrent") && requestScreen.includes("locationAgeMs >= 0 && locationAgeMs < 25000")],
   ["ETA rounds upward and records the calculation update time", requestScreen.includes("Math.ceil(route.durationMin)") && requestScreen.includes("setDriverEtaUpdatedAt(Date.now())")],
   ["ETA request is scoped to the active request identifier", requestScreen.includes("[isCustomer, request?.id, request?.type")],
+  ["ETA throttle state is scoped to the same request", requestScreen.includes("previous?.requestId === request.id") && requestScreen.includes("requestId: request.id")],
   ["customer ETA card displays when its value was last refreshed", requestScreen.includes("آخر تحديث للوقت:") && requestScreen.includes("driverEtaUpdatedAt")],
   ["tracking vehicle marker uses local detailed vector artwork without remote legacy assets", requestScreen.includes("function TaxiCarMarker") && requestScreen.includes("SvgPath") && !requestScreen.includes("mamnoonChatGPT/main/public/vehicle-icons") && !requestScreen.includes("mamnoonChatGPT/main/src/assets/car-luxury.png")],
   ["customer and provider positions use white start bubble and orange pickup pin", requestScreen.includes("function LocationTargetMarker") && requestScreen.includes('title === "نقطة انطلاق الزبون" ? "الانطلاق"') && requestScreen.includes('dotColor = kind === "provider" ? "#087653" : "#F28C28"') && requestScreen.includes('backgroundColor: "#FFFFFF"')],
