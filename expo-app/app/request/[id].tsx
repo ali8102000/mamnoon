@@ -1848,7 +1848,7 @@ export default function RequestDetail() {
       from: { lat: otherLocation.latitude, lng: otherLocation.longitude },
       to: { lat: request.pickup_lat, lng: request.pickup_lng },
     }).then((route) => {
-      const locationAgeMs = Date.now() - Date.parse(otherLocation.updatedAt);
+      const locationAgeMs = Date.now() - Date.parse(otherLocation.updatedAt ?? "");
       const responseIsCurrent = sequence === etaSequenceRef.current &&
         Number.isFinite(locationAgeMs) && locationAgeMs >= 0 && locationAgeMs < 25000;
       if (responseIsCurrent && Number.isFinite(route.durationMin) && route.durationMin > 0) {
