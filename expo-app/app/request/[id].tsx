@@ -67,6 +67,7 @@ import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
 import { submitTripChangeProposal, respondToTripChangeProposal, finalizeApprovedTripChange, type TripChangeKind, type TripChangePayload } from "@/lib/trip-change";
 import { snapCoordinateToRoute, updateGpsKalman, type GpsKalmanState } from "@/lib/live-location-filter";
+import { getProviderOfferFloor, normalizeProviderOfferAmount, stepProviderOfferAmount } from "@/lib/provider-offer-pricing";
 
 let requestDetailChannelSequence = 0;
 
@@ -588,6 +589,20 @@ export default function RequestDetail() {
   const weeklyRatingNoticeRef = useRef<string | null>(null);
   const isProvider = (request?.provider_id === user?.id && request?.provider_role === activeRole) || (activeRole === "worker" && serviceProviders.some((member) => member.provider_id === user?.id));
   const isCustomer = request?.customer_id === user?.id;
+  const initializedLargeOfferRequestRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (
+      !isProvider ||
+      activeRole !== "large_driver" ||
+      request?.type !== "taxi" ||
+      request?.vehicle_category !== "large" ||
+      !["pending", "searching"].includes(request.status) ||
+      initializedLargeOfferRequestRef.current === request.id
+    ) return;
+    initializedLargeOfferRequestRef.current = request.id;
+    setLargeOfferPrice(String(getProviderOfferFloor(request.customer_price)));
+  }, [activeRole, isProvider, request?.id, request?.type, request?.vehicle_category, request?.status, request?.customer_price]);
   const tripChangeExpiresAt = Date.parse(tripChangeProposal?.expires_at ?? "");
   const tripChangePending = tripChangeProposal?.status === "pending" &&
     (!Number.isFinite(tripChangeExpiresAt) || tripChangeExpiresAt > dispatchClock);
@@ -2058,10 +2073,10 @@ export default function RequestDetail() {
 
   async function sendLargeVehicleOffer() {
     if (!user || largeOfferBusy) return;
-    const digits = normalizeCashDigits(largeOfferPrice);
-    const amount = digits ? Number(digits) : NaN;
-    if (!Number.isSafeInteger(amount) || amount < 250 || amount > 50000 || amount % 250 !== 0) {
-      Alert.alert("السعر غير صحيح", "اكتب أجرتك من 250 إلى 50,000 دينار، ويكون المبلغ من مضاعفات 250.");
+    const amount = normalizeProviderOfferAmount(largeOfferPrice, request.customer_price);
+    if (amount === null) {
+      const minimum = getProviderOfferFloor(request.customer_price);
+      Alert.alert("السعر غير صحيح", `أدخل أجرتك من ${minimum.toLocaleString("en")} إلى 500,000 دينار، وبزيادات 5,000 دينار.`);
       return;
     }
     setLargeOfferBusy(true);
@@ -2080,7 +2095,7 @@ export default function RequestDetail() {
             : raw.includes("provider_has_active_request")
               ? "عندك طلب آخر قيد التنفيذ. أكمله أولاً حتى ترسل عرضاً جديداً."
               : raw.includes("invalid_offer_price")
-                ? "الأجرة لازم تكون بين 250 و50,000 دينار ومن مضاعفات 250."
+                ? `الأجرة لازم تكون من ${getProviderOfferFloor(request.customer_price).toLocaleString("en")} إلى 500,000 دينار وبزيادات 5,000.`
                 : raw;
         Alert.alert("تعذر إرسال العرض", message || "صار خلل أثناء إرسال العرض. حاول مرة ثانية.");
         return;
@@ -3324,10 +3339,23 @@ export default function RequestDetail() {
             ) : null}
             <Text style={{ color: palette.ink, fontSize: 12, fontWeight: "900", textAlign: "right", marginTop: 5 }}>أجرتك المقترحة (دينار عراقي)</Text>
             <Text style={{ color: palette.brand, fontSize: 23, fontWeight: "900", textAlign: "center", marginTop: 6 }}>{Number(largeOfferPrice || 0).toLocaleString("en")} د.ع</Text>
-            <TouchableOpacity onPress={() => setLargeOfferPrice(String(Math.min(500000, Number(largeOfferPrice || 0) + 5000)))} disabled={largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) >= 500000} style={{ marginTop: 9, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.gold, opacity: largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) >= 500000 ? 0.5 : 1 }}>
-              <Text style={{ color: palette.brandDeep, fontWeight: "900", fontSize: 15 }}>＋ زيادة 5,000 دينار</Text>
-            </TouchableOpacity>
-            <Text style={{ color: palette.muted, fontSize: 10, textAlign: "right", marginTop: 5 }}>كل ضغطة تزيد الأجرة 5,000 دينار. الحد الأعلى 500,000.</Text>
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 9 }}>
+              <TouchableOpacity
+                onPress={() => setLargeOfferPrice(String(stepProviderOfferAmount(largeOfferPrice, -1, request.customer_price)))}
+                disabled={largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) <= getProviderOfferFloor(request.customer_price)}
+                style={{ flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, opacity: largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) <= getProviderOfferFloor(request.customer_price) ? 0.5 : 1 }}
+              >
+                <Text style={{ color: palette.brand, fontWeight: "900", fontSize: 14 }}>− خفض 5,000</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setLargeOfferPrice(String(stepProviderOfferAmount(largeOfferPrice, 1, request.customer_price)))}
+                disabled={largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) >= 500000}
+                style={{ flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center", backgroundColor: palette.gold, opacity: largeOfferBusy || acceptingLargeRequest || Number(largeOfferPrice) >= 500000 ? 0.5 : 1 }}
+              >
+                <Text style={{ color: palette.brandDeep, fontWeight: "900", fontSize: 14 }}>＋ زيادة 5,000</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={{ color: palette.muted, fontSize: 10, textAlign: "right", marginTop: 5 }}>يبدأ العرض من ميزانية الزبون (وبحد أدنى 15,000)، ويمكن تعديله بزيادات 5,000 حتى 500,000 دينار.</Text>
             <Text style={{ color: palette.ink, fontSize: 12, fontWeight: "900", textAlign: "right", marginTop: 12 }}>ملاحظة للزبون (اختياري)</Text>
             <TextInput
               style={[styles.largeOfferInput, { minHeight: 76, textAlignVertical: "top" }]}
