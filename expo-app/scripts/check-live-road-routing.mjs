@@ -27,6 +27,7 @@ const checks = [
   ["provider location freshness rejects future-dated GPS timestamps", requestScreen.includes("providerLocationAgeMs >= 0") && requestScreen.includes("providerLocationAgeMs < 25000")],
   ["stale GPS invalidates in-flight ETA responses", requestScreen.includes("etaSequenceRef.current += 1;") && requestScreen.includes("old route cannot restore a stale ETA")],
   ["ETA responses are accepted only for the current fresh GPS fix", requestScreen.includes("responseIsCurrent") && requestScreen.includes("locationAgeMs >= 0 && locationAgeMs < 25000")],
+  ["ETA response validation safely handles a missing GPS timestamp", requestScreen.includes('Date.parse(otherLocation.updatedAt ?? "")')],
   ["ETA rounds upward and records the calculation update time", requestScreen.includes("Math.ceil(route.durationMin)") && requestScreen.includes("setDriverEtaUpdatedAt(Date.now())")],
   ["ETA request is scoped to the active request identifier", requestScreen.includes("[isCustomer, request?.id, request?.type")],
   ["ETA throttle state is scoped to the same request", requestScreen.includes("previous?.requestId === request.id") && requestScreen.includes("requestId: request.id")],
