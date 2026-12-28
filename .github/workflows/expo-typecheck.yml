@@ -47,6 +47,8 @@ jobs:
         run: node scripts/check-live-traffic-overlay.mjs
       - name: Run animated splash regression checks
         run: bun run test:animated-splash
+      - name: GPU refractive treasure-lens regression checks
+        run: bun run test:treasure-map
       - name: Live treasure magnifier regression checks
         run: bun run test:live-treasure-magnifier
       - name: Trip change proposal UI regression checks
@@ -63,3 +65,5 @@ jobs:
         run: bun run test:worklet-runtime-safety
       - name: TypeScript validation
         run: bunx tsc --noEmit
+
+[Shellway operation op_my6v6d5te939c09a: completed · sha256 636d13fbf975f98b…]
