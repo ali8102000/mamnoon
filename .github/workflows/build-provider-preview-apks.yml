@@ -148,7 +148,9 @@ jobs:
             echo "Gradle attempt $attempt failed; retrying after transient repository failure."
             sleep 45
           done
-          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          test -n "$APK" && test -s "$APK"
+          echo "Built APK: $APK"
 
       - name: Sign preview APK with temporary CI-only key
         working-directory: expo-app/android
@@ -164,7 +166,9 @@ jobs:
             -alias mamnoon-preview -keyalg RSA -keysize 2048 -validity 2 \
             -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" \
             -dname "CN=Mamnoon CI Preview, OU=Preview, O=Mamnoon, C=IQ"
-          "$BUILD_TOOLS/zipalign" -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          test -n "$APK" && test -s "$APK"
+          "$BUILD_TOOLS/zipalign" -f -P 16 4 "$APK" "$RUNNER_TEMP/aligned.apk"
           "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-key-alias mamnoon-preview \
             --ks-pass "pass:$STORE_PASSWORD" --key-pass "pass:$STORE_PASSWORD" \
             --out "$RUNNER_TEMP/Mamnoon-${{ matrix.variant }}-PREVIEW.apk" "$RUNNER_TEMP/aligned.apk"
