@@ -210,5 +210,4 @@ BEGIN
   PERFORM public.process_mamnoon_push_outbox();
   RETURN NEW;
 END;
-$function$
-
+$function$;
