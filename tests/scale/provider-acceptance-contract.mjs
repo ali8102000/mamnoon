@@ -255,7 +255,7 @@ assert.ok(providerNoShowMigration.includes('REVOKE INSERT, UPDATE, DELETE ON pub
 assert.ok(noShowCustomerScreen.includes('provider_report_taxi_customer_no_show'), 'provider request screen must call the server-side no-show release RPC');
 console.log('PASS Baly-aligned provider no-show release and redispatch contract');
 
-const expiryGuardMigrationPath = path.join(root, 'supabase', 'migrations', '20261228050000_restore_worker_offer_expiry_guard.sql');
+const expiryGuardMigrationPath = path.join(root, 'supabase', 'migrations', '20261228063004_restore_worker_offer_expiry_guard.sql');
 const expiryGuardMigration = fs.readFileSync(expiryGuardMigrationPath, 'utf8');
 const expiryRejectStart = expiryGuardMigration.indexOf('CREATE OR REPLACE FUNCTION public.reject_worker_service_offer');
 const expiryRejectEnd = expiryGuardMigration.indexOf('$function$;', expiryRejectStart);
@@ -268,7 +268,7 @@ assert.ok(expiryGuardMigration.includes('REVOKE ALL ON FUNCTION public.reject_wo
 assert.ok(expiryGuardMigration.includes('GRANT EXECUTE ON FUNCTION public.reject_worker_service_offer(uuid) TO authenticated'), 'worker rejection RPC must remain available to authenticated users');
 console.log('PASS expired technician offer rejection guard and RPC grants');
 
-const reconciliationMigrationPath = path.join(root, 'supabase', 'migrations', '20261228060000_reconcile_provider_offer_and_team_lifecycle.sql');
+const reconciliationMigrationPath = path.join(root, 'supabase', 'migrations', '20261228070000_reconcile_provider_offer_and_team_lifecycle.sql');
 const reconciliationMigration = fs.readFileSync(reconciliationMigrationPath, 'utf8');
 const reconciliationFn = (name) => {
   const start = reconciliationMigration.indexOf(`CREATE OR REPLACE FUNCTION public.${name}`);
@@ -285,6 +285,10 @@ assert.ok(reconciledServiceAccept.includes("auth.uid()::text || ':' || v_role"),
 const reconciledLargeAccept = reconciliationFn('accept_large_vehicle_request');
 assert.ok(reconciledLargeAccept.includes('hashtextextended(_request_id::text, 91840061)'), 'large vehicle acceptance must lock the request');
 assert.ok(reconciledLargeAccept.includes("auth.uid()::text || ':large_driver'"), 'large vehicle acceptance must lock the large-driver role');
+assert.ok(reconciledLargeAccept.includes("o.status = 'pending' AND o.expires_at > now()"), 'large vehicle acceptance must reject expired or previously rejected offers');
+assert.ok(reconciledLargeAccept.includes("request_offer_expired"), 'large vehicle acceptance must return the expired-offer guard');
+assert.ok(reconciledLargeAccept.includes("WHERE request_id = _request_id AND status = 'pending'"), 'large vehicle acceptance must not mutate rejected or expired historical offers');
+assert.ok(reconciledServiceAccept.includes('cannot_accept_own_request'), 'providers must not accept their own customer requests');
 const reconciledWorkerSubmit = reconciliationFn('submit_worker_service_offer');
 assert.ok(reconciledWorkerSubmit.includes('hashtextextended(_request_id::text, 91840061)'), 'worker offer submission must lock the request');
 assert.ok(reconciledWorkerSubmit.includes("auth.uid()::text || ':worker'"), 'worker offer submission must lock the worker role');
