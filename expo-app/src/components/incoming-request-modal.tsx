@@ -300,7 +300,8 @@ export function IncomingRequestModal() {
     setBusy(action);
     try {
       if (action === "accept") {
-        const { error } = await supabase.rpc("accept_service_request", {
+        const acceptRpc = isLargeVehicle ? "accept_large_vehicle_request" : "accept_service_request";
+        const { error } = await (supabase as any).rpc(acceptRpc, {
           _request_id: offer.request_id,
         });
         if (error) throw error;
@@ -446,6 +447,15 @@ export function IncomingRequestModal() {
               </>}
               <Text style={styles.detailLabel}>{isLargeVehicle ? "ميزانية الزبون" : "ميزانية الخدمة"}</Text>
               <Text style={styles.detailValue}>{amount != null ? `${Number(amount).toLocaleString("en")} د.ع` : "بانتظار عروض الأسعار"}</Text>
+              {isLargeVehicle && amount != null && Number(amount) > 0 && (
+                <TouchableOpacity
+                  style={[styles.action, styles.accept, { marginTop: 10 }]}
+                  onPress={() => void respond("accept")}
+                  disabled={Boolean(busy) || remainingSeconds <= 0}
+                >
+                  {busy === "accept" ? <ActivityIndicator color="#fff" /> : <Text style={styles.acceptText}>قبول ميزانية الزبون مباشرة</Text>}
+                </TouchableOpacity>
+              )}
               <Text style={{ color: palette.muted, fontSize: 11, marginTop: 8 }}>يبدأ عرضك من ميزانية الزبون أو 15,000 دينار كحد أدنى، وتكون الزيادة أو النقصان 5,000 دينار، والحد الأعلى 500,000.</Text>
               <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
                 <TouchableOpacity
