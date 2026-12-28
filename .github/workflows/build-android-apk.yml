@@ -411,3 +411,5 @@ jobs:
             ${{ runner.temp }}/mamnoon-request-route.png
           if-no-files-found: warn
           retention-days: 7
+
+# Diagnostic route smoke test trigger refresh.
