@@ -309,3 +309,17 @@ console.log('PASS provider request locks, role locks, and multi-worker team reco
 
 
 
+
+
+// Naql must follow the same persisted arrival gate as taxi and Usta, while
+// keeping passenger/cargo wording distinct and excluding taxi no-show penalties.
+const naqlLifecycleMigrationPath = path.join(root, 'supabase', 'migrations', '20261228120000_baly_naql_arrival_lifecycle.sql');
+const naqlLifecycleMigration = fs.readFileSync(naqlLifecycleMigrationPath, 'utf8');
+assert.ok(naqlLifecycleMigration.includes("WHEN v.type::text = 'taxi' AND v.vehicle_category::text = 'large' THEN 'وصل الناقل'"), 'Naql arrival notification must identify the transporter');
+assert.ok(naqlLifecycleMigration.includes("THEN 'وصل الناقل إلى موقع التحميل أو الانطلاق.'"), 'Naql arrival notification must describe its own pickup milestone');
+assert.ok(walletNativeRequest.includes('request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "وصلت لنقطة انطلاق الركاب" : "وصلت لموقع التحميل")'), 'Naql arrival CTA must distinguish passenger and cargo pickup');
+assert.ok(walletNativeRequest.includes('request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "بدأ صعود الركاب" : "بدأ التحميل")'), 'Naql start CTA must distinguish passenger boarding and cargo loading');
+assert.ok(walletNativeRequest.includes('request.vehicle_category !== "large" && (\n                  noShowRemainingSeconds'), 'Naql must not show taxi passenger no-show controls');
+assert.ok(walletNativeRequest.includes('request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "تأكيد الوصول" : "تأكيد التسليم")'), 'Naql completion CTA must identify arrival or cargo delivery');
+assert.ok(naqlLifecycleMigration.includes("v.type::text IN ('taxi', 'service')"), 'all taxi variants including Naql and Usta must require arrival before start');
+console.log('PASS Baly-aligned Naql arrival, loading/boarding, delivery, and no-show isolation');
