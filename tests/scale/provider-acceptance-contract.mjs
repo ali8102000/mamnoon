@@ -321,5 +321,6 @@ assert.ok(walletNativeRequest.includes('request.vehicle_category === "large" ? (
 assert.ok(walletNativeRequest.includes('request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "بدأ صعود الركاب" : "بدأ التحميل")'), 'Naql start CTA must distinguish passenger boarding and cargo loading');
 assert.ok(walletNativeRequest.includes('request.vehicle_category !== "large" && (\n                  noShowRemainingSeconds'), 'Naql must not show taxi passenger no-show controls');
 assert.ok(walletNativeRequest.includes('request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "تأكيد الوصول" : "تأكيد التسليم")'), 'Naql completion CTA must identify arrival or cargo delivery');
-assert.ok(naqlLifecycleMigration.includes("v.type::text IN ('taxi', 'service')"), 'all taxi variants including Naql and Usta must require arrival before start');
+const sharedArrivalGateMigration = fs.readFileSync(path.join(root, 'supabase', 'migrations', '20261225010000_require_arrival_before_all_taxi_starts.sql'), 'utf8');
+assert.ok(sharedArrivalGateMigration.includes("v.type::text IN ('taxi', 'service')"), 'all taxi variants including Naql and Usta must require arrival before start');
 console.log('PASS Baly-aligned Naql arrival, loading/boarding, delivery, and no-show isolation');
