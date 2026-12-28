@@ -18,6 +18,8 @@ assert.ok(artwork.includes("withRepeat("), "magnifier must keep its continuous s
 assert.doesNotMatch(artwork, /revealMapStyle|Animated\.Image|fogDrift|SvgEllipse|ضباب|دخان|opacity=\{0\.94\}/, "the old duplicated-image lens and fog overlay must not return");
 
 assert.ok(lensComponent.includes("Skia.RuntimeEffect.Make("), "lens distortion must be computed by a Skia runtime shader");
+assert.ok(lensComponent.includes("Skia.Data.fromBase64("), "the bundled WebP map must be decoded directly from its base64 payload");
+assert.ok(lensComponent.includes("Skia.Image.MakeImageFromEncoded("), "Skia must decode the bundled map without relying on data-URI network loading");
 assert.ok(lensComponent.includes("uniform shader map"), "the shader must sample the actual treasure-map image");
 assert.ok(lensComponent.includes("lensCenter + delta / zoom"), "the shader must magnify around the moving lens center");
 assert.ok(lensComponent.includes("samplePoint += direction * refraction"), "the shader must refract image coordinates radially");
