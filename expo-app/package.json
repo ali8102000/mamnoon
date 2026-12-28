@@ -12,7 +12,7 @@
     "web": "expo start --web",
     "build:android": "bunx eas-cli@latest env:exec --environment production 'node scripts/validate-production-env.mjs && bunx eas-cli@latest build -p android --profile production'",
     "build:ios": "bunx eas-cli@latest env:exec --environment production 'node scripts/validate-production-env.mjs && bunx eas-cli@latest build -p ios --profile production'",
-    "test:parity": "bun run test:request-submission-lock && node scripts/check-native-route-parity.mjs && node scripts/check-screen-parity.mjs",
+    "test:parity": "bun run test:request-submission-lock && bun run test:location-fix && node scripts/check-native-route-parity.mjs && node scripts/check-screen-parity.mjs",
     "test:visual-parity": "node scripts/compare-screen-captures.mjs",
     "test:customer-search-sheet": "node scripts/check-customer-search-sheet.mjs",
     "test:live-road-routing": "node scripts/check-live-road-routing.mjs",
@@ -28,7 +28,8 @@
     "test:expo-sdk-alignment": "expo install --check",
     "test:system-navigation-layout": "bun test src/lib/native-bottom-navigation-layout.test.mjs",
     "test:request-submission-lock": "bun test src/lib/request-submission-lock.test.mjs",
-    "test:app-build-variant": "bun test src/lib/app-build-variant.test.mjs"
+    "test:app-build-variant": "bun test src/lib/app-build-variant.test.mjs",
+    "test:location-fix": "bun test src/lib/location-fix.test.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/tajawal": "0.4.1",

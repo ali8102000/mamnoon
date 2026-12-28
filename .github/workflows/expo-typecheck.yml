@@ -59,6 +59,8 @@ jobs:
         run: bun run test:expo-sdk-alignment
       - name: Request loader safety regression checks
         run: bun run test:request-loader-safety
+      - name: GPS fix selection regression checks
+        run: bun run test:location-fix
       - name: Worklets UI-runtime crash regression checks
         run: bun run test:worklet-runtime-safety
       - name: TypeScript validation

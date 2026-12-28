@@ -35,6 +35,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Image as ExpoImage } from "expo-image";
 import { useCompanyBranding } from "@/lib/company-branding";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
+import { selectBestLocationFix } from "@/lib/location-fix";
 import { IRAQ_GOVERNORATES, getMobileGovernorate, nearestGovernorateKey } from "@/lib/governorates";
 import { Button } from "@/components/ui";
 import { getServiceImage } from "@/lib/service-visuals";
@@ -821,18 +822,16 @@ export default function NewRequest() {
 
       // Use fresh GPS readings and keep the best fix. Do not use cached points
       // or silently calculate a fare from a visibly inaccurate location.
-      let bestPosition: Location.LocationObject | null = null;
+      const gpsCandidates: Location.LocationObject[] = [];
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const candidate = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.BestForNavigation,
           mayShowUserSettingsDialog: true,
         });
-        if (!bestPosition || (candidate.coords.accuracy ?? Infinity) < (bestPosition.coords.accuracy ?? Infinity)) {
-          bestPosition = candidate;
-        }
+        gpsCandidates.push(candidate);
         if (candidate.coords.accuracy != null && candidate.coords.accuracy <= 35) break;
       }
-      const accuracy = bestPosition?.coords.accuracy ?? Infinity;
+      const { position: bestPosition, accuracy } = selectBestLocationFix(gpsCandidates);
       if (!bestPosition || accuracy > 50) {
         throw new Error("إشارة GPS غير دقيقة حالياً (هامش الخطأ نحو " + (Number.isFinite(accuracy) ? Math.round(accuracy) : "غير معروف") + " متر). اطلع لمكان مفتوح وحاول مرة ثانية.");
       }
