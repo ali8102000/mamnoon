@@ -21,6 +21,13 @@ assert.ok(providerModal.includes("isNegotiableWorker"), "Usta must receive a bid
 assert.ok(providerModal.includes("getProviderOfferFloor"), "incoming provider offers must start from the customer budget");
 assert.ok(requestDetails.includes("normalizeProviderOfferAmount"), "Naql request details must validate the same provider bid contract");
 assert.ok(requestDetails.includes("stepProviderOfferAmount"), "Naql must support 5,000 IQD increase and decrease steps");
+assert.ok(requestDetails.includes('request?.provider_role === activeRole'), "provider actions must stay isolated to the active Captain, Naql or Usta role");
+assert.ok(requestDetails.includes("async function markProviderArrived()") && requestDetails.includes("mark_service_request_arrived"), "every provider role must confirm arrival before starting");
+assert.ok(requestDetails.includes('request.status !== "accepted"') && requestDetails.includes('_status: "in_progress"'), "all provider roles must use the same accepted-to-in-progress transition");
+assert.ok(requestDetails.includes("async function submitCashSettlement()") && requestDetails.includes("complete_service_request_with_cash"), "all provider roles must complete through the authoritative settlement RPC");
+assert.ok(requestDetails.includes("pay_service_request_from_customer_wallet") && requestDetails.includes("payRequestWithZainCash"), "customer payment must remain available after provider completion/acceptance");
+assert.ok(requestDetails.includes("async function submitCancellation()") && requestDetails.includes("cancel_service_request"), "cancellation must use the same guarded request lifecycle");
+assert.ok(requestDetails.includes("async function submitRating()") && requestDetails.includes('from("ratings").insert'), "customer and provider rating must remain part of the terminal flow");
 assert.equal(getProviderOfferFloor(60000), 60000, "provider offer must start at the customer budget");
 assert.equal(getProviderOfferFloor(62000), 65000, "minimum must round customer budget up to the next 5,000");
 assert.equal(getProviderOfferFloor(null), 15000, "15,000 IQD is the minimum when no customer budget is set");
