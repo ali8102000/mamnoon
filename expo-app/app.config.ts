@@ -1,6 +1,6 @@
 import type { ExpoConfig, ConfigContext } from "expo/config";
 import publicBackend from "../config/public-backend.json";
-import { resolveMamnoonBuildConfig } from "./src/lib/app-build-variant";
+import { resolveMamnoonBuildConfig } from "./src/lib/app-build-variant.js";
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const buildConfig = resolveMamnoonBuildConfig(process.env.MAMNOON_APP_VARIANT);
