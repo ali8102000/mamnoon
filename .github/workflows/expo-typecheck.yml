@@ -59,5 +59,7 @@ jobs:
         run: bun run test:expo-sdk-alignment
       - name: Request loader safety regression checks
         run: bun run test:request-loader-safety
+      - name: Worklets UI-runtime crash regression checks
+        run: bun run test:worklet-runtime-safety
       - name: TypeScript validation
         run: bunx tsc --noEmit

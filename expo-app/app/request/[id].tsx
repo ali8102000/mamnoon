@@ -170,10 +170,14 @@ function SearchingMapArtwork() {
     };
   }, [fogDrift, sweep]);
 
-  const lensX = (progress: number) =>
-    interpolate(progress, [0, 0.25, 0.5, 0.75, 1], [8, windowWidth - 94, windowWidth - 94, 8, 8]);
-  const lensY = (progress: number) =>
-    interpolate(progress, [0, 0.25, 0.5, 0.75, 1], [8, 8, 154, 154, 8]);
+  const lensX = (progress: number) => {
+    "worklet";
+    return interpolate(progress, [0, 0.25, 0.5, 0.75, 1], [8, windowWidth - 94, windowWidth - 94, 8, 8]);
+  };
+  const lensY = (progress: number) => {
+    "worklet";
+    return interpolate(progress, [0, 0.25, 0.5, 0.75, 1], [8, 8, 154, 154, 8]);
+  };
 
   const lensPositionStyle = useAnimatedStyle(() => ({
     transform: [
