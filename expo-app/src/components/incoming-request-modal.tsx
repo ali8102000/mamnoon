@@ -4,6 +4,7 @@ import {
   Alert,
   AppState,
   Image,
+  Platform,
   Modal,
   ScrollView,
   StyleSheet,
@@ -13,6 +14,7 @@ import {
   View,
 } from "react-native";
 import { router } from "expo-router";
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
 import * as Notifications from "expo-notifications";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
@@ -47,7 +49,11 @@ type Offer = {
     vehicle_category: string | null;
     vehicle_type: string | null;
     pickup_text: string;
+    pickup_lat: number | null;
+    pickup_lng: number | null;
     dest_text: string | null;
+    dest_lat: number | null;
+    dest_lng: number | null;
     notes: string | null;
     attachment_path: string | null;
     work_description: string | null;
@@ -115,7 +121,7 @@ export function IncomingRequestModal() {
     }
     const { data, error } = await (supabase as any)
       .from("request_offers")
-      .select("id, request_id, provider_role, distance_km, expires_at, service_requests!inner(id, type, status, provider_role, vehicle_category, vehicle_type, pickup_text, dest_text, notes, attachment_path, work_description, price_estimate, customer_price, pricing_mode, work_hours, workers_count, service_urgency_enabled, large_vehicle_urgency_enabled, taxi_urgency_enabled, taxi_urgency_percent, service_id, services(name_ar, slug, icon))")
+      .select("id, request_id, provider_role, distance_km, expires_at, service_requests!inner(id, type, status, provider_role, vehicle_category, vehicle_type, pickup_text, pickup_lat, pickup_lng, dest_text, dest_lat, dest_lng, notes, attachment_path, work_description, price_estimate, customer_price, pricing_mode, work_hours, workers_count, service_urgency_enabled, large_vehicle_urgency_enabled, taxi_urgency_enabled, taxi_urgency_percent, service_id, services(name_ar, slug, icon))")
       .eq("provider_id", user.id)
       .eq("provider_role", activeRole)
       .eq("status", "pending")
@@ -227,6 +233,29 @@ export function IncomingRequestModal() {
   }, [offer?.id, offer?.expires_at, offer?.request_id, visible]);
 
   const request = offer?.service_requests;
+  const pickupCoordinate = request?.pickup_lat != null && request?.pickup_lng != null
+    ? { latitude: Number(request.pickup_lat), longitude: Number(request.pickup_lng) }
+    : null;
+  const destinationCoordinate = request?.dest_lat != null && request?.dest_lng != null
+    ? { latitude: Number(request.dest_lat), longitude: Number(request.dest_lng) }
+    : null;
+  const previewRegion = useMemo(() => {
+    if (!pickupCoordinate) return null;
+    const points = destinationCoordinate ? [pickupCoordinate, destinationCoordinate] : [pickupCoordinate];
+    const latitudes = points.map((point) => point.latitude);
+    const longitudes = points.map((point) => point.longitude);
+    const latitudeSpan = Math.max(...latitudes) - Math.min(...latitudes);
+    const longitudeSpan = Math.max(...longitudes) - Math.min(...longitudes);
+    return {
+      latitude: (Math.max(...latitudes) + Math.min(...latitudes)) / 2,
+      longitude: (Math.max(...longitudes) + Math.min(...longitudes)) / 2,
+      latitudeDelta: Math.max(0.012, latitudeSpan * 1.8 + 0.008),
+      longitudeDelta: Math.max(0.012, longitudeSpan * 1.8 + 0.008),
+    };
+  }, [request?.pickup_lat, request?.pickup_lng, request?.dest_lat, request?.dest_lng]);
+  const isCaptainRole = activeRole === "driver";
+  const requestHeading = isCaptainRole ? "\u0631\u062d\u0644\u0629 \u062c\u062f\u064a\u062f\u0629" : activeRole === "worker" ? "\u0637\u0644\u0628 \u062e\u062f\u0645\u0629 \u062c\u062f\u064a\u062f" : "\u0637\u0644\u0628 \u0646\u0642\u0644 \u062c\u062f\u064a\u062f";
+  const acceptActionLabel = isCaptainRole ? "\u0642\u0628\u0648\u0644 \u0627\u0644\u0631\u062d\u0644\u0629" : "\u0642\u0628\u0648\u0644 \u0637\u0644\u0628 \u0627\u0644\u062e\u062f\u0645\u0629";
   const serviceSlug = request?.services?.slug ?? "";
   const imageSource = useMemo(() => SERVICE_IMAGES[serviceSlug], [serviceSlug]);
   const amount = request?.customer_price ?? request?.price_estimate;
@@ -337,6 +366,36 @@ export function IncomingRequestModal() {
               {(request?.service_urgency_enabled || request?.large_vehicle_urgency_enabled || request?.taxi_urgency_enabled) && <Text style={{ color: "#D97706", fontSize: 12, fontWeight: "900", textAlign: "right", marginTop: 5 }}>⚡ طلب مستعجل — أولوية عاجلة</Text>}
             </View>
           </View>
+
+          {pickupCoordinate && previewRegion && (
+            <View style={styles.mapPreviewWrap}>
+              <View style={styles.mapPreviewHeading}>
+                <Text style={styles.mapPreviewTitle}>\u0645\u0648\u0627\u0642\u0639 \u0627\u0644\u0637\u0644\u0628 \u0639\u0644\u0649 \u0627\u0644\u062e\u0631\u064a\u0637\u0629</Text>
+                <Text style={styles.mapPreviewHint}>{destinationCoordinate ? "\u0627\u0644\u0627\u0646\u0637\u0644\u0627\u0642 \u0648\u0627\u0644\u0648\u0635\u0648\u0644" : "\u0645\u0648\u0642\u0639 \u0627\u0644\u0632\u0628\u0648\u0646"}</Text>
+              </View>
+              <MapView
+                provider={PROVIDER_GOOGLE}
+                style={styles.mapPreview}
+                initialRegion={previewRegion}
+                mapType="standard"
+                liteMode={Platform.OS === "android"}
+                scrollEnabled={false}
+                zoomEnabled={false}
+                rotateEnabled={false}
+                pitchEnabled={false}
+                toolbarEnabled={false}
+                moveOnMarkerPress={false}
+              >
+                <Marker coordinate={pickupCoordinate} title="\u0646\u0642\u0637\u0629 \u0627\u0644\u0627\u0646\u0637\u0644\u0627\u0642" pinColor="#2563EB" />
+                {destinationCoordinate && <Marker coordinate={destinationCoordinate} title="\u0646\u0642\u0637\u0629 \u0627\u0644\u0648\u0635\u0648\u0644" pinColor="#D97706" />}
+                {destinationCoordinate && <Polyline coordinates={[pickupCoordinate, destinationCoordinate]} strokeColor="#2563EB" strokeWidth={4} lineDashPattern={[5, 5]} />}
+              </MapView>
+              <View style={styles.mapPreviewLegend}>
+                <Text style={styles.mapPreviewLegendText}>\u25CF\u0020\u0627\u0644\u0627\u0646\u0637\u0644\u0627\u0642</Text>
+                {destinationCoordinate && <Text style={[styles.mapPreviewLegendText, { color: "#D97706" }]}>\u25CF \u0627\u0644\u0648\u0635\u0648\u0644</Text>}
+              </View>
+            </View>
+          )}
 
           <View style={styles.details}>
             <Text style={styles.detailLabel}>موقع الزبون</Text>
@@ -456,6 +515,13 @@ const styles = StyleSheet.create({
   serviceInfo: { flex: 1 },
   serviceTitle: { color: "#F8FAFC", fontSize: 19, fontWeight: "900" },
   distance: { color: "#CBD5E1", fontSize: 12, marginTop: 5 },
+  mapPreviewWrap: { marginTop: 12, marginBottom: 12, borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#334155", backgroundColor: "#0F172A" },
+  mapPreviewHeading: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 7, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  mapPreviewTitle: { color: "#F8FAFC", fontSize: 12, fontWeight: "900" },
+  mapPreviewHint: { color: "#94A3B8", fontSize: 10, fontWeight: "700" },
+  mapPreview: { width: "100%", height: 150 },
+  mapPreviewLegend: { minHeight: 30, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 14 },
+  mapPreviewLegendText: { color: "#60A5FA", fontSize: 10, fontWeight: "900" },
   details: { backgroundColor: "#1E293B", borderRadius: radius.lg, padding: 14, borderWidth: 1, borderColor: "#334155" },
   attachmentWrap: { marginTop: 12, padding: 10, borderRadius: radius.md, backgroundColor: "#0F172A", borderWidth: 1, borderColor: "#334155", gap: 8 },
   attachmentTitle: { color: "#93C5FD", fontSize: 12, fontWeight: "900", textAlign: "right" },
