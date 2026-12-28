@@ -2071,7 +2071,7 @@ export default function RequestDetail() {
   }
 
   async function sendLargeVehicleOffer() {
-    if (!user || largeOfferBusy) return;
+    if (!user || !request || largeOfferBusy) return;
     const amount = normalizeProviderOfferAmount(largeOfferPrice, request.customer_price);
     if (amount === null) {
       const minimum = getProviderOfferFloor(request.customer_price);
