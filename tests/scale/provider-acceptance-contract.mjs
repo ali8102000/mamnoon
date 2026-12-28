@@ -255,3 +255,17 @@ assert.ok(providerNoShowMigration.includes('REVOKE INSERT, UPDATE, DELETE ON pub
 assert.ok(noShowCustomerScreen.includes('provider_report_taxi_customer_no_show'), 'provider request screen must call the server-side no-show release RPC');
 console.log('PASS Baly-aligned provider no-show release and redispatch contract');
 
+const expiryGuardMigrationPath = path.join(root, 'supabase', 'migrations', '20261228050000_restore_worker_offer_expiry_guard.sql');
+const expiryGuardMigration = fs.readFileSync(expiryGuardMigrationPath, 'utf8');
+const expiryRejectStart = expiryGuardMigration.indexOf('CREATE OR REPLACE FUNCTION public.reject_worker_service_offer');
+const expiryRejectEnd = expiryGuardMigration.indexOf('$function$;', expiryRejectStart);
+assert.ok(expiryRejectStart >= 0 && expiryRejectEnd > expiryRejectStart, 'worker offer expiry migration must define rejection RPC');
+const expiryRejectFunction = expiryGuardMigration.slice(expiryRejectStart, expiryRejectEnd);
+assert.ok(expiryRejectFunction.includes('o.expires_at <= now()'), 'expired worker offers must not be rejected');
+assert.ok(expiryRejectFunction.includes('o.status <> \'pending\''), 'only pending worker offers may be rejected');
+assert.ok(expiryRejectFunction.includes('r.customer_id <> auth.uid()'), 'only the request customer may reject the offer');
+assert.ok(expiryGuardMigration.includes('REVOKE ALL ON FUNCTION public.reject_worker_service_offer(uuid) FROM PUBLIC, anon'), 'worker rejection RPC must remain unavailable to anon and public');
+assert.ok(expiryGuardMigration.includes('GRANT EXECUTE ON FUNCTION public.reject_worker_service_offer(uuid) TO authenticated'), 'worker rejection RPC must remain available to authenticated users');
+console.log('PASS expired technician offer rejection guard and RPC grants');
+
+
