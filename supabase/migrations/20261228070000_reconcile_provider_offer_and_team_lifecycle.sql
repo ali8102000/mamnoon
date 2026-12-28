@@ -25,6 +25,9 @@ BEGIN
   IF NOT FOUND OR r.status NOT IN ('pending','searching') THEN
     RAISE EXCEPTION 'request_unavailable';
   END IF;
+  IF r.customer_id = auth.uid() THEN
+    RAISE EXCEPTION 'cannot_accept_own_request';
+  END IF;
 
   v_role := CASE
     WHEN r.type::text = 'service' THEN 'worker'
@@ -212,9 +215,9 @@ BEGIN
   IF COALESCE(r.customer_price, r.customer_payable, r.price_estimate, 0) <= 0 THEN RAISE EXCEPTION 'customer_price_missing'; END IF;
   PERFORM 1 FROM public.request_offers o
   WHERE o.request_id = _request_id AND o.provider_id = auth.uid() AND o.provider_role = 'large_driver'
-    AND o.status IN ('pending','rejected','expired')
+    AND o.status = 'pending' AND o.expires_at > now()
   FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'request_offer_unavailable'; END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'request_offer_expired'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(_request_id::text, 91840061));
   PERFORM pg_advisory_xact_lock(hashtextextended(auth.uid()::text || ':large_driver', 0));
   IF EXISTS (SELECT 1 FROM public.service_requests sr WHERE sr.provider_id = auth.uid()
@@ -240,7 +243,7 @@ BEGIN
   ON CONFLICT (request_id) DO UPDATE SET provider_id = EXCLUDED.provider_id, updated_at = now();
   UPDATE public.request_offers
   SET status = CASE WHEN provider_id = auth.uid() THEN 'accepted' ELSE 'cancelled' END, responded_at = now()
-  WHERE request_id = _request_id AND status IN ('pending','rejected','expired');
+  WHERE request_id = _request_id AND status = 'pending';
   INSERT INTO public.notifications(user_id, type, title, body, link, data)
   VALUES (v_customer, 'request_accepted', 'تم قبول طلب السيارة الكبيرة',
     'قبل صاحب السيارة أجرتك المحددة، ويمكنك متابعة تفاصيل الرحلة الآن.', '/request/' || _request_id::text,
