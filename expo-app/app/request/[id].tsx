@@ -544,6 +544,7 @@ export default function RequestDetail() {
   const lastRoadRouteRequestRef = useRef<{ routeKey: string; latitude: number; longitude: number; requestedAt: number } | null>(null);
   const lastRoutePointRef = useRef<{ latitude: number; longitude: number; timestamp: number } | null>(null);
   const [driverEtaMinutes, setDriverEtaMinutes] = useState<number | null>(null);
+  const [driverEtaUpdatedAt, setDriverEtaUpdatedAt] = useState<number | null>(null);
   const [freshnessClock, setFreshnessClock] = useState(Date.now());
   const lastEtaRequestRef = useRef<{ latitude: number; longitude: number; requestedAt: number } | null>(null);
   const etaSequenceRef = useRef(0);
@@ -787,7 +788,10 @@ export default function RequestDetail() {
     setCustomerSearchSheetLevel("default");
     customerSearchSheetProgress.setValue(0.5);
   }, [request?.id, customerSearchSheetProgress]);
-  const driverLocationFresh = Boolean(providerLiveLocation?.updatedAt && Number.isFinite(Date.parse(providerLiveLocation.updatedAt)) && freshnessClock - Date.parse(providerLiveLocation.updatedAt) < 25000);
+  const providerLocationAgeMs = providerLiveLocation?.updatedAt
+    ? freshnessClock - Date.parse(providerLiveLocation.updatedAt)
+    : Number.POSITIVE_INFINITY;
+  const driverLocationFresh = Number.isFinite(providerLocationAgeMs) && providerLocationAgeMs >= 0 && providerLocationAgeMs < 25000;
   const currentUserId = user?.id;
   useEffect(() => {
     lastRoutePointRef.current = null;
@@ -1811,7 +1815,10 @@ export default function RequestDetail() {
   useEffect(() => {
     if (!isCustomer || !request || request.status !== "accepted" ||
         !driverLocationFresh || !otherLocation || request.pickup_lat == null || request.pickup_lng == null) {
+      // Invalidate any pending response so an old route cannot restore a stale ETA.
+      etaSequenceRef.current += 1;
       setDriverEtaMinutes(null);
+      setDriverEtaUpdatedAt(null);
       lastEtaRequestRef.current = null;
       return;
     }
@@ -1840,13 +1847,23 @@ export default function RequestDetail() {
       from: { lat: otherLocation.latitude, lng: otherLocation.longitude },
       to: { lat: request.pickup_lat, lng: request.pickup_lng },
     }).then((route) => {
-      if (sequence === etaSequenceRef.current && Number.isFinite(route.durationMin)) {
-        setDriverEtaMinutes(Math.max(1, Math.round(route.durationMin)));
+      const locationAgeMs = Date.now() - Date.parse(otherLocation.updatedAt);
+      const responseIsCurrent = sequence === etaSequenceRef.current &&
+        Number.isFinite(locationAgeMs) && locationAgeMs >= 0 && locationAgeMs < 25000;
+      if (responseIsCurrent && Number.isFinite(route.durationMin) && route.durationMin > 0) {
+        setDriverEtaMinutes(Math.max(1, Math.ceil(route.durationMin)));
+        setDriverEtaUpdatedAt(Date.now());
+      } else if (sequence === etaSequenceRef.current) {
+        setDriverEtaMinutes(null);
+        setDriverEtaUpdatedAt(null);
       }
     }).catch(() => {
-      if (sequence === etaSequenceRef.current) setDriverEtaMinutes(null);
+      if (sequence === etaSequenceRef.current) {
+        setDriverEtaMinutes(null);
+        setDriverEtaUpdatedAt(null);
+      }
     });
-  }, [isCustomer, request?.type, request?.status, request?.pickup_lat, request?.pickup_lng, driverLocationFresh, otherLocation?.latitude, otherLocation?.longitude, otherLocation?.updatedAt]);
+  }, [isCustomer, request?.id, request?.type, request?.status, request?.pickup_lat, request?.pickup_lng, driverLocationFresh, otherLocation?.latitude, otherLocation?.longitude, otherLocation?.updatedAt]);
 
   async function payRequestWithZainCash() {
     if (!user || !request || !isCustomer || paymentBusy || ["zaincash","customer_wallet"].includes(request.payment_method ?? "")) return;
@@ -2903,6 +2920,9 @@ export default function RequestDetail() {
             <Text style={{ color: "#A9D2FF", fontSize: 10, fontWeight: "900", textAlign: "right" }}>وقت الوصول المتوقع</Text>
             <Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "900", textAlign: "right", marginTop: 2 }}>
               {driverEtaMinutes != null ? `${driverEtaMinutes} دقيقة` : driverLocationFresh ? "جارٍ حساب الطريق…" : "بانتظار موقع الكابتن"}
+            </Text>
+            <Text style={{ color: "#B8C6D8", fontSize: 9, fontWeight: "700", textAlign: "right", marginTop: 2 }}>
+              {driverEtaUpdatedAt != null ? `آخر تحديث للوقت: ${Math.floor(Math.max(0, freshnessClock - driverEtaUpdatedAt) / 60000) < 1 ? "الآن" : `قبل ${Math.floor((freshnessClock - driverEtaUpdatedAt) / 60000)} د`}` : "سيظهر وقت الوصول بعد تثبيت موقع الكابتن"}
             </Text>
             <Text style={{ color: "#B8C6D8", fontSize: 9, fontWeight: "700", textAlign: "right", marginTop: 2 }}>
               {liveRouteSource === "google_routes_traffic" ? "Google Routes · حركة المرور" : roadRoutePoints.length > 1 ? "مسار الطريق المحسوب" : "بانتظار خط الطريق"}
