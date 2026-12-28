@@ -1,8 +1,12 @@
 import type { ExpoConfig, ConfigContext } from "expo/config";
 import publicBackend from "../config/public-backend.json";
+import { resolveMamnoonBuildConfig } from "./src/lib/app-build-variant.js";
 
 export default ({ config }: ConfigContext): ExpoConfig => {
+  const buildConfig = resolveMamnoonBuildConfig(process.env.MAMNOON_APP_VARIANT);
   const mapsKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const googleServicesFile =
+    process.env.GOOGLE_SERVICES_FILE ?? config.android?.googleServicesFile ?? "./google-services.json";
   // Web and Android share one committed public backend configuration.
   // Ignore stale EAS Supabase variables so an old project can never be baked into a new APK.
   const supabaseUrl = publicBackend.VITE_SUPABASE_URL.trim();
@@ -79,10 +83,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
       ],
     ],
-    name: config.name ?? "ممنون",
+    name: buildConfig.displayName,
     slug: config.slug ?? "kfw",
     ios: {
       ...config.ios,
+      bundleIdentifier: buildConfig.packageName,
       ...(mapsKey
         ? {
             config: {
@@ -94,6 +99,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     android: {
       ...config.android,
+      package: buildConfig.packageName,
+      googleServicesFile,
       ...(mapsKey
         ? {
             config: {
@@ -102,12 +109,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             },
           }
         : {}),
-      ...(process.env.GOOGLE_SERVICES_FILE
-        ? { googleServicesFile: process.env.GOOGLE_SERVICES_FILE }
-        : {}),
     },
     extra: {
       ...config.extra,
+      appVariant: buildConfig.runtimeVariant,
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
       ...(supabaseUrl ? { supabaseUrl } : {}),
       ...(supabasePublishableKey ? { supabasePublishableKey } : {}),
