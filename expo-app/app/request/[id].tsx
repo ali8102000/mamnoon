@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { isLatestRequestLoad, parseProviderReputation, runRequestLoader } from "@/lib/request-loader-safety";
+import { isLatestRequestLoad, mergeRequestSnapshot, parseProviderReputation, runRequestLoader } from "@/lib/request-loader-safety";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Appearance, Linking } from "react-native";
 import {
@@ -919,7 +919,8 @@ export default function RequestDetail() {
     const providerDisplayPrice = data && data.customer_id !== user?.id
       ? Number(data.provider_arrived_at ? (data.customer_payable ?? data.customer_price ?? data.price_estimate ?? 0) : (data.customer_payable ?? data.customer_price ?? data.price_estimate ?? 0) + Number(data.coupon_discount ?? 0))
       : null;
-    setRequest(data ? ({ ...data, ...(providerDisplayPrice === null ? {} : { customer_payable: providerDisplayPrice, customer_price: providerDisplayPrice }), request_code: requestCode } as unknown as RequestRecord) : null);
+    const incomingRequest = data ? ({ ...data, ...(providerDisplayPrice === null ? {} : { customer_payable: providerDisplayPrice, customer_price: providerDisplayPrice }), request_code: requestCode } as unknown as RequestRecord) : null;
+    setRequest((current) => mergeRequestSnapshot(current, incomingRequest));
     // Render the core request before optional offers, attachments and payment status finish loading.
     setLoading(false);
     if (data?.type === "service") {
