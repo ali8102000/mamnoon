@@ -16,6 +16,8 @@ assert.ok(appVariant.includes('"customer"') && appVariant.includes('"driver"') &
 assert.ok(providerModal.includes("submit_large_vehicle_offer"), "Naql must submit large-vehicle bids");
 assert.ok(providerModal.includes("accept_large_vehicle_request"), "Naql must be able to accept the customer budget directly");
 assert.ok(providerModal.includes("قبول ميزانية الزبون مباشرة"), "Naql incoming offer must expose direct acceptance and counteroffer choices");
+assert.ok(providerModal.includes("customerBudget != null && Number(customerBudget) > 0"), "Naql direct acceptance must require an explicit customer budget");
+assert.ok(requestDetails.includes("request.customer_price != null && Number(request.customer_price) > 0"), "Naql details must not treat an estimate as an accepted customer budget");
 assert.ok(providerModal.includes("submit_worker_service_offer"), "Usta negotiable requests must submit worker bids");
 assert.ok(providerModal.includes("isNegotiableWorker"), "Usta must receive a bid form for negotiable service requests");
 assert.ok(providerModal.includes("getProviderOfferFloor"), "incoming provider offers must start from the customer budget");
