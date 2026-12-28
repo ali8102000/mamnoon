@@ -61,6 +61,8 @@ jobs:
         run: bun run test:request-loader-safety
       - name: GPS fix selection regression checks
         run: bun run test:location-fix
+      - name: Baly-style request submission and acceptance regression checks
+        run: bun run test:baly-request-flow
       - name: Worklets UI-runtime crash regression checks
         run: bun run test:worklet-runtime-safety
       - name: TypeScript validation
