@@ -255,7 +255,7 @@ assert.ok(providerNoShowMigration.includes('REVOKE INSERT, UPDATE, DELETE ON pub
 assert.ok(noShowCustomerScreen.includes('provider_report_taxi_customer_no_show'), 'provider request screen must call the server-side no-show release RPC');
 console.log('PASS Baly-aligned provider no-show release and redispatch contract');
 
-const expiryGuardMigrationPath = path.join(root, 'supabase', 'migrations', '20261228050000_restore_worker_offer_expiry_guard.sql');
+const expiryGuardMigrationPath = path.join(root, 'supabase', 'migrations', '20261228063004_restore_worker_offer_expiry_guard.sql');
 const expiryGuardMigration = fs.readFileSync(expiryGuardMigrationPath, 'utf8');
 const expiryRejectStart = expiryGuardMigration.indexOf('CREATE OR REPLACE FUNCTION public.reject_worker_service_offer');
 const expiryRejectEnd = expiryGuardMigration.indexOf('$function$;', expiryRejectStart);
