@@ -65,5 +65,3 @@ jobs:
         run: bun run test:worklet-runtime-safety
       - name: TypeScript validation
         run: bunx tsc --noEmit
-
-[Shellway operation op_my6v6d5te939c09a: completed · sha256 636d13fbf975f98b…]
