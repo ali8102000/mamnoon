@@ -110,7 +110,7 @@ BEGIN
 
   NEW.data := COALESCE(NEW.data, '{}'::jsonb) || jsonb_build_object(
     'offer_id', v_offer_id,
-    'app_variant', COALESCE(v_provider_role, 'large_driver')
+    'app_variant', COALESCE(v_provider_role, CASE WHEN EXISTS (SELECT 1 FROM public.service_requests r WHERE r.id = v_request_id AND r.vehicle_category::text = 'large') THEN 'large_driver' ELSE 'driver' END)
   );
   RETURN NEW;
 END
