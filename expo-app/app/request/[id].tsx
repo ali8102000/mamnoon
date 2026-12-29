@@ -2815,12 +2815,12 @@ export default function RequestDetail() {
         )}
                 {acceptedMapMode && (
           <View pointerEvents="box-none" style={{ position: "absolute", top: 26, left: 16, right: 16, zIndex: 40, flexDirection: "row", justifyContent: "space-between" }}>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="الملف الشخصي" onPress={() => router.push("/profile")} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
-              <Svg width={25} height={25} viewBox="0 0 24 24"><SvgPath d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-1.5A4.5 4.5 0 0 1 8.5 15h7a4.5 4.5 0 0 1 4.5 4.5V21Z" fill="none" stroke="#667085" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="الملف الشخصي" onPress={() => router.push("/profile")} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
+              <Svg width={25} height={25} viewBox="0 0 24 24"><SvgPath d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-1.5A4.5 4.5 0 0 1 8.5 15h7a4.5 4.5 0 0 1 4.5 4.5V21Z" fill="none" stroke={palette.muted} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg>
             </TouchableOpacity>
             <View style={{ alignItems: "center", gap: 56 }}>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="العودة إلى الرئيسية دون إلغاء الطلب" onPress={() => router.push("/home")} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
-                <Svg width={26} height={26} viewBox="0 0 24 24"><SvgPath d="m3 10 9-7 9 7M5.5 9v11h13V9M9.5 20v-6h5v6" fill="none" stroke="#667085" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="العودة إلى الرئيسية دون إلغاء الطلب" onPress={() => router.push("/home")} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
+                <Svg width={26} height={26} viewBox="0 0 24 24"><SvgPath d="m3 10 9-7 9 7M5.5 9v11h13V9M9.5 20v-6h5v6" fill="none" stroke={palette.muted} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" /></Svg>
               </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="خيارات أمان الرحلة" onPress={() => Alert.alert("أمان الرحلة", "اختر الإجراء المطلوب", [
                 { text: "مشاركة الموقع الحي", onPress: () => {
@@ -2876,9 +2876,9 @@ export default function RequestDetail() {
                 { text: "اتصال طوارئ 911", style: "destructive", onPress: () => {
                   void Linking.openURL("tel:911").catch(() => Alert.alert("تعذر الاتصال", "افتح تطبيق الهاتف واتصل بالرقم 911."));
                 }},
-                { text: "التواصل مع الدعم", onPress: () => router.push("/support") },
+                { text: "مساعدة ودعم", onPress: () => router.push("/support") },
                 { text: "إغلاق", style: "cancel" },
-              ])} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
+              ])} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
                 <Svg width={26} height={26} viewBox="0 0 24 24"><SvgPath d="M12 2.5 19 5v5.6c0 4.5-2.8 8.5-7 10.9-4.2-2.4-7-6.4-7-10.9V5l7-2.5Z" fill="none" stroke="#0B8BCB" strokeWidth={2} strokeLinejoin="round"/><SvgPath d="m9 11.5 2 2 4-4" fill="none" stroke="#0B8BCB" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"/></Svg>
               </TouchableOpacity>
             </View>
