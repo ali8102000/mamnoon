@@ -42,8 +42,8 @@ assert.match(screen, /router\.push\("\/support"\)/, "safety menu must provide a 
 
 assert.match(screen, /worker_profiles/, "customer tracking must load the assigned technician profile");
 assert.match(screen, /rating_avg/, "technician tracking identity must use the stored rating");
-assert.match(screen, /مراسلة الفني/, "customer tracking must expose technician chat");
-assert.match(screen, /payRequestWithZainCash[^>]*collapsedPaymentButton/, "collapsed tracking payment must use the existing ZainCash merchant flow");
+assert.match(screen, /personQuickActions[\s\S]*?router\.push\(\{ pathname: "\/request\/chat\/\[id\]"/, "tracking identity card must retain its chat action");
+assert.match(screen, /paymentCompact[\s\S]*?onPress=\{payRequestWithZainCash\}/, "persistent tracking sheet must retain the existing ZainCash merchant flow");
 assert.doesNotMatch(screen, /الحرف: —/, "tracking must not invent an Iraqi plate letter when it is absent from the database");
 assert.doesNotMatch(screen, /المحافظة: —/, "tracking must not invent a vehicle registration governorate");
 
