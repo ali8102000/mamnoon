@@ -470,6 +470,7 @@ export default function RequestDetail() {
   const [myLocation, setMyLocation] = useState<Coordinates | null>(null);
   const [mapFollowEnabled, setMapFollowEnabled] = useState(true);
   const [trackingSheetExpanded, setTrackingSheetExpanded] = useState(false);
+  const [trackingSheetHidden, setTrackingSheetHidden] = useState(false);
   const [tripChangeProposal, setTripChangeProposal] = useState<any | null>(null);
   const [tripChangeBusy, setTripChangeBusy] = useState(false);
   const [tripChangePickerVisible, setTripChangePickerVisible] = useState(false);
@@ -2938,6 +2939,11 @@ export default function RequestDetail() {
             </RNAnimated.View>
           </>
         )}
+        {acceptedMapMode && trackingSheetHidden && (
+          <TouchableOpacity onPress={() => { setTrackingSheetHidden(false); setTrackingSheetExpanded(true); }} accessibilityRole="button" accessibilityLabel="إظهار لوحة التتبع" style={{ position: "absolute", left: 16, bottom: Math.max(insets.bottom, 18) + 12, zIndex: 60, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 18, backgroundColor: "#0B63CE", elevation: 10 }}>
+            <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900" }}>إظهار التفاصيل</Text>
+          </TouchableOpacity>
+        )}
         {acceptedMapMode && (
           <TouchableOpacity
             onPress={() => setMapFollowEnabled(true)}
@@ -2976,7 +2982,7 @@ export default function RequestDetail() {
         {!customerSearchScreen && !isCustomer && (<View style={{ paddingHorizontal: 16, paddingVertical: 7, backgroundColor: acceptedMapMode ? "rgba(7,21,37,0.88)" : palette.surface, borderBottomWidth: 1, borderBottomColor: palette.line }}>
           <Text style={{ color: acceptedMapMode ? "#FFFFFF" : palette.ink, fontSize: 11, fontWeight: "900", textAlign: "center", writingDirection: "ltr" }}>رقم الطلب: {request.request_code || request.id.slice(0, 8).toUpperCase()}</Text>
         </View>)}
-        {!customerSearchScreen && (
+        {!customerSearchScreen && (!acceptedMapMode || !trackingSheetHidden) && (
         <ScrollView
           ref={scrollRef}
           style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, acceptedMapMode && { height: trackingSheetExpanded ? "72%" : "30%", maxHeight: trackingSheetExpanded ? "72%" : "30%" }, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
