@@ -440,6 +440,7 @@ function DestinationMarker({ coordinate }: { coordinate: Coordinates }) {
 }
 
 export default function RequestDetail() {
+  const { height: trackingWindowHeight } = useWindowDimensions();
   const colorScheme = useColorScheme();
   const isDarkTrackingTheme = colorScheme === "dark";
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -473,6 +474,20 @@ export default function RequestDetail() {
   const [mapFollowEnabled, setMapFollowEnabled] = useState(true);
   const [trackingSheetExpanded, setTrackingSheetExpanded] = useState(false);
   const [trackingSheetCompact, setTrackingSheetCompact] = useState(false);
+  const trackingSheetProgress = useRef(new RNAnimated.Value(0.3)).current;
+  const trackingSheetHeight = trackingSheetProgress.interpolate({
+    inputRange: [0.12, 0.3, 0.72],
+    outputRange: [trackingWindowHeight * 0.12, trackingWindowHeight * 0.3, trackingWindowHeight * 0.72],
+  });
+  useEffect(() => {
+    RNAnimated.spring(trackingSheetProgress, {
+      toValue: trackingSheetCompact ? 0.12 : trackingSheetExpanded ? 0.72 : 0.3,
+      useNativeDriver: false,
+      damping: 24,
+      stiffness: 190,
+      mass: 0.8,
+    }).start();
+  }, [trackingSheetCompact, trackingSheetExpanded, trackingSheetProgress]);
   const trackingSheetLevelRef = useRef<"compact" | "default" | "expanded">("default");
   useEffect(() => { trackingSheetLevelRef.current = trackingSheetCompact ? "compact" : trackingSheetExpanded ? "expanded" : "default"; }, [trackingSheetCompact, trackingSheetExpanded]);
   const [trackingSheetHidden, setTrackingSheetHidden] = useState(false);
@@ -3023,9 +3038,9 @@ export default function RequestDetail() {
           <Text style={{ color: acceptedMapMode ? "#FFFFFF" : palette.ink, fontSize: 11, fontWeight: "900", textAlign: "center", writingDirection: "ltr" }}>رقم الطلب: {request.request_code || request.id.slice(0, 8).toUpperCase()}</Text>
         </View>)}
         {!customerSearchScreen && (!acceptedMapMode || !trackingSheetHidden) && (
-        <ScrollView
+        <RNAnimated.ScrollView
           ref={scrollRef}
-          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, acceptedMapMode && { height: trackingSheetCompact ? "12%" : trackingSheetExpanded ? "72%" : "30%", maxHeight: trackingSheetCompact ? "12%" : trackingSheetExpanded ? "72%" : "30%", overflow: "hidden", backgroundColor: isDarkTrackingTheme ? "#0E1824" : "#FCFEFF", borderColor: isDarkTrackingTheme ? "#2D3948" : "#E2E8F0", borderWidth: 1, borderTopLeftRadius: 26, borderTopRightRadius: 26, overflow: "hidden" }, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
+          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, acceptedMapMode && { height: trackingSheetHeight, maxHeight: trackingSheetHeight, overflow: "hidden", backgroundColor: isDarkTrackingTheme ? "#0E1824" : "#FCFEFF", borderColor: isDarkTrackingTheme ? "#2D3948" : "#E2E8F0", borderWidth: 1, borderTopLeftRadius: 26, borderTopRightRadius: 26, overflow: "hidden" }, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
           contentContainerStyle={styles.requestScrollContent}
           showsVerticalScrollIndicator
           keyboardShouldPersistTaps="handled"
@@ -3741,7 +3756,7 @@ export default function RequestDetail() {
         )}
         </>
         )}
-        </ScrollView>
+        </RNAnimated.ScrollView>
         )}
 
         {showCancelSheet && (
