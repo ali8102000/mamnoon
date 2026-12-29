@@ -1939,6 +1939,15 @@ export default function RequestDetail() {
 
   async function payRequestFromWallet() {
     if (!user || !request || !isCustomer || paymentBusy || request.payment_method === "customer_wallet") return;
+    const payableAmount = Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0);
+    if (customerWalletLoading || customerWalletBalance == null) {
+      Alert.alert("الرصيد غير متاح", "نحدّث رصيد محفظتك الآن. انتظر لحظة ثم حاول مرة ثانية.");
+      return;
+    }
+    if (Number.isFinite(payableAmount) && payableAmount > 0 && customerWalletBalance < payableAmount) {
+      Alert.alert("الرصيد غير كافٍ", `رصيد محفظتك ${customerWalletBalance.toLocaleString("ar-IQ")} د.ع، والمطلوب ${payableAmount.toLocaleString("ar-IQ")} د.ع.`);
+      return;
+    }
     setPaymentBusy(true);
     try {
       const { data, error } = await (supabase as any).rpc("pay_service_request_from_customer_wallet", { _request_id: request.id });
