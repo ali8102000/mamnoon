@@ -4,7 +4,7 @@ CREATE OR REPLACE FUNCTION public.mark_service_request_arrived(_request_id uuid)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public'
+SET search_path = ''
 AS $function$
 DECLARE
   v public.service_requests%ROWTYPE;
@@ -36,9 +36,11 @@ BEGIN
   END IF;
 
   IF v.provider_arrived_at IS NULL THEN
+    PERFORM set_config('mamnoon.allow_provider_request_transition', 'true', true);
     UPDATE public.service_requests
     SET provider_arrived_at = now()
     WHERE id = _request_id;
+    PERFORM set_config('mamnoon.allow_provider_request_transition', 'false', true);
 
     INSERT INTO public.notifications(user_id, type, title, body, link, data)
     VALUES (

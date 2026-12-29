@@ -324,3 +324,16 @@ assert.ok(walletNativeRequest.includes('request.vehicle_category === "large" ? (
 const sharedArrivalGateMigration = fs.readFileSync(path.join(root, 'supabase', 'migrations', '20261225010000_require_arrival_before_all_taxi_starts.sql'), 'utf8');
 assert.ok(sharedArrivalGateMigration.includes("v.type::text IN ('taxi', 'service')"), 'all taxi variants including Naql and Usta must require arrival before start');
 console.log('PASS Baly-aligned Naql arrival, loading/boarding, delivery, and no-show isolation');
+
+
+// The later Naql arrival migration must preserve the provider-transition guard
+// while allowing regular taxi, large taxi, and service arrival confirmation.
+const naqlArrivalGuardStart = naqlLifecycleMigration.indexOf('CREATE OR REPLACE FUNCTION public.mark_service_request_arrived');
+const naqlArrivalGuardEnd = naqlLifecycleMigration.indexOf('$function$;', naqlArrivalGuardStart);
+assert.ok(naqlArrivalGuardStart >= 0 && naqlArrivalGuardEnd > naqlArrivalGuardStart, 'Naql arrival function must exist');
+const naqlArrivalGuardFn = naqlLifecycleMigration.slice(naqlArrivalGuardStart, naqlArrivalGuardEnd);
+assert.ok(naqlArrivalGuardFn.includes("SET search_path = ''"), 'arrival SECURITY DEFINER function must pin an empty search_path');
+assert.ok(naqlArrivalGuardFn.includes("set_config('mamnoon.allow_provider_request_transition', 'true', true)"), 'arrival RPC must pass the provider request update guard');
+assert.ok(naqlArrivalGuardFn.includes("set_config('mamnoon.allow_provider_request_transition', 'false', true)"), 'arrival RPC must reset the provider request update guard');
+assert.ok(naqlArrivalGuardFn.includes("v.type::text = 'taxi' THEN 'وصل الكابتن'"), 'regular taxi arrival must use the captain notification identity');
+console.log('PASS Naql arrival provider-update guard and SECURITY DEFINER search_path');
