@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { isLatestRequestLoad, mergeRequestSnapshot, parseProviderReputation, runRequestLoader } from "@/lib/request-loader-safety";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Appearance, Linking } from "react-native";
+import { Appearance, Linking, useColorScheme } from "react-native";
 import {
   View,
   Text,
@@ -440,6 +440,8 @@ function DestinationMarker({ coordinate }: { coordinate: Coordinates }) {
 }
 
 export default function RequestDetail() {
+  const colorScheme = useColorScheme();
+  const isDarkTrackingTheme = colorScheme === "dark";
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { user, roles, activeRole } = useAuth();
@@ -2646,6 +2648,15 @@ export default function RequestDetail() {
             style={styles.fullScreenTrackingMap}
             provider={PROVIDER_GOOGLE}
             mapType="standard"
+            customMapStyle={isDarkTrackingTheme ? [
+              { elementType: "geometry", stylers: [{ color: "#101B29" }] },
+              { elementType: "labels.text.fill", stylers: [{ color: "#C6D0DC" }] },
+              { elementType: "labels.text.stroke", stylers: [{ color: "#101B29" }] },
+              { featureType: "road", elementType: "geometry", stylers: [{ color: "#26384B" }] },
+              { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#3B5067" }] },
+              { featureType: "water", elementType: "geometry", stylers: [{ color: "#071522" }] },
+              { featureType: "poi", elementType: "geometry", stylers: [{ color: "#172638" }] }
+            ] : []}
             initialRegion={{
               latitude: mapRouteOrigin && mapRouteTarget
                 ? (mapRouteOrigin.latitude + mapRouteTarget.latitude) / 2
@@ -2985,7 +2996,7 @@ export default function RequestDetail() {
         {!customerSearchScreen && (!acceptedMapMode || !trackingSheetHidden) && (
         <ScrollView
           ref={scrollRef}
-          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, acceptedMapMode && { height: trackingSheetExpanded ? "72%" : "30%", maxHeight: trackingSheetExpanded ? "72%" : "30%" }, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
+          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, acceptedMapMode && { height: trackingSheetExpanded ? "72%" : "30%", maxHeight: trackingSheetExpanded ? "72%" : "30%", backgroundColor: isDarkTrackingTheme ? "#0E1824" : "#FCFEFF", borderColor: isDarkTrackingTheme ? "#2D3948" : "#E2E8F0", borderWidth: 1, borderTopLeftRadius: 26, borderTopRightRadius: 26, overflow: "hidden" }, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
           contentContainerStyle={styles.requestScrollContent}
           showsVerticalScrollIndicator
           keyboardShouldPersistTaps="handled"
