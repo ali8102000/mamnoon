@@ -3081,6 +3081,19 @@ export default function RequestDetail() {
             )}
           </View>
         )}
+        {acceptedMapMode && isCustomer && (
+          <View style={{ marginBottom: 12, paddingHorizontal: 15, paddingVertical: 13, borderRadius: 18, backgroundColor: Appearance.getColorScheme() === "dark" ? "#10251F" : "#EFFAF4", borderWidth: 1, borderColor: Appearance.getColorScheme() === "dark" ? "#24513C" : "#CDEBDD", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <View style={{ flex: 1, alignItems: "flex-end", gap: 3 }}>
+              <Text style={{ color: Appearance.getColorScheme() === "dark" ? "#B8C9BF" : "#527363", fontSize: 11, fontWeight: "800" }}>رصيد محفظتك</Text>
+              <Text style={{ color: Appearance.getColorScheme() === "dark" ? "#74D9A2" : "#087A4B", fontSize: 17, fontWeight: "900" }}>
+                {customerWalletLoading ? "جارٍ التحديث..." : customerWalletBalance == null ? "غير متاح حالياً" : customerWalletBalance.toLocaleString("ar-IQ") + " د.ع"}
+              </Text>
+            </View>
+            <View style={{ width: 38, height: 38, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: Appearance.getColorScheme() === "dark" ? "#183A2A" : "#DDF5E7" }}>
+              <Text style={{ fontSize: 18 }}>◈</Text>
+            </View>
+          </View>
+        )}
         {otherProfile && !["completed", "cancelled"].includes(request.status) && (
           <View style={[styles.personCard, request.type === "taxi" && isActive && styles.personCardCompact]}>
             <View style={[styles.personAvatar, request.type === "taxi" && isActive && { width: 38, height: 38, borderRadius: 13 }]}>
