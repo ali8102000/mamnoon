@@ -3191,7 +3191,7 @@ export default function RequestDetail() {
                     {[vehicleDetails?.vehicle_make, vehicleDetails?.vehicle_model, vehicleDetails?.vehicle_year].filter(Boolean).join(" ") || (request.vehicle_category === "large" ? "سيارة كبيرة" : "سيارة أجرة")}
                     {vehicleDetails?.vehicle_color ? ` · اللون ${vehicleDetails.vehicle_color}` : ""}
                   </Text>
-                  <Text style={styles.vehicleIdentityPlate}>رقم اللوحة: {vehicleDetails?.vehicle_plate || "غير مسجلة"}</Text>
+                  <Text style={styles.vehicleIdentityPlate}>رقم اللوحة: {vehicleDetails?.vehicle_plate?.trim() || "غير مسجلة"}</Text>
                 </View>
               )}
             </View>
