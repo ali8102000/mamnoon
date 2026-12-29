@@ -8,6 +8,8 @@ on:
       - "supabase/migrations/20261228064503_reconcile_provider_offer_and_team_lifecycle.sql"
       - "supabase/migrations/20261228070642_optimize_participant_read_policies.sql"
       - "supabase/migrations/20261228072559_dedupe_offer_notifications.sql"
+      - "supabase/migrations/20261228120000_baly_naql_arrival_lifecycle.sql"
+      - "tests/scale/provider-acceptance-contract.mjs"
       - "tests/scale/notification-offer-dedupe-contract.mjs"
       - "tests/scale/rls-initplan-contract.mjs"
       - "supabase/migrations/20261227222316_20261225090000_taxi_customer_no_show.sql"
