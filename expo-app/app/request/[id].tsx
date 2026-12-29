@@ -477,6 +477,7 @@ export default function RequestDetail() {
   // The same tracking sheet stays mounted across all three snap points.
   // Height transitions use spring motion at 12%, 30% and 72%.
   // Gesture changes use the current snap-point ref to avoid stale state.
+  // Payment labels mirror the stored request method; no pending state is inferred without a transaction record.
   const trackingSheetProgress = useRef(new RNAnimated.Value(0.3)).current;
   const trackingSheetHeight = trackingSheetProgress.interpolate({
     inputRange: [0.12, 0.3, 0.72],
