@@ -32,6 +32,8 @@ assert.match(screen, /!customerSearchScreen && \(/, "the same tracking sheet con
 assert.match(screen, /height: trackingSheetCompact \? "12%" : trackingSheetExpanded \? "72%" : "30%"/, "folding must change only the height of the same tracking sheet");
 assert.match(screen, /trackingSheetCompact \? "12%" : trackingSheetExpanded \? "72%" : "30%"/, "the same tracking sheet must support three snap points");
 assert.match(screen, /trackingSheetLevelRef\.current/, "gesture transitions must read the latest snap-point state");
+assert.match(screen, /RNAnimated\.spring/, "three snap points must animate with spring motion");
+assert.match(screen, /inputRange: \[0\.12, 0\.3, 0\.72\]/, "tracking sheet must define compact, default and expanded snap points");
 assert.match(screen, /تم القبول • مركبة ممنون • اسحب للأعلى للمزيد/, "compact state must retain the Mamnoon accepted-trip summary");
 assert.match(proxy, /TRAFFIC_AWARE_OPTIMAL/, "route proxy must request traffic-aware Google Routes");
 assert.match(proxy, /TRAFFIC_ON_POLYLINE/, "route proxy must request traffic-aware route geometry");
