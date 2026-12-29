@@ -29,6 +29,12 @@ assert.match(screen, /if \(active && !error && data\) setOtherProfile\(data\)/, 
 assert.match(screen, /if \(!vehicleError && vehicle\)\s*(?:\{\s*)?setVehicleDetails\(vehicle\);?\s*(?:\})?/, "vehicle details must be retained only after a successful public vehicle read");
 assert.doesNotMatch(screen, /collapsedTrackingSheet|collapsedDriverCard|collapsedSheetRow/, "legacy replacement tracking UI must not be rendered");
 assert.match(screen, /!customerSearchScreen && \(/, "the same tracking sheet content must remain mounted in both fold states");
+assert.match(screen, /useColorScheme\(\)/, "customer tracking must subscribe to system theme changes");
+assert.match(screen, /customMapStyle=\{isDarkTrackingTheme \?/, "customer Google map must switch to dark styling automatically");
+assert.match(screen, /trackingSheetCompact \? 0\.12 : trackingSheetExpanded \? 0\.72 : 0\.3/, "customer tracking sheet must expose three snap points");
+assert.match(screen, /trackingSheetHidden/, "customer tracking sheet must support map-only hidden mode");
+assert.match(screen, /إظهار التفاصيل/, "customer tracking must restore the sheet from map-only mode");
+assert.match(screen, /customerWalletBalance\.toLocaleString/, "accepted customer tracking must display the live wallet balance");
 assert.match(screen, /trackingSheetHeight/, "folding must change only the height of the same tracking sheet");
 assert.match(screen, /trackingSheetHeight/, "the same tracking sheet must support three snap points");
 assert.match(screen, /trackingSheetLevelRef\.current/, "gesture transitions must read the latest snap-point state");
