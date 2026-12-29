@@ -3154,6 +3154,14 @@ export default function RequestDetail() {
             </View>
           </View>
         )}
+        {acceptedMapMode && isCustomer && ["accepted", "in_progress", "completed"].includes(request.status) && (
+          <View style={{ marginBottom: 12, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text style={{ color: palette.ink, fontSize: 12, fontWeight: "900" }}>
+              {request.payment_method === "zaincash" ? "تم الدفع عبر زين كاش" : request.payment_method === "customer_wallet" ? "تم الدفع من المحفظة" : request.payment_method === "cash" ? "الدفع نقداً" : "طريقة الدفع غير محددة"}
+            </Text>
+            <Text style={{ color: palette.muted, fontSize: 11, fontWeight: "800" }}>طريقة الدفع</Text>
+          </View>
+        )}
         {otherProfile && !["completed", "cancelled"].includes(request.status) && (
           <View style={[styles.personCard, request.type === "taxi" && isActive && styles.personCardCompact]}>
             <View style={[styles.personAvatar, request.type === "taxi" && isActive && { width: 38, height: 38, borderRadius: 13 }]}>
