@@ -65,3 +65,17 @@ assert.ok(requestDetails.includes("loadChat()"), "accepted request must refresh 
 console.log("PASS Baly-style request submission and provider acceptance flow");
 console.log("PASS Usta/Naql customer-budget bids, 5,000 IQD steps, and 500,000 IQD ceiling");
 console.log("PASS four native app variants share the guarded lifecycle without changing customer home");
+
+
+// Chat, call-ready request lifecycle, and payment safety contracts.
+const chatScreen = read("../app/request/chat/[id].tsx");
+assert.ok(chatScreen.includes('.from("messages")') && chatScreen.includes(".insert({"), "chat must persist messages through the messages table");
+assert.ok(chatScreen.includes("chat_id: chatId") && chatScreen.includes("sender_id: user.id") && chatScreen.includes("content,"), "chat inserts must bind the authenticated sender and active chat");
+assert.ok(chatScreen.includes(".update({ read_at: readAt })"), "chat must update only the receiver read timestamp");
+assert.ok(chatScreen.includes('.neq("sender_id", user.id)'), "chat must never mark the current user's own messages as read");
+assert.ok(chatScreen.includes('table: "messages"') && chatScreen.includes('filter: `chat_id=eq.${chatId}`'), "chat must subscribe only to messages in the active conversation");
+assert.ok(chatScreen.includes('["completed", "cancelled"].includes(request.status)'), "closed requests must not remain writable chat sessions");
+assert.ok(requestDetails.includes('functions.invoke("zaincash-create-payment"'), "ZainCash checkout must use the server-side payment function");
+assert.ok(requestDetails.includes('data.redirectUrl.startsWith("https://")'), "ZainCash checkout must reject non-HTTPS redirect URLs");
+assert.ok(requestDetails.includes('rpc("pay_service_request_from_customer_wallet"'), "wallet payment must use the authoritative database RPC");
+console.log("PASS private chat send/read/realtime and secure ZainCash/wallet payment contracts");
