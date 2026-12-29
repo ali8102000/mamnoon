@@ -2992,10 +2992,15 @@ export default function RequestDetail() {
           nestedScrollEnabled
         >
         {acceptedMapMode && (
-          <TouchableOpacity activeOpacity={0.85} onPress={() => setTrackingSheetExpanded((expanded) => !expanded)} style={styles.expandedSheetHandle} {...trackingSheetPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel={trackingSheetExpanded ? "طي تفاصيل التتبع" : "توسيع تفاصيل التتبع"}>
-            <View style={styles.sheetHandleBar} />
-            <Text style={styles.sheetHandleText}>{trackingSheetExpanded ? "اسحب للأسفل لطي التفاصيل" : "اسحب للأعلى لعرض التفاصيل"}</Text>
-          </TouchableOpacity>
+          <View style={[styles.expandedSheetHandle, { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14 }]} {...trackingSheetPanResponder.panHandlers}>
+            <TouchableOpacity activeOpacity={0.85} onPress={() => setTrackingSheetExpanded((expanded) => !expanded)} accessibilityRole="button" accessibilityLabel={trackingSheetExpanded ? "طي تفاصيل التتبع" : "توسيع تفاصيل التتبع"} style={{ flex: 1, alignItems: "center", justifyContent: "center", minHeight: 34 }}>
+              <View style={styles.sheetHandleBar} />
+              <Text style={styles.sheetHandleText}>{trackingSheetExpanded ? "اسحب للأسفل لطي التفاصيل" : "اسحب للأعلى لتوسيع التفاصيل"}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setTrackingSheetHidden(true)} accessibilityRole="button" accessibilityLabel="إخفاء لوحة التتبع وعرض الخريطة كاملة" style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 12, backgroundColor: "rgba(11,99,206,0.10)" }}>
+              <Text style={{ color: "#0B63CE", fontSize: 12, fontWeight: "900" }}>إخفاء</Text>
+            </TouchableOpacity>
+          </View>
         )}
         {acceptedMapMode && (
           <View style={styles.mapLiveBadge}>
