@@ -4,7 +4,7 @@ CREATE OR REPLACE FUNCTION public.mark_service_request_arrived(_request_id uuid)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public'
+SET search_path = ''
 AS $function$
 DECLARE
   v public.service_requests%ROWTYPE;
