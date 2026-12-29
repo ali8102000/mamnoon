@@ -3044,7 +3044,7 @@ export default function RequestDetail() {
         {!customerSearchScreen && (!acceptedMapMode || !trackingSheetHidden) && (
         <RNAnimated.ScrollView
           ref={scrollRef}
-          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, acceptedMapMode && { height: trackingSheetHeight, maxHeight: trackingSheetHeight, overflow: "hidden", backgroundColor: isDarkTrackingTheme ? "#0E1824" : "#FCFEFF", borderColor: isDarkTrackingTheme ? "#2D3948" : "#E2E8F0", borderWidth: 1, borderTopLeftRadius: 26, borderTopRightRadius: 26, overflow: "hidden" }, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
+          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, acceptedMapMode && { height: trackingSheetHeight, maxHeight: trackingSheetHeight, backgroundColor: isDarkTrackingTheme ? "#0E1824" : "#FCFEFF", borderColor: isDarkTrackingTheme ? "#2D3948" : "#E2E8F0", borderWidth: 1, borderTopLeftRadius: 26, borderTopRightRadius: 26, overflow: "hidden" }, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
           contentContainerStyle={styles.requestScrollContent}
           showsVerticalScrollIndicator
           keyboardShouldPersistTaps="handled"
