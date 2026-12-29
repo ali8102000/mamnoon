@@ -817,6 +817,7 @@ export default function RequestDetail() {
   // Reset only when navigating to a different request, never on status refresh.
   useEffect(() => {
     setTrackingSheetExpanded(false);
+    setTrackingSheetCompact(false);
   }, [request?.id]);
 
   useEffect(() => {
