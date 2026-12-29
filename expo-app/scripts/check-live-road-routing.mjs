@@ -26,7 +26,7 @@ const checks = [
   ["passed road geometry is trimmed behind the latest provider position", requestScreen.includes("function trimRoadRouteBehindProvider") && requestScreen.includes("route.slice(nearestIndex)") && requestScreen.includes("nearestDistance > 180")],
   ["both tracking maps render the snapped road route, never a straight origin-destination fallback", (requestScreen.match(/coordinates={visibleRoadRoute\.points}/g) ?? []).length >= 2 && !requestScreen.includes("coordinates={[mapRouteOrigin, mapRouteTarget]}")],
   ["traffic intervals are retained for the Google route", requestScreen.includes("roadTrafficSegments.map") && requestScreen.includes("segment.startIndex") && requestScreen.includes("TRAFFIC_JAM")],
-  ["tracking basemap switches between light and dark OpenFreeMap styles", mapComponent.includes("https://tiles.openfreemap.org/styles/liberty") && mapComponent.includes("https://tiles.openfreemap.org/styles/dark")],
+  ["accepted tracking Google map switches to a dark native map style with the system theme", requestScreen.includes("customMapStyle={isDarkTrackingTheme") && requestScreen.includes("#101B29") && requestScreen.includes("#26384B")],
   ["collapsed accepted tracking view displays live ETA to the customer", requestScreen.includes("وقت الوصول المتوقع") && requestScreen.includes("driverEtaMinutes") && requestScreen.includes("بانتظار موقع الكابتن")],
   ["provider location freshness rejects future-dated GPS timestamps", requestScreen.includes("providerLocationAgeMs >= 0") && requestScreen.includes("providerLocationAgeMs < 25000")],
   ["stale GPS invalidates in-flight ETA responses", requestScreen.includes("etaSequenceRef.current += 1;") && requestScreen.includes("old route cannot restore a stale ETA")],
