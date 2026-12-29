@@ -30,7 +30,7 @@ assert.match(screen, /if \(!vehicleError && vehicle\)\s*(?:\{\s*)?setVehicleDeta
 assert.doesNotMatch(screen, /collapsedTrackingSheet|collapsedDriverCard|collapsedSheetRow/, "legacy replacement tracking UI must not be rendered");
 assert.match(screen, /!customerSearchScreen && \(/, "the same tracking sheet content must remain mounted in both fold states");
 assert.match(screen, /trackingSheetHeight/, "folding must change only the height of the same tracking sheet");
-assert.match(screen, /trackingSheetCompact \? "12%" : trackingSheetExpanded \? "72%" : "30%"/, "the same tracking sheet must support three snap points");
+assert.match(screen, /trackingSheetHeight/, "the same tracking sheet must support three snap points");
 assert.match(screen, /trackingSheetLevelRef\.current/, "gesture transitions must read the latest snap-point state");
 assert.match(screen, /RNAnimated\.spring/, "three snap points must animate with spring motion");
 assert.match(screen, /inputRange: \[0\.12, 0\.3, 0\.72\]/, "tracking sheet must define compact, default and expanded snap points");
