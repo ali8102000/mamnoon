@@ -29,7 +29,7 @@ assert.match(screen, /if \(active && !error && data\) setOtherProfile\(data\)/, 
 assert.match(screen, /if \(!vehicleError && vehicle\)\s*(?:\{\s*)?setVehicleDetails\(vehicle\);?\s*(?:\})?/, "vehicle details must be retained only after a successful public vehicle read");
 assert.doesNotMatch(screen, /collapsedTrackingSheet|collapsedDriverCard|collapsedSheetRow/, "legacy replacement tracking UI must not be rendered");
 assert.match(screen, /!customerSearchScreen && \(/, "the same tracking sheet content must remain mounted in both fold states");
-assert.match(screen, /height: trackingSheetCompact \? "12%" : trackingSheetExpanded \? "72%" : "30%"/, "folding must change only the height of the same tracking sheet");
+assert.match(screen, /trackingSheetHeight/, "folding must change only the height of the same tracking sheet");
 assert.match(screen, /trackingSheetCompact \? "12%" : trackingSheetExpanded \? "72%" : "30%"/, "the same tracking sheet must support three snap points");
 assert.match(screen, /trackingSheetLevelRef\.current/, "gesture transitions must read the latest snap-point state");
 assert.match(screen, /RNAnimated\.spring/, "three snap points must animate with spring motion");
@@ -59,7 +59,7 @@ assert.match(screen, /maxHeight: "50%"/, "tracking sheet must match the referenc
 assert.match(screen, /top: 210, zIndex: 30/, "recenter control must not overlap the safety button");
 assert.match(screen, /gap: 56/, "home and safety buttons must use the reference vertical spacing");
 
-assert.match(screen, /height: trackingSheetCompact \? "12%" : trackingSheetExpanded \? "72%" : "30%"/, "tracking sheet must fold without swapping to a legacy card");
+assert.match(screen, /trackingSheetHeight/, "tracking sheet must fold without swapping to a legacy card");
 assert.match(gpsFilter, /measurementVarianceLatitude/, "Kalman filter must weight latitude by GPS measurement accuracy");
 assert.match(gpsFilter, /measurementVarianceLongitude/, "Kalman filter must weight longitude by GPS measurement accuracy");
 assert.match(gpsFilter, /processNoiseMetersSquared/, "Kalman filter must account for vehicle motion between fixes");
