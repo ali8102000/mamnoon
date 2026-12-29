@@ -61,7 +61,7 @@ assert.match(gpsFilter, /measurementVarianceLongitude/, "Kalman filter must weig
 assert.match(gpsFilter, /processNoiseMetersSquared/, "Kalman filter must account for vehicle motion between fixes");
 assert.match(gpsFilter, /maximumDistanceMeters/, "road snapping must reject fixes too far from the route");
 
-assert.match(screen, /vehicleDetails\.vehicle_make, vehicleDetails\.vehicle_model, vehicleDetails\.vehicle_color/, "customer tracking must title the card with the actual vehicle identity");
+assert.match(screen, /vehicleDetails\.vehicle_make,\s*vehicleDetails\.vehicle_model,\s*vehicleDetails\.vehicle_color/, "customer tracking must title the card with the actual vehicle identity");
 assert.match(screen, /request\.services\?\.name_ar \|\| "خدمة ميدانية"/, "customer technician tracking must title the card with the requested service");
 assert.match(screen, /الرصيد غير كافٍ/, "customer tracking must compare the actual wallet balance with the payable fare");
 assert.match(screen, /isCustomer \? otherLocation \?\? myLocation : myLocation \?\? otherLocation/, "safety sharing must use the tracked provider for customers and the provider device for providers");
