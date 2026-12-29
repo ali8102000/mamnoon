@@ -2976,19 +2976,19 @@ export default function RequestDetail() {
         {!customerSearchScreen && !isCustomer && (<View style={{ paddingHorizontal: 16, paddingVertical: 7, backgroundColor: acceptedMapMode ? "rgba(7,21,37,0.88)" : palette.surface, borderBottomWidth: 1, borderBottomColor: palette.line }}>
           <Text style={{ color: acceptedMapMode ? "#FFFFFF" : palette.ink, fontSize: 11, fontWeight: "900", textAlign: "center", writingDirection: "ltr" }}>رقم الطلب: {request.request_code || request.id.slice(0, 8).toUpperCase()}</Text>
         </View>)}
-        {!customerSearchScreen && (!acceptedMapMode || trackingSheetExpanded) && (
+        {!customerSearchScreen && (
         <ScrollView
           ref={scrollRef}
-          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
+          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, acceptedMapMode && { height: trackingSheetExpanded ? "72%" : "30%", maxHeight: trackingSheetExpanded ? "72%" : "30%" }, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
           contentContainerStyle={styles.requestScrollContent}
           showsVerticalScrollIndicator
           keyboardShouldPersistTaps="handled"
           nestedScrollEnabled
         >
         {acceptedMapMode && (
-          <TouchableOpacity activeOpacity={0.85} onPress={() => setTrackingSheetExpanded(false)} style={styles.expandedSheetHandle} {...trackingSheetPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="طي تفاصيل التتبع">
+          <TouchableOpacity activeOpacity={0.85} onPress={() => setTrackingSheetExpanded((expanded) => !expanded)} style={styles.expandedSheetHandle} {...trackingSheetPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel={trackingSheetExpanded ? "طي تفاصيل التتبع" : "توسيع تفاصيل التتبع"}>
             <View style={styles.sheetHandleBar} />
-            <Text style={styles.sheetHandleText}>اسحب للأسفل لإخفاء التفاصيل</Text>
+            <Text style={styles.sheetHandleText}>{trackingSheetExpanded ? "اسحب للأسفل لطي التفاصيل" : "اسحب للأعلى لعرض التفاصيل"}</Text>
           </TouchableOpacity>
         )}
         {acceptedMapMode && (
@@ -3675,139 +3675,7 @@ export default function RequestDetail() {
         )}
         </ScrollView>
         )}
-        {acceptedMapMode && !trackingSheetExpanded && (
-          <View style={[styles.collapsedTrackingSheet, { bottom: Math.max(insets.bottom, 12) }]} {...trackingSheetPanResponder.panHandlers}>
-            <TouchableOpacity activeOpacity={0.9} onPress={() => setTrackingSheetExpanded(true)} style={styles.collapsedSheetTouch} accessibilityRole="button" accessibilityLabel="فتح تفاصيل التتبع">
-              <View style={styles.sheetHandleBar} />
-              <View style={styles.collapsedSheetRow}>
-                <View style={styles.mapLiveDot} />
-                <Text style={styles.collapsedSheetTitle}>التتبع المباشر</Text>
-                <Text style={styles.collapsedSheetStatus} numberOfLines={1}>
-                  {request.type === "taxi" && request.status === "in_progress" ? "الرحلة مستمرة" : driverEtaMinutes != null ? `الوصول خلال ${driverEtaMinutes} دقيقة` : driverLocationFresh ? "الموقع يتحدث مباشرة" : "بانتظار تحديث الموقع"}
-                </Text>
-                <Text style={styles.collapsedSheetArrow}>⌃</Text>
-              </View>
-            </TouchableOpacity>
-            {isCustomer && request.type === "taxi" && request.provider_id && !["completed", "cancelled"].includes(request.status) && (
-              <View style={styles.collapsedDriverCard}>
-                <Text style={{ color: palette.ink, fontSize: 18, fontWeight: "900", textAlign: "center", marginBottom: 4 }}>{request.type === "taxi" ? [vehicleDetails?.vehicle_make, vehicleDetails?.vehicle_model, vehicleDetails?.vehicle_color].filter(Boolean).join(" ") || "مركبة ممنون" : request.services?.name_ar || "خدمة ميدانية"}</Text>
-                <View style={styles.acceptedDriverReferenceRow}>
-                  <View style={styles.acceptedPlateCard} accessibilityLabel={vehicleDetails?.vehicle_plate ? `رقم لوحة السيارة ${vehicleDetails.vehicle_plate}` : "رقم لوحة السيارة غير متوفر"}>
-                    <Text style={styles.acceptedPlateTop}>{vehicleDetails?.vehicle_plate?.trim() || "غير مسجلة"}</Text>
-                    <View style={styles.acceptedPlateDivider} />
-                    <View style={styles.acceptedPlateFooter}>
-                      <Text style={[styles.acceptedPlateCity, { flex: 1, textAlign: "center" }]}>لوحة المركبة</Text>
-                    </View>
-                  </View>
-                  <View style={styles.acceptedDriverDetails}>
-                    <Text style={styles.collapsedDriverName} numberOfLines={1}>{otherProfile?.full_name || "السائق"}</Text>
-                    {driverReputation && (
-                      <Text style={{ color: "#667085", fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 3 }}>
-                        ★ {driverReputation.averageStars.toFixed(1)} · {driverReputation.ratingsCount.toLocaleString("ar-IQ")} تقييم · {driverReputation.completedTrips.toLocaleString("ar-IQ")} رحلة مكتملة
-                      </Text>
-                    )}
-                    <Text style={styles.acceptedVehicleName} numberOfLines={2}>
-                      {vehicleDetails
-                        ? [
-                            [vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ") || "مركبة ممنون",
-                            vehicleDetails.vehicle_color ? `اللون: ${vehicleDetails.vehicle_color}` : null,
-                          ].filter(Boolean).join(" · ")
-                        : "مركبة ممنون"}
-                    </Text>
-                  </View>
-                  <View style={styles.acceptedDriverAvatar}>
-                    {otherProfile?.avatar_url && !avatarLoadFailed
-                      ? <Image source={{ uri: otherProfile.avatar_url }} style={{ width: "100%", height: "100%" }} onError={() => setAvatarLoadFailed(true)} />
-                      : <Text style={{ color: palette.brand, fontSize: 19, fontWeight: "900" }}>{(otherProfile?.full_name || "س")[0]}</Text>}
-                  </View>
-                </View>
-                <View style={styles.collapsedDriverActions}>
-                  {!!otherProfile?.phone && (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel="الاتصال بالسائق"
-                      onPress={() => callMamnoonPhone(otherProfile.phone!)}
-                      style={styles.collapsedDriverCall}
-                    >
-                      <LinearGradient colors={["#2447F4", "#142CCB"]} style={styles.collapsedDriverCallGradient}>
-                        <Svg width={27} height={27} viewBox="0 0 24 24">
-                          <SvgPath d="M6.6 3.8 9 3.3l2 4.8-2 1.5a15 15 0 0 0 5.4 5.4l1.5-2 4.8 2-.5 2.4a2 2 0 0 1-2 1.6A15.5 15.5 0 0 1 5 5.8a2 2 0 0 1 1.6-2Z" fill="none" stroke="#FFFFFF" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
-                        </Svg>
-                      </LinearGradient>
-                    </TouchableOpacity>
-                  )}
-                  {!!chatId && (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel="مراسلة السائق"
-                      onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })}
-                      style={styles.collapsedDriverChat}
-                    >
-                      <LinearGradient colors={["#F1F4FF", "#E8EDFF"]} style={styles.collapsedDriverChatIconWrap}>
-                        <Svg width={25} height={25} viewBox="0 0 24 24">
-                          <SvgPath d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.8A2.5 2.5 0 0 1 4 13.5Z" fill="none" stroke="#1737D5" strokeWidth={1.8} strokeLinejoin="round" />
-                          <SvgPath d="M8 8h8M8 11.5h5" stroke="#1737D5" strokeWidth={1.8} strokeLinecap="round" />
-                        </Svg>
-                      </LinearGradient>
-                      <Text style={styles.collapsedDriverActionText}>مراسلة السائق</Text>
-                      {unreadMessageCount > 0 && <View style={{ position: "absolute", top: -5, right: -5, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: "#DC2626", alignItems: "center", justifyContent: "center", paddingHorizontal: 4, borderWidth: 1.5, borderColor: "#FFFFFF" }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "900" }}>{unreadMessageCount > 9 ? "9+" : unreadMessageCount}</Text></View>}
-                    </TouchableOpacity>
-                  )}
-                </View>
 
-              </View>
-            )}
-            {isCustomer && request.type === "service" && request.provider_id && !["completed", "cancelled"].includes(request.status) && (
-              <View style={styles.collapsedDriverCard}>
-                <Text style={{ color: palette.ink, fontSize: 18, fontWeight: "900", textAlign: "center", marginBottom: 4 }}>{request.services?.name_ar || "خدمة ميدانية"}</Text>
-                <View style={styles.acceptedDriverReferenceRow}>
-                  <View style={styles.acceptedPlateCard}>
-                    <Text style={styles.acceptedPlateTop}>أسطة</Text>
-                    <View style={styles.acceptedPlateDivider} />
-                    <View style={styles.acceptedPlateFooter}>
-                      <Text style={styles.acceptedPlateCountry}>★ {workerProviderRating != null ? workerProviderRating.toFixed(1) : "—"}</Text>
-                      <Text style={styles.acceptedPlateCity}>تقييم</Text>
-                    </View>
-                  </View>
-                  <View style={styles.acceptedDriverDetails}>
-                    <Text style={styles.collapsedDriverName} numberOfLines={1}>{otherProfile?.full_name || "الفني"}</Text>
-                    <Text style={styles.acceptedVehicleName} numberOfLines={2}>{request.services?.name_ar || request.work_description || "خدمة ميدانية"}</Text>
-                  </View>
-                  <View style={styles.acceptedDriverAvatar}>
-                    {otherProfile?.avatar_url && !avatarLoadFailed
-                      ? <Image source={{ uri: otherProfile.avatar_url }} style={{ width: "100%", height: "100%" }} onError={() => setAvatarLoadFailed(true)} />
-                      : <Text style={{ color: palette.brand, fontSize: 19, fontWeight: "900" }}>{(otherProfile?.full_name || "ف")[0]}</Text>}
-                  </View>
-                </View>
-                <View style={styles.collapsedDriverActions}>
-                  {!!otherProfile?.phone && <TouchableOpacity accessibilityRole="button" accessibilityLabel="الاتصال بالفني" onPress={() => callMamnoonPhone(otherProfile.phone!)} style={styles.collapsedDriverCall}><Text style={styles.collapsedDriverActionText}>اتصال بالفني</Text></TouchableOpacity>}
-                  {!!chatId && <TouchableOpacity accessibilityRole="button" accessibilityLabel="مراسلة الفني" onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })} style={styles.collapsedDriverChat}><Text style={styles.collapsedDriverActionText}>مراسلة الفني</Text>{unreadMessageCount > 0 && <View style={{ position: "absolute", top: -5, right: -5, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: "#DC2626", alignItems: "center", justifyContent: "center", paddingHorizontal: 4, borderWidth: 1.5, borderColor: "#FFFFFF" }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "900" }}>{unreadMessageCount > 9 ? "9+" : unreadMessageCount}</Text></View>}</TouchableOpacity>}
-                </View>
-              </View>
-            )}
-            {isCustomer && ["accepted", "in_progress"].includes(request.status) && (
-              <View style={{ width: "100%", marginTop: 8, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14, backgroundColor: "#F0F8F4", borderWidth: 1, borderColor: "#CDE9DA", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <Text style={{ color: customerWalletBalance != null && customerWalletBalance < Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0) ? "#DC2626" : "#087653", fontSize: 12, fontWeight: "800" }}>{customerWalletBalance != null && customerWalletBalance < Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0) ? "الرصيد غير كافٍ" : "رصيد محفظتك"}</Text>
-                <Text style={{ color: "#123B2C", fontSize: 13, fontWeight: "900" }}>
-                  {customerWalletLoading ? "جارٍ التحميل…" : customerWalletBalance == null ? "غير متاح حالياً" : `${customerWalletBalance.toLocaleString("ar-IQ")} د.ع`}
-                </Text>
-              </View>
-            )}
-            {isCustomer && ["accepted", "in_progress"].includes(request.status) && Number(request.customer_payable ?? request.customer_price ?? request.price_estimate) > 0 && (
-              <View style={styles.collapsedPaymentRow}>
-                <View style={{ flex: 1, alignItems: "flex-end" }}>
-                  <Text style={styles.collapsedPaymentTitle}>مبلغ الرحلة: {Number(request.customer_payable ?? request.customer_price ?? request.price_estimate).toLocaleString("ar-IQ")} دينار</Text>
-                  <Text style={styles.collapsedPaymentHint}>{request.payment_method === "zaincash" ? "تم الدفع عبر زين كاش" : request.payment_method === "customer_wallet" ? "تم الدفع من المحفظة" : request.payment_method === "cash" ? "الدفع نقداً" : zainCashPaymentPending ? "الدفع قيد المعالجة" : paymentGatewayEnabled ? "الدفع الآمن عبر زين كاش" : "الدفع غير متاح حالياً"}</Text>
-                </View>
-                {!["zaincash", "customer_wallet", "cash"].includes(request.payment_method ?? "") && !zainCashPaymentPending && (
-                  <TouchableOpacity onPress={payRequestWithZainCash} disabled={paymentBusy || !paymentGatewayEnabled} style={[styles.collapsedPaymentButton, (paymentBusy || !paymentGatewayEnabled) && { opacity: 0.55 }]}>
-                    <Text style={styles.collapsedPaymentButtonText}>{paymentBusy ? "..." : "الدفع"}</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
-          </View>
-        )}
         {showCancelSheet && (
           <View style={styles.cancelOverlay}>
             <View style={styles.cancelCard}>
