@@ -3184,14 +3184,14 @@ export default function RequestDetail() {
                 {!!chatId && !["completed", "cancelled"].includes(request.status) && <TouchableOpacity accessibilityRole="button" accessibilityLabel="فتح المحادثة" style={[styles.personQuickButton, styles.personChatButton]} onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })}><Text style={styles.personQuickButtonText}>💬 المحادثة{messages.length ? ` · ${messages.length}` : ""}</Text></TouchableOpacity>}
               </View>
               <Text style={styles.personRole}>{isCustomer ? (request.type === "taxi" ? "السائق" : "مقدم الخدمة") : "الزبون"}</Text>
-              {isCustomer && request.type === "taxi" && vehicleDetails && (
+              {isCustomer && request.type === "taxi" && (
                 <View style={styles.vehicleIdentityCard}>
                   <Text style={styles.vehicleIdentityTitle}>معلومات المركبة</Text>
                   <Text style={styles.vehicleIdentityText}>
-                    {[vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ") || (request.vehicle_category === "large" ? "سيارة كبيرة" : "سيارة أجرة")}
-                    {vehicleDetails.vehicle_color ? ` · اللون ${vehicleDetails.vehicle_color}` : ""}
+                    {[vehicleDetails?.vehicle_make, vehicleDetails?.vehicle_model, vehicleDetails?.vehicle_year].filter(Boolean).join(" ") || (request.vehicle_category === "large" ? "سيارة كبيرة" : "سيارة أجرة")}
+                    {vehicleDetails?.vehicle_color ? ` · اللون ${vehicleDetails.vehicle_color}` : ""}
                   </Text>
-                  {!!vehicleDetails.vehicle_plate && <Text style={styles.vehicleIdentityPlate}>رقم اللوحة: {vehicleDetails.vehicle_plate}</Text>}
+                  <Text style={styles.vehicleIdentityPlate}>رقم اللوحة: {vehicleDetails?.vehicle_plate || "غير مسجلة"}</Text>
                 </View>
               )}
             </View>
