@@ -30,7 +30,9 @@ assert.match(screen, /if \(!vehicleError && vehicle\)\s*(?:\{\s*)?setVehicleDeta
 assert.doesNotMatch(screen, /collapsedTrackingSheet|collapsedDriverCard|collapsedSheetRow/, "legacy replacement tracking UI must not be rendered");
 assert.match(screen, /!customerSearchScreen && \(/, "the same tracking sheet content must remain mounted in both fold states");
 assert.match(screen, /height: trackingSheetExpanded \? "72%" : "30%"/, "folding must change only the height of the same tracking sheet");
-assert.match(screen, /setTrackingSheetExpanded\(\(expanded\) => !expanded\)/, "the same sheet handle must toggle between folded and expanded heights");
+assert.match(screen, /trackingSheetCompact \? "12%" : trackingSheetExpanded \? "72%" : "30%"/, "the same tracking sheet must support three snap points");
+assert.match(screen, /trackingSheetLevelRef\.current/, "gesture transitions must read the latest snap-point state");
+assert.match(screen, /تم القبول • مركبة ممنون • اسحب للأعلى للمزيد/, "compact state must retain the Mamnoon accepted-trip summary");
 assert.match(proxy, /TRAFFIC_AWARE_OPTIMAL/, "route proxy must request traffic-aware Google Routes");
 assert.match(proxy, /TRAFFIC_ON_POLYLINE/, "route proxy must request traffic-aware route geometry");
 
