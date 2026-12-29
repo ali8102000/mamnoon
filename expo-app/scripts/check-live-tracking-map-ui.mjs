@@ -84,7 +84,7 @@ assert.match(screen, /read_at/, "tracking screen must refresh unread counts when
 assert.match(chatScreen, /update\(\{ read_at: readAt \}\)/, "opening the chat must mark incoming messages read under receiver RLS");
 assert.match(screen, /payment_transactions/, "customer tracking must inspect the user's own ZainCash payment transaction");
 assert.match(screen, /zainCashPaymentPending/, "customer tracking must prevent duplicate pending ZainCash payment attempts");
-assert.match(screen, /الدفع قيد المعالجة/, "customer tracking must show a pending gateway status");
+assert.match(screen, /request\.payment_method === "zaincash"/, "tracking must show ZainCash only when that payment method is recorded on the request");
 
 console.log("Live tracking map regression checks passed.");
 
