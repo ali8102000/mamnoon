@@ -7,8 +7,8 @@ const mapComponent = readFileSync(new URL("../src/components/mamnoon-map.tsx", i
 
 const proxyOrMapsProxy = mapsProxy;
 const checks = [
-  ["customer collapsed tracking sheet shows driver photo, name, vehicle and plate", requestScreen.includes("collapsedDriverCard") && requestScreen.includes("otherProfile.avatar_url") && requestScreen.includes("otherProfile.full_name") && requestScreen.includes("vehicleDetails?.vehicle_plate")],
-  ["customer collapsed tracking sheet keeps driver call and message actions", requestScreen.includes("collapsedDriverCall") && requestScreen.includes("callMamnoonPhone(otherProfile.phone!)") && requestScreen.includes("collapsedDriverChat") && requestScreen.includes('pathname: "/request/chat/[id]"')],
+  ["persistent accepted tracking sheet shows driver photo, name, vehicle and plate", requestScreen.includes("styles.personCard") && requestScreen.includes("otherProfile.avatar_url") && requestScreen.includes("otherProfile.full_name") && requestScreen.includes("vehicleDetails.vehicle_plate") && requestScreen.includes("vehicleIdentityCard")],
+  ["persistent accepted tracking sheet keeps driver call and message actions", requestScreen.includes("personQuickActions") && requestScreen.includes("callMamnoonPhone(otherProfile.phone!)") && requestScreen.includes('pathname: "/request/chat/[id]"')],
   ["live tracking fails closed instead of falling back from Google traffic routing", proxyOrMapsProxy.includes("if(includeGeometry&&!routed)") && proxyOrMapsProxy.includes("if(!includeGeometry&&!routed&&osrmBase)") && proxyOrMapsProxy.indexOf("if(includeGeometry&&!routed)") < proxyOrMapsProxy.indexOf("if(!routed)")],
   ["Waze remains available as external navigation", requestScreen.includes('openTaxiNavigation("waze")') && requestScreen.includes("https://waze.com/ul?ll=")],
   ["taxi ETA reuses the same traffic-aware route geometry response instead of issuing a second non-traffic-aware route request", requestScreen.includes("durationMin?: number;") && requestScreen.includes("const durationMin = Number(route.durationMin)") && requestScreen.includes("Taxi ETA is taken from the same traffic-aware route response") && requestScreen.includes("request?.type")],
@@ -26,7 +26,7 @@ const checks = [
   ["passed road geometry is trimmed behind the latest provider position", requestScreen.includes("function trimRoadRouteBehindProvider") && requestScreen.includes("route.slice(nearestIndex)") && requestScreen.includes("nearestDistance > 180")],
   ["both tracking maps render the snapped road route, never a straight origin-destination fallback", (requestScreen.match(/coordinates={visibleRoadRoute\.points}/g) ?? []).length >= 2 && !requestScreen.includes("coordinates={[mapRouteOrigin, mapRouteTarget]}")],
   ["traffic intervals are retained for the Google route", requestScreen.includes("roadTrafficSegments.map") && requestScreen.includes("segment.startIndex") && requestScreen.includes("TRAFFIC_JAM")],
-  ["tracking basemap loads real street and building tiles without Google Maps tile credits", mapComponent.includes("https://tiles.openfreemap.org/styles/liberty")],
+  ["accepted tracking Google map switches to a dark native map style with the system theme", requestScreen.includes("customMapStyle={isDarkTrackingTheme") && requestScreen.includes("#101B29") && requestScreen.includes("#26384B")],
   ["collapsed accepted tracking view displays live ETA to the customer", requestScreen.includes("وقت الوصول المتوقع") && requestScreen.includes("driverEtaMinutes") && requestScreen.includes("بانتظار موقع الكابتن")],
   ["provider location freshness rejects future-dated GPS timestamps", requestScreen.includes("providerLocationAgeMs >= 0") && requestScreen.includes("providerLocationAgeMs < 25000")],
   ["stale GPS invalidates in-flight ETA responses", requestScreen.includes("etaSequenceRef.current += 1;") && requestScreen.includes("old route cannot restore a stale ETA")],

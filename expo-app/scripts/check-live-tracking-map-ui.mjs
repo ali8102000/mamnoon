@@ -23,11 +23,24 @@ assert.doesNotMatch(screen, /mamnoonChatGPT\/main\/public\/vehicle-icons/, "trac
 assert.match(screen, /driverEtaMinutes != null/, "customer tracking must display calculated ETA when available");
 assert.match(screen, /Google Routes/, "customer tracking must identify Google route traffic source");
 assert.match(screen, /roadRoutePoints\.length > 1/, "route line must require actual route geometry");
-assert.match(screen, /setTrackingSheetExpanded\(false\);\s*\}, \[request\?\.id\]\)/, "tracking sheet must only reset when the request changes");
+assert.match(screen, /setTrackingSheetExpanded\(false\);\s*setTrackingSheetCompact\(false\);\s*\}, \[request\?\.id\]\)/, "tracking sheet must only reset when the request changes");
 assert.doesNotMatch(screen, /setTrackingSheetExpanded\(false\);\s*\}, \[request\?\.id,\s*request\?\.status\]/, "status refreshes must not collapse the tracking sheet");
 assert.match(screen, /if \(active && !error && data\) setOtherProfile\(data\)/, "transient profile read failures must preserve the last known identity");
 assert.match(screen, /if \(!vehicleError && vehicle\)\s*(?:\{\s*)?setVehicleDetails\(vehicle\);?\s*(?:\})?/, "vehicle details must be retained only after a successful public vehicle read");
-assert.match(screen, /request\.provider_id && !\["completed", "cancelled"\]\.includes\(request\.status\)/, "collapsed customer driver card must not depend on profile query completing first");
+assert.doesNotMatch(screen, /collapsedTrackingSheet|collapsedDriverCard|collapsedSheetRow/, "legacy replacement tracking UI must not be rendered");
+assert.match(screen, /!customerSearchScreen && \(/, "the same tracking sheet content must remain mounted in both fold states");
+assert.match(screen, /useColorScheme\(\)/, "customer tracking must subscribe to system theme changes");
+assert.match(screen, /customMapStyle=\{isDarkTrackingTheme \?/, "customer Google map must switch to dark styling automatically");
+assert.match(screen, /trackingSheetCompact \? 0\.12 : trackingSheetExpanded \? 0\.72 : 0\.3/, "customer tracking sheet must expose three snap points");
+assert.match(screen, /trackingSheetHidden/, "customer tracking sheet must support map-only hidden mode");
+assert.match(screen, /إظهار التفاصيل/, "customer tracking must restore the sheet from map-only mode");
+assert.match(screen, /customerWalletBalance\.toLocaleString/, "accepted customer tracking must display the live wallet balance");
+assert.match(screen, /trackingSheetHeight/, "folding must change only the height of the same tracking sheet");
+assert.match(screen, /trackingSheetHeight/, "the same tracking sheet must support three snap points");
+assert.match(screen, /trackingSheetLevelRef\.current/, "gesture transitions must read the latest snap-point state");
+assert.match(screen, /RNAnimated\.spring/, "three snap points must animate with spring motion");
+assert.match(screen, /inputRange: \[0\.12, 0\.3, 0\.72\]/, "tracking sheet must define compact, default and expanded snap points");
+assert.match(screen, /تم القبول • مركبة ممنون • اسحب للأعلى للمزيد/, "compact state must retain the Mamnoon accepted-trip summary");
 assert.match(proxy, /TRAFFIC_AWARE_OPTIMAL/, "route proxy must request traffic-aware Google Routes");
 assert.match(proxy, /TRAFFIC_ON_POLYLINE/, "route proxy must request traffic-aware route geometry");
 
@@ -39,8 +52,8 @@ assert.match(screen, /router\.push\("\/support"\)/, "safety menu must provide a 
 
 assert.match(screen, /worker_profiles/, "customer tracking must load the assigned technician profile");
 assert.match(screen, /rating_avg/, "technician tracking identity must use the stored rating");
-assert.match(screen, /مراسلة الفني/, "customer tracking must expose technician chat");
-assert.match(screen, /payRequestWithZainCash[^>]*collapsedPaymentButton/, "collapsed tracking payment must use the existing ZainCash merchant flow");
+assert.match(screen, /personQuickActions[\s\S]*?router\.push\(\{ pathname: "\/request\/chat\/\[id\]"/, "tracking identity card must retain its chat action");
+assert.match(screen, /paymentCompact[\s\S]*?onPress=\{payRequestWithZainCash\}/, "persistent tracking sheet must retain the existing ZainCash merchant flow");
 assert.doesNotMatch(screen, /الحرف: —/, "tracking must not invent an Iraqi plate letter when it is absent from the database");
 assert.doesNotMatch(screen, /المحافظة: —/, "tracking must not invent a vehicle registration governorate");
 
@@ -52,13 +65,13 @@ assert.match(screen, /maxHeight: "50%"/, "tracking sheet must match the referenc
 assert.match(screen, /top: 210, zIndex: 30/, "recenter control must not overlap the safety button");
 assert.match(screen, /gap: 56/, "home and safety buttons must use the reference vertical spacing");
 
-assert.match(screen, /minHeight: "46%"/, "collapsed tracking sheet must occupy approximately the lower half of the reference screen");
+assert.match(screen, /trackingSheetHeight/, "tracking sheet must fold without swapping to a legacy card");
 assert.match(gpsFilter, /measurementVarianceLatitude/, "Kalman filter must weight latitude by GPS measurement accuracy");
 assert.match(gpsFilter, /measurementVarianceLongitude/, "Kalman filter must weight longitude by GPS measurement accuracy");
 assert.match(gpsFilter, /processNoiseMetersSquared/, "Kalman filter must account for vehicle motion between fixes");
 assert.match(gpsFilter, /maximumDistanceMeters/, "road snapping must reject fixes too far from the route");
 
-assert.match(screen, /vehicle_make, vehicleDetails\?\.vehicle_model, vehicleDetails\?\.vehicle_color/, "customer tracking must title the card with the actual vehicle identity");
+assert.match(screen, /vehicleDetails\.vehicle_make,\s*vehicleDetails\.vehicle_model,\s*vehicleDetails\.vehicle_color/, "customer tracking must title the card with the actual vehicle identity");
 assert.match(screen, /request\.services\?\.name_ar \|\| "خدمة ميدانية"/, "customer technician tracking must title the card with the requested service");
 assert.match(screen, /الرصيد غير كافٍ/, "customer tracking must compare the actual wallet balance with the payable fare");
 assert.match(screen, /isCustomer \? otherLocation \?\? myLocation : myLocation \?\? otherLocation/, "safety sharing must use the tracked provider for customers and the provider device for providers");
@@ -77,7 +90,7 @@ assert.match(screen, /read_at/, "tracking screen must refresh unread counts when
 assert.match(chatScreen, /update\(\{ read_at: readAt \}\)/, "opening the chat must mark incoming messages read under receiver RLS");
 assert.match(screen, /payment_transactions/, "customer tracking must inspect the user's own ZainCash payment transaction");
 assert.match(screen, /zainCashPaymentPending/, "customer tracking must prevent duplicate pending ZainCash payment attempts");
-assert.match(screen, /الدفع قيد المعالجة/, "customer tracking must show a pending gateway status");
+assert.match(screen, /request\.payment_method === "zaincash"/, "tracking must show ZainCash only when that payment method is recorded on the request");
 
 console.log("Live tracking map regression checks passed.");
 

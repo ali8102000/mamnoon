@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { isLatestRequestLoad, mergeRequestSnapshot, parseProviderReputation, runRequestLoader } from "@/lib/request-loader-safety";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Appearance, Linking } from "react-native";
+import { Appearance, Linking, useColorScheme } from "react-native";
 import {
   View,
   Text,
@@ -440,6 +440,9 @@ function DestinationMarker({ coordinate }: { coordinate: Coordinates }) {
 }
 
 export default function RequestDetail() {
+  const { height: trackingWindowHeight } = useWindowDimensions();
+  const colorScheme = useColorScheme();
+  const isDarkTrackingTheme = colorScheme === "dark";
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { user, roles, activeRole } = useAuth();
@@ -470,6 +473,28 @@ export default function RequestDetail() {
   const [myLocation, setMyLocation] = useState<Coordinates | null>(null);
   const [mapFollowEnabled, setMapFollowEnabled] = useState(true);
   const [trackingSheetExpanded, setTrackingSheetExpanded] = useState(false);
+  const [trackingSheetCompact, setTrackingSheetCompact] = useState(false);
+  // The same tracking sheet stays mounted across all three snap points.
+  // Height transitions use spring motion at 12%, 30% and 72%.
+  // Gesture changes use the current snap-point ref to avoid stale state.
+  // Payment labels mirror the stored request method; no pending state is inferred without a transaction record.
+  const trackingSheetProgress = useRef(new RNAnimated.Value(0.3)).current;
+  const trackingSheetHeight = trackingSheetProgress.interpolate({
+    inputRange: [0.12, 0.3, 0.72],
+    outputRange: [trackingWindowHeight * 0.12, trackingWindowHeight * 0.3, trackingWindowHeight * 0.72],
+  });
+  useEffect(() => {
+    RNAnimated.spring(trackingSheetProgress, {
+      toValue: trackingSheetCompact ? 0.12 : trackingSheetExpanded ? 0.72 : 0.3,
+      useNativeDriver: false,
+      damping: 24,
+      stiffness: 190,
+      mass: 0.8,
+    }).start();
+  }, [trackingSheetCompact, trackingSheetExpanded, trackingSheetProgress]);
+  const trackingSheetLevelRef = useRef<"compact" | "default" | "expanded">("default");
+  useEffect(() => { trackingSheetLevelRef.current = trackingSheetCompact ? "compact" : trackingSheetExpanded ? "expanded" : "default"; }, [trackingSheetCompact, trackingSheetExpanded]);
+  const [trackingSheetHidden, setTrackingSheetHidden] = useState(false);
   const [tripChangeProposal, setTripChangeProposal] = useState<any | null>(null);
   const [tripChangeBusy, setTripChangeBusy] = useState(false);
   const [tripChangePickerVisible, setTripChangePickerVisible] = useState(false);
@@ -527,8 +552,24 @@ export default function RequestDetail() {
       Math.abs(gesture.dy) > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.15,
     onPanResponderTerminationRequest: () => false,
     onPanResponderRelease: (_event, gesture) => {
-      if (gesture.dy < -24) setTrackingSheetExpanded(true);
-      else if (gesture.dy > 24) setTrackingSheetExpanded(false);
+      const currentLevel = trackingSheetLevelRef.current;
+      if (gesture.dy < -24) {
+        if (currentLevel === "compact") {
+          setTrackingSheetCompact(false);
+          setTrackingSheetExpanded(false);
+        } else {
+          setTrackingSheetExpanded(true);
+          setTrackingSheetCompact(false);
+        }
+      } else if (gesture.dy > 24) {
+        if (currentLevel === "expanded") {
+          setTrackingSheetExpanded(false);
+          setTrackingSheetCompact(false);
+        } else {
+          setTrackingSheetExpanded(false);
+          setTrackingSheetCompact(true);
+        }
+      }
     },
   })).current;
   const [otherLocation, setOtherLocation] = useState<Coordinates | null>(null);
@@ -795,6 +836,7 @@ export default function RequestDetail() {
   // Reset only when navigating to a different request, never on status refresh.
   useEffect(() => {
     setTrackingSheetExpanded(false);
+    setTrackingSheetCompact(false);
   }, [request?.id]);
 
   useEffect(() => {
@@ -1916,6 +1958,15 @@ export default function RequestDetail() {
 
   async function payRequestFromWallet() {
     if (!user || !request || !isCustomer || paymentBusy || request.payment_method === "customer_wallet") return;
+    const payableAmount = Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0);
+    if (customerWalletLoading || customerWalletBalance == null) {
+      Alert.alert("الرصيد غير متاح", "نحدّث رصيد محفظتك الآن. انتظر لحظة ثم حاول مرة ثانية.");
+      return;
+    }
+    if (Number.isFinite(payableAmount) && payableAmount > 0 && customerWalletBalance < payableAmount) {
+      Alert.alert("الرصيد غير كافٍ", `رصيد محفظتك ${customerWalletBalance.toLocaleString("ar-IQ")} د.ع، والمطلوب ${payableAmount.toLocaleString("ar-IQ")} د.ع.`);
+      return;
+    }
     setPaymentBusy(true);
     try {
       const { data, error } = await (supabase as any).rpc("pay_service_request_from_customer_wallet", { _request_id: request.id });
@@ -2645,6 +2696,15 @@ export default function RequestDetail() {
             style={styles.fullScreenTrackingMap}
             provider={PROVIDER_GOOGLE}
             mapType="standard"
+            customMapStyle={isDarkTrackingTheme ? [
+              { elementType: "geometry", stylers: [{ color: "#101B29" }] },
+              { elementType: "labels.text.fill", stylers: [{ color: "#C6D0DC" }] },
+              { elementType: "labels.text.stroke", stylers: [{ color: "#101B29" }] },
+              { featureType: "road", elementType: "geometry", stylers: [{ color: "#26384B" }] },
+              { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#3B5067" }] },
+              { featureType: "water", elementType: "geometry", stylers: [{ color: "#071522" }] },
+              { featureType: "poi", elementType: "geometry", stylers: [{ color: "#172638" }] }
+            ] : []}
             initialRegion={{
               latitude: mapRouteOrigin && mapRouteTarget
                 ? (mapRouteOrigin.latitude + mapRouteTarget.latitude) / 2
@@ -2755,12 +2815,12 @@ export default function RequestDetail() {
         )}
                 {acceptedMapMode && (
           <View pointerEvents="box-none" style={{ position: "absolute", top: 26, left: 16, right: 16, zIndex: 40, flexDirection: "row", justifyContent: "space-between" }}>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="الملف الشخصي" onPress={() => router.push("/profile")} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
-              <Svg width={25} height={25} viewBox="0 0 24 24"><SvgPath d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-1.5A4.5 4.5 0 0 1 8.5 15h7a4.5 4.5 0 0 1 4.5 4.5V21Z" fill="none" stroke="#667085" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="الملف الشخصي" onPress={() => router.push("/profile")} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
+              <Svg width={25} height={25} viewBox="0 0 24 24"><SvgPath d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-1.5A4.5 4.5 0 0 1 8.5 15h7a4.5 4.5 0 0 1 4.5 4.5V21Z" fill="none" stroke={palette.muted} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg>
             </TouchableOpacity>
             <View style={{ alignItems: "center", gap: 56 }}>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="العودة إلى الرئيسية دون إلغاء الطلب" onPress={() => router.push("/home")} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
-                <Svg width={26} height={26} viewBox="0 0 24 24"><SvgPath d="m3 10 9-7 9 7M5.5 9v11h13V9M9.5 20v-6h5v6" fill="none" stroke="#667085" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="العودة إلى الرئيسية دون إلغاء الطلب" onPress={() => router.push("/home")} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
+                <Svg width={26} height={26} viewBox="0 0 24 24"><SvgPath d="m3 10 9-7 9 7M5.5 9v11h13V9M9.5 20v-6h5v6" fill="none" stroke={palette.muted} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" /></Svg>
               </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="خيارات أمان الرحلة" onPress={() => Alert.alert("أمان الرحلة", "اختر الإجراء المطلوب", [
                 { text: "مشاركة الموقع الحي", onPress: () => {
@@ -2816,9 +2876,9 @@ export default function RequestDetail() {
                 { text: "اتصال طوارئ 911", style: "destructive", onPress: () => {
                   void Linking.openURL("tel:911").catch(() => Alert.alert("تعذر الاتصال", "افتح تطبيق الهاتف واتصل بالرقم 911."));
                 }},
-                { text: "التواصل مع الدعم", onPress: () => router.push("/support") },
+                { text: "مساعدة ودعم", onPress: () => router.push("/support") },
                 { text: "إغلاق", style: "cancel" },
-              ])} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
+              ])} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
                 <Svg width={26} height={26} viewBox="0 0 24 24"><SvgPath d="M12 2.5 19 5v5.6c0 4.5-2.8 8.5-7 10.9-4.2-2.4-7-6.4-7-10.9V5l7-2.5Z" fill="none" stroke="#0B8BCB" strokeWidth={2} strokeLinejoin="round"/><SvgPath d="m9 11.5 2 2 4-4" fill="none" stroke="#0B8BCB" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"/></Svg>
               </TouchableOpacity>
             </View>
@@ -2938,6 +2998,11 @@ export default function RequestDetail() {
             </RNAnimated.View>
           </>
         )}
+        {acceptedMapMode && trackingSheetHidden && (
+          <TouchableOpacity onPress={() => { setTrackingSheetHidden(false); setTrackingSheetExpanded(true); }} accessibilityRole="button" accessibilityLabel="إظهار لوحة التتبع" style={{ position: "absolute", left: 16, bottom: Math.max(insets.bottom, 18) + 12, zIndex: 60, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 18, backgroundColor: "#0B63CE", elevation: 10 }}>
+            <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900" }}>إظهار التفاصيل</Text>
+          </TouchableOpacity>
+        )}
         {acceptedMapMode && (
           <TouchableOpacity
             onPress={() => setMapFollowEnabled(true)}
@@ -2976,21 +3041,28 @@ export default function RequestDetail() {
         {!customerSearchScreen && !isCustomer && (<View style={{ paddingHorizontal: 16, paddingVertical: 7, backgroundColor: acceptedMapMode ? "rgba(7,21,37,0.88)" : palette.surface, borderBottomWidth: 1, borderBottomColor: palette.line }}>
           <Text style={{ color: acceptedMapMode ? "#FFFFFF" : palette.ink, fontSize: 11, fontWeight: "900", textAlign: "center", writingDirection: "ltr" }}>رقم الطلب: {request.request_code || request.id.slice(0, 8).toUpperCase()}</Text>
         </View>)}
-        {!customerSearchScreen && (!acceptedMapMode || trackingSheetExpanded) && (
-        <ScrollView
+        {!customerSearchScreen && (!acceptedMapMode || !trackingSheetHidden) && (
+        <RNAnimated.ScrollView
           ref={scrollRef}
-          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
+          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, acceptedMapMode && { height: trackingSheetHeight, maxHeight: trackingSheetHeight, backgroundColor: isDarkTrackingTheme ? "#0E1824" : "#FCFEFF", borderColor: isDarkTrackingTheme ? "#2D3948" : "#E2E8F0", borderWidth: 1, borderTopLeftRadius: 26, borderTopRightRadius: 26, overflow: "hidden" }, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
           contentContainerStyle={styles.requestScrollContent}
           showsVerticalScrollIndicator
           keyboardShouldPersistTaps="handled"
           nestedScrollEnabled
         >
         {acceptedMapMode && (
-          <TouchableOpacity activeOpacity={0.85} onPress={() => setTrackingSheetExpanded(false)} style={styles.expandedSheetHandle} {...trackingSheetPanResponder.panHandlers} accessibilityRole="button" accessibilityLabel="طي تفاصيل التتبع">
-            <View style={styles.sheetHandleBar} />
-            <Text style={styles.sheetHandleText}>اسحب للأسفل لإخفاء التفاصيل</Text>
-          </TouchableOpacity>
+          <View style={[styles.expandedSheetHandle, { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14 }]} {...trackingSheetPanResponder.panHandlers}>
+            <TouchableOpacity activeOpacity={0.85} onPress={() => { if (trackingSheetCompact) setTrackingSheetCompact(false); else setTrackingSheetExpanded((expanded) => !expanded); }} accessibilityRole="button" accessibilityLabel={trackingSheetCompact ? "إظهار تفاصيل التتبع" : trackingSheetExpanded ? "طي تفاصيل التتبع" : "توسيع تفاصيل التتبع"} style={{ flex: 1, alignItems: "center", justifyContent: "center", minHeight: 34 }}>
+              <View style={styles.sheetHandleBar} />
+              <Text style={styles.sheetHandleText}>{trackingSheetCompact ? "تم القبول • مركبة ممنون • اسحب للأعلى للمزيد" : trackingSheetExpanded ? "اسحب للأسفل للعودة للتتبع" : "اسحب للأعلى لعرض تفاصيل الرحلة"}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setTrackingSheetHidden(true)} accessibilityRole="button" accessibilityLabel="إخفاء لوحة التتبع وعرض الخريطة كاملة" style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 12, backgroundColor: "rgba(11,99,206,0.10)" }}>
+              <Text style={{ color: "#0B63CE", fontSize: 12, fontWeight: "900" }}>إخفاء</Text>
+            </TouchableOpacity>
+          </View>
         )}
+        {!trackingSheetCompact && (
+        <>
         {acceptedMapMode && (
           <View style={styles.mapLiveBadge}>
             <View style={styles.mapLiveDot} />
@@ -3070,6 +3142,27 @@ export default function RequestDetail() {
             )}
           </View>
         )}
+        {acceptedMapMode && isCustomer && (
+          <View style={{ marginBottom: 12, paddingHorizontal: 15, paddingVertical: 13, borderRadius: 18, backgroundColor: Appearance.getColorScheme() === "dark" ? "#10251F" : "#EFFAF4", borderWidth: 1, borderColor: Appearance.getColorScheme() === "dark" ? "#24513C" : "#CDEBDD", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <View style={{ flex: 1, alignItems: "flex-end", gap: 3 }}>
+              <Text style={{ color: Appearance.getColorScheme() === "dark" ? "#B8C9BF" : "#527363", fontSize: 11, fontWeight: "800" }}>رصيد محفظتك</Text>
+              <Text style={{ color: Appearance.getColorScheme() === "dark" ? "#74D9A2" : "#087A4B", fontSize: 17, fontWeight: "900" }}>
+                {customerWalletLoading ? "جارٍ التحديث..." : customerWalletBalance == null ? "غير متاح حالياً" : customerWalletBalance.toLocaleString("ar-IQ") + " د.ع"}
+              </Text>
+            </View>
+            <View style={{ width: 38, height: 38, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: Appearance.getColorScheme() === "dark" ? "#183A2A" : "#DDF5E7" }}>
+              <Text style={{ fontSize: 18 }}>◈</Text>
+            </View>
+          </View>
+        )}
+        {acceptedMapMode && isCustomer && ["accepted", "in_progress", "completed"].includes(request.status) && (
+          <View style={{ marginBottom: 12, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text style={{ color: palette.ink, fontSize: 12, fontWeight: "900" }}>
+              {request.payment_method === "zaincash" ? "تم الدفع عبر زين كاش" : request.payment_method === "customer_wallet" ? "تم الدفع من المحفظة" : request.payment_method === "cash" ? "الدفع نقداً" : "طريقة الدفع غير محددة"}
+            </Text>
+            <Text style={{ color: palette.muted, fontSize: 11, fontWeight: "800" }}>طريقة الدفع</Text>
+          </View>
+        )}
         {otherProfile && !["completed", "cancelled"].includes(request.status) && (
           <View style={[styles.personCard, request.type === "taxi" && isActive && styles.personCardCompact]}>
             <View style={[styles.personAvatar, request.type === "taxi" && isActive && { width: 38, height: 38, borderRadius: 13 }]}>
@@ -3091,14 +3184,14 @@ export default function RequestDetail() {
                 {!!chatId && !["completed", "cancelled"].includes(request.status) && <TouchableOpacity accessibilityRole="button" accessibilityLabel="فتح المحادثة" style={[styles.personQuickButton, styles.personChatButton]} onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })}><Text style={styles.personQuickButtonText}>💬 المحادثة{messages.length ? ` · ${messages.length}` : ""}</Text></TouchableOpacity>}
               </View>
               <Text style={styles.personRole}>{isCustomer ? (request.type === "taxi" ? "السائق" : "مقدم الخدمة") : "الزبون"}</Text>
-              {isCustomer && request.type === "taxi" && vehicleDetails && (
+              {isCustomer && request.type === "taxi" && (
                 <View style={styles.vehicleIdentityCard}>
                   <Text style={styles.vehicleIdentityTitle}>معلومات المركبة</Text>
                   <Text style={styles.vehicleIdentityText}>
-                    {[vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ") || (request.vehicle_category === "large" ? "سيارة كبيرة" : "سيارة أجرة")}
-                    {vehicleDetails.vehicle_color ? ` · اللون ${vehicleDetails.vehicle_color}` : ""}
+                    {[vehicleDetails?.vehicle_make, vehicleDetails?.vehicle_model, vehicleDetails?.vehicle_year].filter(Boolean).join(" ") || (request.vehicle_category === "large" ? "سيارة كبيرة" : "سيارة أجرة")}
+                    {vehicleDetails?.vehicle_color ? ` · اللون ${vehicleDetails.vehicle_color}` : ""}
                   </Text>
-                  {!!vehicleDetails.vehicle_plate && <Text style={styles.vehicleIdentityPlate}>رقم اللوحة: {vehicleDetails.vehicle_plate}</Text>}
+                  <Text style={styles.vehicleIdentityPlate}>رقم اللوحة: {vehicleDetails?.vehicle_plate?.trim() || "غير مسجلة"}</Text>
                 </View>
               )}
             </View>
@@ -3109,7 +3202,7 @@ export default function RequestDetail() {
             <Image source={SERVICE_IMAGES[request.services.slug]} style={styles.serviceIllustration} resizeMode="cover" />
           ) : null}
           <Text style={[styles.infoType, request.type === "taxi" && isActive && styles.taxiInfoType]}>
-            {request.vehicle_category === "large" ? `🚚 طلب سيارة كبيرة — ${request.vehicle_type === "kia_passenger" ? "كيا ركاب" : "كيا حمل"}` : request.type === "taxi" ? "🚕 طلب سيارة" : `🛠️ ${request.services?.name_ar || "خدمة منزلية"}`}
+            {request.vehicle_category === "large" ? `🚚 طلب سيارة كبيرة — ${request.vehicle_type === "kia_passenger" ? "كيا ركاب" : "كيا حمل"}` : request.type === "taxi" ? "🚕 طلب سيارة" : `🛠️ ${request.services?.name_ar || "خدمة ميدانية"}`}
           </Text>
           {request.type !== "taxi" || !isActive ? <>{request.pickup_text && <Text style={styles.infoRow}>من: {request.pickup_text}</Text>}{request.dest_text && <Text style={styles.infoRow}>إلى: {request.dest_text}</Text>}</> : null}
           {request.type === "taxi" && isActive && vehicleDetails && <Text style={styles.vehicleDetailsText}>السيارة: {[vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ")}{vehicleDetails.vehicle_color ? ` · ${vehicleDetails.vehicle_color}` : ""}{vehicleDetails.vehicle_plate ? ` · رقم اللوحة ${vehicleDetails.vehicle_plate}` : ""}</Text>}
@@ -3673,141 +3766,11 @@ export default function RequestDetail() {
             ) : null}
           </View>
         )}
-        </ScrollView>
+        </>
         )}
-        {acceptedMapMode && !trackingSheetExpanded && (
-          <View style={[styles.collapsedTrackingSheet, { bottom: Math.max(insets.bottom, 12) }]} {...trackingSheetPanResponder.panHandlers}>
-            <TouchableOpacity activeOpacity={0.9} onPress={() => setTrackingSheetExpanded(true)} style={styles.collapsedSheetTouch} accessibilityRole="button" accessibilityLabel="فتح تفاصيل التتبع">
-              <View style={styles.sheetHandleBar} />
-              <View style={styles.collapsedSheetRow}>
-                <View style={styles.mapLiveDot} />
-                <Text style={styles.collapsedSheetTitle}>التتبع المباشر</Text>
-                <Text style={styles.collapsedSheetStatus} numberOfLines={1}>
-                  {request.type === "taxi" && request.status === "in_progress" ? "الرحلة مستمرة" : driverEtaMinutes != null ? `الوصول خلال ${driverEtaMinutes} دقيقة` : driverLocationFresh ? "الموقع يتحدث مباشرة" : "بانتظار تحديث الموقع"}
-                </Text>
-                <Text style={styles.collapsedSheetArrow}>⌃</Text>
-              </View>
-            </TouchableOpacity>
-            {isCustomer && request.type === "taxi" && request.provider_id && !["completed", "cancelled"].includes(request.status) && (
-              <View style={styles.collapsedDriverCard}>
-                <Text style={{ color: palette.ink, fontSize: 18, fontWeight: "900", textAlign: "center", marginBottom: 4 }}>{request.type === "taxi" ? [vehicleDetails?.vehicle_make, vehicleDetails?.vehicle_model, vehicleDetails?.vehicle_color].filter(Boolean).join(" ") || "مركبة ممنون" : request.services?.name_ar || "خدمة ميدانية"}</Text>
-                <View style={styles.acceptedDriverReferenceRow}>
-                  <View style={styles.acceptedPlateCard} accessibilityLabel={vehicleDetails?.vehicle_plate ? `رقم لوحة السيارة ${vehicleDetails.vehicle_plate}` : "رقم لوحة السيارة غير متوفر"}>
-                    <Text style={styles.acceptedPlateTop}>{vehicleDetails?.vehicle_plate?.trim() || "غير مسجلة"}</Text>
-                    <View style={styles.acceptedPlateDivider} />
-                    <View style={styles.acceptedPlateFooter}>
-                      <Text style={[styles.acceptedPlateCity, { flex: 1, textAlign: "center" }]}>لوحة المركبة</Text>
-                    </View>
-                  </View>
-                  <View style={styles.acceptedDriverDetails}>
-                    <Text style={styles.collapsedDriverName} numberOfLines={1}>{otherProfile?.full_name || "السائق"}</Text>
-                    {driverReputation && (
-                      <Text style={{ color: "#667085", fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 3 }}>
-                        ★ {driverReputation.averageStars.toFixed(1)} · {driverReputation.ratingsCount.toLocaleString("ar-IQ")} تقييم · {driverReputation.completedTrips.toLocaleString("ar-IQ")} رحلة مكتملة
-                      </Text>
-                    )}
-                    <Text style={styles.acceptedVehicleName} numberOfLines={2}>
-                      {vehicleDetails
-                        ? [
-                            [vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ") || "مركبة ممنون",
-                            vehicleDetails.vehicle_color ? `اللون: ${vehicleDetails.vehicle_color}` : null,
-                          ].filter(Boolean).join(" · ")
-                        : "مركبة ممنون"}
-                    </Text>
-                  </View>
-                  <View style={styles.acceptedDriverAvatar}>
-                    {otherProfile?.avatar_url && !avatarLoadFailed
-                      ? <Image source={{ uri: otherProfile.avatar_url }} style={{ width: "100%", height: "100%" }} onError={() => setAvatarLoadFailed(true)} />
-                      : <Text style={{ color: palette.brand, fontSize: 19, fontWeight: "900" }}>{(otherProfile?.full_name || "س")[0]}</Text>}
-                  </View>
-                </View>
-                <View style={styles.collapsedDriverActions}>
-                  {!!otherProfile?.phone && (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel="الاتصال بالسائق"
-                      onPress={() => callMamnoonPhone(otherProfile.phone!)}
-                      style={styles.collapsedDriverCall}
-                    >
-                      <LinearGradient colors={["#2447F4", "#142CCB"]} style={styles.collapsedDriverCallGradient}>
-                        <Svg width={27} height={27} viewBox="0 0 24 24">
-                          <SvgPath d="M6.6 3.8 9 3.3l2 4.8-2 1.5a15 15 0 0 0 5.4 5.4l1.5-2 4.8 2-.5 2.4a2 2 0 0 1-2 1.6A15.5 15.5 0 0 1 5 5.8a2 2 0 0 1 1.6-2Z" fill="none" stroke="#FFFFFF" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
-                        </Svg>
-                      </LinearGradient>
-                    </TouchableOpacity>
-                  )}
-                  {!!chatId && (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel="مراسلة السائق"
-                      onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })}
-                      style={styles.collapsedDriverChat}
-                    >
-                      <LinearGradient colors={["#F1F4FF", "#E8EDFF"]} style={styles.collapsedDriverChatIconWrap}>
-                        <Svg width={25} height={25} viewBox="0 0 24 24">
-                          <SvgPath d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.8A2.5 2.5 0 0 1 4 13.5Z" fill="none" stroke="#1737D5" strokeWidth={1.8} strokeLinejoin="round" />
-                          <SvgPath d="M8 8h8M8 11.5h5" stroke="#1737D5" strokeWidth={1.8} strokeLinecap="round" />
-                        </Svg>
-                      </LinearGradient>
-                      <Text style={styles.collapsedDriverActionText}>مراسلة السائق</Text>
-                      {unreadMessageCount > 0 && <View style={{ position: "absolute", top: -5, right: -5, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: "#DC2626", alignItems: "center", justifyContent: "center", paddingHorizontal: 4, borderWidth: 1.5, borderColor: "#FFFFFF" }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "900" }}>{unreadMessageCount > 9 ? "9+" : unreadMessageCount}</Text></View>}
-                    </TouchableOpacity>
-                  )}
-                </View>
+        </RNAnimated.ScrollView>
+        )}
 
-              </View>
-            )}
-            {isCustomer && request.type === "service" && request.provider_id && !["completed", "cancelled"].includes(request.status) && (
-              <View style={styles.collapsedDriverCard}>
-                <Text style={{ color: palette.ink, fontSize: 18, fontWeight: "900", textAlign: "center", marginBottom: 4 }}>{request.services?.name_ar || "خدمة ميدانية"}</Text>
-                <View style={styles.acceptedDriverReferenceRow}>
-                  <View style={styles.acceptedPlateCard}>
-                    <Text style={styles.acceptedPlateTop}>أسطة</Text>
-                    <View style={styles.acceptedPlateDivider} />
-                    <View style={styles.acceptedPlateFooter}>
-                      <Text style={styles.acceptedPlateCountry}>★ {workerProviderRating != null ? workerProviderRating.toFixed(1) : "—"}</Text>
-                      <Text style={styles.acceptedPlateCity}>تقييم</Text>
-                    </View>
-                  </View>
-                  <View style={styles.acceptedDriverDetails}>
-                    <Text style={styles.collapsedDriverName} numberOfLines={1}>{otherProfile?.full_name || "الفني"}</Text>
-                    <Text style={styles.acceptedVehicleName} numberOfLines={2}>{request.services?.name_ar || request.work_description || "خدمة ميدانية"}</Text>
-                  </View>
-                  <View style={styles.acceptedDriverAvatar}>
-                    {otherProfile?.avatar_url && !avatarLoadFailed
-                      ? <Image source={{ uri: otherProfile.avatar_url }} style={{ width: "100%", height: "100%" }} onError={() => setAvatarLoadFailed(true)} />
-                      : <Text style={{ color: palette.brand, fontSize: 19, fontWeight: "900" }}>{(otherProfile?.full_name || "ف")[0]}</Text>}
-                  </View>
-                </View>
-                <View style={styles.collapsedDriverActions}>
-                  {!!otherProfile?.phone && <TouchableOpacity accessibilityRole="button" accessibilityLabel="الاتصال بالفني" onPress={() => callMamnoonPhone(otherProfile.phone!)} style={styles.collapsedDriverCall}><Text style={styles.collapsedDriverActionText}>اتصال بالفني</Text></TouchableOpacity>}
-                  {!!chatId && <TouchableOpacity accessibilityRole="button" accessibilityLabel="مراسلة الفني" onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })} style={styles.collapsedDriverChat}><Text style={styles.collapsedDriverActionText}>مراسلة الفني</Text>{unreadMessageCount > 0 && <View style={{ position: "absolute", top: -5, right: -5, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: "#DC2626", alignItems: "center", justifyContent: "center", paddingHorizontal: 4, borderWidth: 1.5, borderColor: "#FFFFFF" }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "900" }}>{unreadMessageCount > 9 ? "9+" : unreadMessageCount}</Text></View>}</TouchableOpacity>}
-                </View>
-              </View>
-            )}
-            {isCustomer && ["accepted", "in_progress"].includes(request.status) && (
-              <View style={{ width: "100%", marginTop: 8, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14, backgroundColor: "#F0F8F4", borderWidth: 1, borderColor: "#CDE9DA", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <Text style={{ color: customerWalletBalance != null && customerWalletBalance < Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0) ? "#DC2626" : "#087653", fontSize: 12, fontWeight: "800" }}>{customerWalletBalance != null && customerWalletBalance < Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0) ? "الرصيد غير كافٍ" : "رصيد محفظتك"}</Text>
-                <Text style={{ color: "#123B2C", fontSize: 13, fontWeight: "900" }}>
-                  {customerWalletLoading ? "جارٍ التحميل…" : customerWalletBalance == null ? "غير متاح حالياً" : `${customerWalletBalance.toLocaleString("ar-IQ")} د.ع`}
-                </Text>
-              </View>
-            )}
-            {isCustomer && ["accepted", "in_progress"].includes(request.status) && Number(request.customer_payable ?? request.customer_price ?? request.price_estimate) > 0 && (
-              <View style={styles.collapsedPaymentRow}>
-                <View style={{ flex: 1, alignItems: "flex-end" }}>
-                  <Text style={styles.collapsedPaymentTitle}>مبلغ الرحلة: {Number(request.customer_payable ?? request.customer_price ?? request.price_estimate).toLocaleString("ar-IQ")} دينار</Text>
-                  <Text style={styles.collapsedPaymentHint}>{request.payment_method === "zaincash" ? "تم الدفع عبر زين كاش" : request.payment_method === "customer_wallet" ? "تم الدفع من المحفظة" : request.payment_method === "cash" ? "الدفع نقداً" : zainCashPaymentPending ? "الدفع قيد المعالجة" : paymentGatewayEnabled ? "الدفع الآمن عبر زين كاش" : "الدفع غير متاح حالياً"}</Text>
-                </View>
-                {!["zaincash", "customer_wallet", "cash"].includes(request.payment_method ?? "") && !zainCashPaymentPending && (
-                  <TouchableOpacity onPress={payRequestWithZainCash} disabled={paymentBusy || !paymentGatewayEnabled} style={[styles.collapsedPaymentButton, (paymentBusy || !paymentGatewayEnabled) && { opacity: 0.55 }]}>
-                    <Text style={styles.collapsedPaymentButtonText}>{paymentBusy ? "..." : "الدفع"}</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
-          </View>
-        )}
         {showCancelSheet && (
           <View style={styles.cancelOverlay}>
             <View style={styles.cancelCard}>
@@ -4073,14 +4036,6 @@ const styles = StyleSheet.create({
   largeSearchDetailsPrice: { color: palette.brand, fontSize: 15, fontWeight: "900", textAlign: "right" },
   largeSearchDetailsStatus: { color: palette.ink, fontSize: 11, fontWeight: "900", textAlign: "right" },
   largeSearchDetailsHint: { color: palette.muted, fontSize: 9, textAlign: "right" },
-  collapsedTrackingSheet: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: "46%", maxHeight: "50%", justifyContent: "space-between", backgroundColor: "rgba(255,255,255,0.98)", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, elevation: 12, shadowColor: "#000", shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: -3 } },
-  collapsedSheetTouch: { gap: 8 },
-  collapsedSheetRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  collapsedSheetTitle: { color: palette.ink, fontSize: 12, fontWeight: "900" },
-  collapsedSheetStatus: { color: palette.muted, fontSize: 11, fontWeight: "700", flex: 1, textAlign: "right" },
-  collapsedSheetArrow: { color: palette.brand, fontSize: 23, fontWeight: "900", marginTop: -5 },
-  collapsedDriverCard: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: palette.line, gap: 9 },
-  collapsedDriverIdentity: { flexDirection: "row-reverse", alignItems: "center", gap: 10 },
   acceptedDriverReferenceRow: { width: "100%", minHeight: 92, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: 2, paddingVertical: 7 },
   acceptedPlateCard: { width: 112, minHeight: 72, borderWidth: 1.5, borderColor: "#555B60", borderRadius: 7, backgroundColor: "#FFFFFF", paddingHorizontal: 7, paddingTop: 5, paddingBottom: 3, justifyContent: "space-between" },
   acceptedPlateTop: { color: "#111827", fontSize: 17, fontWeight: "900", textAlign: "center", writingDirection: "rtl", letterSpacing: 1 },
@@ -4091,25 +4046,10 @@ const styles = StyleSheet.create({
   acceptedDriverDetails: { flex: 1, minWidth: 0, alignItems: "flex-end", justifyContent: "center", gap: 6 },
   acceptedVehicleName: { color: palette.ink, fontSize: 13, fontWeight: "700", textAlign: "right" },
   acceptedDriverAvatar: { width: 58, height: 58, borderRadius: 29, overflow: "hidden", backgroundColor: palette.surfaceSoft, alignItems: "center", justifyContent: "center" },
-  collapsedDriverAvatar: { width: 44, height: 44, borderRadius: 22, overflow: "hidden", backgroundColor: palette.surfaceSoft, alignItems: "center", justifyContent: "center" },
-  collapsedDriverName: { color: palette.ink, fontSize: 14, fontWeight: "900", textAlign: "right" },
-  collapsedDriverVehicle: { color: palette.muted, fontSize: 12, textAlign: "right" },
-  collapsedDriverPlate: { color: palette.ink, fontSize: 11, fontWeight: "800", textAlign: "right" },
-  collapsedDriverActions: { flexDirection: "row-reverse", alignItems: "center", gap: 12, marginTop: 5 },
-  collapsedDriverCall: { width: 62, height: 62, borderRadius: 31, overflow: "hidden", alignItems: "center", justifyContent: "center", elevation: 4, shadowColor: "#1737D5", shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
-  collapsedDriverCallGradient: { width: "100%", height: "100%", alignItems: "center", justifyContent: "center" },
-  collapsedDriverChat: { flex: 1, minHeight: 62, borderRadius: 31, backgroundColor: "#F5F7FF", borderWidth: 1, borderColor: "#E5EAFE", flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 18, elevation: 2, shadowColor: "#263B9B", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
-  collapsedDriverChatIconWrap: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
-  collapsedDriverActionText: { color: "#1737D5", fontSize: 17, fontWeight: "800" },
-  collapsedPaymentRow: { flexDirection: "row-reverse", alignItems: "center", gap: 12, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: palette.line },
-  collapsedPaymentTitle: { color: palette.ink, fontSize: 13, fontWeight: "900", textAlign: "right" },
-  collapsedPaymentHint: { color: palette.muted, fontSize: 10, marginTop: 3, textAlign: "right" },
-  collapsedPaymentButton: { minWidth: 88, minHeight: 42, borderRadius: 13, backgroundColor: palette.brand, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
-  collapsedPaymentButtonText: { color: "#FFFFFF", fontSize: 13, fontWeight: "900" },
   expandedSheetHandle: { alignItems: "center", paddingTop: 9, paddingBottom: 5 },
   sheetHandleBar: { width: 42, height: 5, borderRadius: 3, backgroundColor: "#94A3B8" },
   sheetHandleText: { color: palette.muted, fontSize: 9, fontWeight: "700", marginTop: 4 },
-  mapLiveBadge: { flexDirection: "row", alignItems: "center", alignSelf: "center", gap: 7, marginTop: 10, marginBottom: 3, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.96)", borderWidth: 1, borderColor: palette.line, elevation: 3 },
+  mapLiveBadge: { flexDirection: "row", alignItems: "center", alignSelf: "center", gap: 7, marginTop: 10, marginBottom: 3, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, elevation: 3 },
   mapLiveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.success },
   mapLiveBadgeTitle: { color: palette.ink, fontSize: 11, fontWeight: "900" },
   mapLiveBadgeText: { color: palette.muted, fontSize: 10, fontWeight: "700" },
@@ -4138,7 +4078,7 @@ const styles = StyleSheet.create({
   personCallButton: { backgroundColor: "#168653" },
   personChatButton: { backgroundColor: palette.brand },
   personQuickButtonText: { color: "#FFFFFF", fontWeight: "900", fontSize: 13 },
-  vehicleIdentityCard: { marginTop: 9, padding: 10, borderRadius: 11, backgroundColor: "#F1F6FA", borderWidth: 1, borderColor: "#D8E4EE", gap: 3 },
+  vehicleIdentityCard: { marginTop: 9, padding: 10, borderRadius: 11, backgroundColor: palette.surfaceSoft, borderWidth: 1, borderColor: palette.line, gap: 3 },
   vehicleIdentityTitle: { color: palette.ink, fontSize: 11, fontWeight: "900", textAlign: "right" },
   vehicleIdentityText: { color: palette.ink, fontSize: 12, fontWeight: "800", textAlign: "right" },
   vehicleIdentityPlate: { color: palette.muted, fontSize: 11, textAlign: "right" },
