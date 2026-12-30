@@ -65,5 +65,7 @@ jobs:
         run: bun run test:baly-request-flow
       - name: Worklets UI-runtime crash regression checks
         run: bun run test:worklet-runtime-safety
+      - name: Offer card visual parity regression checks
+        run: node scripts/check-offer-card-visual-parity.mjs
       - name: TypeScript validation
         run: bunx tsc --noEmit
