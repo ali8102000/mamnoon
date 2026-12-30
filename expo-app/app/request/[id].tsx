@@ -152,6 +152,7 @@ const SERVICE_IMAGES: Record<string, number> = {
 function SearchingMapArtwork() {
   const { width: windowWidth } = useWindowDimensions();
   const sweep = useSharedValue(0);
+  const fogDrift = useSharedValue(0);
 
   useEffect(() => {
     sweep.value = withRepeat(
@@ -159,10 +160,16 @@ function SearchingMapArtwork() {
       -1,
       true,
     );
+    fogDrift.value = withRepeat(
+      withTiming(1, { duration: 18000, easing: Easing.inOut(Easing.linear) }),
+      -1,
+      true,
+    );
     return () => {
       sweep.value = 0;
+      fogDrift.value = 0;
     };
-  }, [sweep]);
+  }, [fogDrift, sweep]);
 
   const lensX = (progress: number) => {
     "worklet";
@@ -181,10 +188,15 @@ function SearchingMapArtwork() {
     ],
   }));
 
+  const fogDriftStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: interpolate(fogDrift.value, [0, 1], [-70, 35]) }],
+    opacity: interpolate(fogDrift.value, [0, 0.5, 1], [0.68, 0.82, 0.68]),
+  }));
+
   const revealMapStyle = useAnimatedStyle(() => {
     const x = lensX(sweep.value);
     const y = lensY(sweep.value);
-    const zoom = 2.25;
+    const zoom = 2.6;
     return {
       transform: [
         { translateX: -x * (zoom - 1) },
@@ -197,7 +209,7 @@ function SearchingMapArtwork() {
   return (
     <View
       style={{ width: "100%", height: 238, alignItems: "flex-start", justifyContent: "flex-start", overflow: "hidden", borderRadius: 18, backgroundColor: "#152B32" }}
-      accessibilityLabel="خريطة كنز واضحة وعدسة مكبرة تكشف تفاصيلها"
+      accessibilityLabel="خريطة كنز واقعية يغطيها ضباب متحرك، والعدسة المكبرة تكشف الخريطة بوضوح"
     >
       <Image
         source={{ uri: TREASURE_MAP_IMAGE }}
@@ -205,8 +217,36 @@ function SearchingMapArtwork() {
         fadeDuration={0}
         style={{ width: "100%", height: 238 }}
         accessible
-        accessibilityLabel="تفاصيل خريطة الكنز"
+        accessibilityLabel="خريطة الكنز بتفاصيلها الورقية"
       />
+
+      {/* Soft moving mist sits above the map; the lens aperture is layered above it. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          { position: "absolute", left: -70, top: 0, width: windowWidth + 140, height: 238, overflow: "hidden" },
+          fogDriftStyle,
+        ]}
+      >
+        <LinearGradient
+          colors={["rgba(220,232,235,0.10)", "rgba(232,239,239,0.70)", "rgba(205,220,224,0.18)"]}
+          start={{ x: 0, y: 0.2 }}
+          end={{ x: 1, y: 0.8 }}
+          style={{ position: "absolute", left: 0, top: 12, width: "100%", height: 118, borderRadius: 60 }}
+        />
+        <LinearGradient
+          colors={["rgba(245,247,244,0.05)", "rgba(231,238,238,0.76)", "rgba(213,225,227,0.12)"]}
+          start={{ x: 1, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={{ position: "absolute", left: 22, top: 82, width: "92%", height: 112, borderRadius: 56 }}
+        />
+        <LinearGradient
+          colors={["rgba(230,239,240,0.02)", "rgba(241,244,240,0.56)", "rgba(218,230,232,0.04)"]}
+          start={{ x: 0, y: 1 }}
+          end={{ x: 1, y: 0 }}
+          style={{ position: "absolute", left: 8, top: 154, width: "100%", height: 72, borderRadius: 36 }}
+        />
+      </Animated.View>
 
       <Animated.View
         pointerEvents="none"
@@ -253,7 +293,7 @@ function SearchingMapArtwork() {
           fadeDuration={0}
           style={{ width: 94, height: 94 }}
           accessible
-          accessibilityLabel="عدسة مكبرة ذهبية فوق الخريطة"
+          accessibilityLabel="عدسة مكبرة واقعية تتحرك فوق الخريطة"
         />
       </Animated.View>
     </View>
