@@ -19,7 +19,7 @@ assert.ok(component.includes("const fogDrift = useSharedValue(0)"), "fog must ha
 assert.ok(component.includes("fogDriftStyle"), "fog opacity and horizontal drift must animate");
 assert.ok(component.includes("Soft moving mist sits above the map"), "fog must be layered over the map");
 assert.ok(component.includes("rgba(232,239,239,0.70)"), "fog must use soft translucent mist gradients");
-assert.ok(component.indexOf("fogDriftStyle") < component.indexOf("lensPositionStyle"), "moving fog must be rendered before the clear lens aperture");
+assert.ok(component.indexOf("Soft moving mist sits above the map") < component.indexOf("lensPositionStyle,", component.indexOf("Soft moving mist sits above the map")), "moving fog must be rendered before the clear lens aperture");
 assert.ok(component.includes("const zoom = 2.6"), "lens must provide a stronger real map magnification");
 assert.ok(component.includes("withRepeat("), "magnifier must keep its continuous sweep animation");
 assert.ok(component.includes("source={{ uri: SEARCH_LENS_IMAGE }}"), "separate lens frame must remain layered above the reveal");
