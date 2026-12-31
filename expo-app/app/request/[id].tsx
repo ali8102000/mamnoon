@@ -65,6 +65,7 @@ import { TREASURE_MAP_IMAGE, SEARCH_LENS_IMAGE } from "../../assets/treasure-map
 import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
+import { TripInfoCard } from "@/components/trip-info-card";
 import { submitTripChangeProposal, respondToTripChangeProposal, finalizeApprovedTripChange, type TripChangeKind, type TripChangePayload } from "@/lib/trip-change";
 import { snapCoordinateToRoute, updateGpsKalman, type GpsKalmanState } from "@/lib/live-location-filter";
 import { getProviderOfferFloor, normalizeProviderOfferAmount, stepProviderOfferAmount } from "@/lib/provider-offer-pricing";
@@ -479,9 +480,10 @@ export default function RequestDetail() {
   // Gesture changes use the current snap-point ref to avoid stale state.
   // Payment labels mirror the stored request method; no pending state is inferred without a transaction record.
   const trackingSheetProgress = useRef(new RNAnimated.Value(0.3)).current;
+  const [trackingSummaryHeight, setTrackingSummaryHeight] = useState(0);
   const trackingSheetHeight = trackingSheetProgress.interpolate({
     inputRange: [0.12, 0.3, 0.72],
-    outputRange: [trackingWindowHeight * 0.12, trackingWindowHeight * 0.3, trackingWindowHeight * 0.72],
+    outputRange: [72, trackingSummaryHeight ? Math.min(trackingSummaryHeight + 62, trackingWindowHeight * 0.65) : trackingWindowHeight * 0.46, trackingWindowHeight * 0.82],
   });
   useEffect(() => {
     RNAnimated.spring(trackingSheetProgress, {
@@ -838,6 +840,11 @@ export default function RequestDetail() {
     setTrackingSheetExpanded(false);
     setTrackingSheetCompact(false);
   }, [request?.id]);
+  useEffect(() => {
+    if (tripChangeProposal?.status !== "pending" || tripChangeProposal?.target_user !== user?.id) return;
+    setTrackingSheetCompact(false);
+    setTrackingSheetExpanded(true);
+  }, [tripChangeProposal?.id, tripChangeProposal?.status, tripChangeProposal?.target_user, user?.id]);
 
   useEffect(() => {
     customerSearchSheetLevelRef.current = "default";
@@ -2435,6 +2442,78 @@ export default function RequestDetail() {
     "سبب آخر",
   ];
 
+  const canCancelRequest = Boolean(request && (
+            (isCustomer && request.type === "taxi" &&
+              ["pending", "searching", "accepted"].includes(request.status) &&
+              !request.provider_arrived_at) ||
+            (isCustomer && request.type !== "taxi" &&
+              !["cancelled", "completed", "in_progress"].includes(request.status) &&
+              !request.provider_arrived_at) ||
+            (isProvider && request.type === "service" &&
+              !["cancelled", "completed", "in_progress"].includes(request.status) &&
+              !request.provider_arrived_at)
+  ));
+
+  function openTripSafetyMenu() {
+    Alert.alert("أمان الرحلة", "اختر الإجراء المطلوب", [
+                { text: "مشاركة الموقع الحي", onPress: () => {
+                  void (async () => {
+                    const { data, error } = await supabase.functions.invoke("trip-share", {
+                      body: { action: "create", request_id: id },
+                    });
+                    if (error || !data?.share_url) {
+                      Alert.alert("تعذر إنشاء الرابط", "تأكد أن الرحلة مقبولة أو قيد التنفيذ، ثم حاول مرة ثانية.");
+                      return;
+                    }
+                    await Share.share({ message: `رابط متابعة رحلة ممنون:\n${data.share_url}\nينتهي الرابط تلقائياً بعد 6 ساعات.` });
+                  })().catch(() => Alert.alert("تعذر إنشاء الرابط", "صار خطأ أثناء إنشاء رابط المشاركة."));
+                }},
+                { text: "إلغاء رابط المشاركة الحية", style: "destructive", onPress: () => {
+                  void (async () => {
+                    const { data, error } = await supabase.functions.invoke("trip-share", {
+                      body: { action: "revoke", request_id: id },
+                    });
+                    if (error) {
+                      Alert.alert("تعذر إلغاء الرابط", "حاول مرة ثانية.");
+                      return;
+                    }
+                    if (!data?.revoked) {
+                      Alert.alert("ماكو رابط فعال", "ماكو رابط مشاركة حالي حتى نلغيه.");
+                      return;
+                    }
+                    Alert.alert("تم إلغاء الرابط", "ما راح يگدر أي شخص يفتح رابط المشاركة السابق.");
+                  })().catch(() => Alert.alert("تعذر إلغاء الرابط", "صار خطأ أثناء إلغاء المشاركة."));
+                }},
+                { text: "مشاركة تفاصيل الرحلة", onPress: () => {
+                  const location = isCustomer ? otherLocation ?? myLocation : myLocation ?? otherLocation;
+                  if (!location) { Alert.alert("الموقع غير متاح", "انتظر تحديث موقع الرحلة ثم حاول مجدداً."); return; }
+                  const details: string[] = ["تفاصيل رحلة ممنون"];
+                  if (isCustomer && otherProfile?.full_name) details.push(`الكابتن: ${otherProfile.full_name}`);
+                  if (isCustomer && vehicleDetails) {
+                    const vehicleLabel = [
+                      vehicleDetails.vehicle_make,
+                      vehicleDetails.vehicle_model,
+                      vehicleDetails.vehicle_color,
+                      vehicleDetails.vehicle_plate ? `اللوحة ${vehicleDetails.vehicle_plate}` : null,
+                    ].filter(Boolean).join(" · ");
+                    if (vehicleLabel) details.push(`السيارة: ${vehicleLabel}`);
+                  }
+                  if (request?.pickup_text) details.push(`الانطلاق: ${request.pickup_text}`);
+                  if (request?.dest_text) details.push(`الوصول: ${request.dest_text}`);
+                  if (request?.type === "taxi" && request.pickup_lat != null && request.pickup_lng != null && request.dest_lat != null && request.dest_lng != null) {
+                    details.push(`مسار الرحلة: https://www.google.com/maps/dir/?api=1&origin=${request.pickup_lat},${request.pickup_lng}&destination=${request.dest_lat},${request.dest_lng}`);
+                  }
+                  details.push(`الموقع الحالي: https://maps.google.com/?q=${location.latitude},${location.longitude}`);
+                  void Share.share({ message: details.join("\n") });
+                }},
+                { text: "اتصال طوارئ 911", style: "destructive", onPress: () => {
+                  void Linking.openURL("tel:911").catch(() => Alert.alert("تعذر الاتصال", "افتح تطبيق الهاتف واتصل بالرقم 911."));
+                }},
+                { text: "مساعدة ودعم", onPress: () => router.push("/support") },
+                { text: "إغلاق", style: "cancel" },
+              ]);
+  }
+
   function cancelRequest() {
     setCancelReason("");
     setCancelOtherReason("");
@@ -2813,7 +2892,7 @@ export default function RequestDetail() {
             )}
           </MapView>
         )}
-                {acceptedMapMode && (
+                {acceptedMapMode && !trackingSheetExpanded && (
           <View pointerEvents="box-none" style={{ position: "absolute", top: 26, left: 16, right: 16, zIndex: 40, flexDirection: "row", justifyContent: "space-between" }}>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="الملف الشخصي" onPress={() => router.push("/profile")} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
               <Svg width={25} height={25} viewBox="0 0 24 24"><SvgPath d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-1.5A4.5 4.5 0 0 1 8.5 15h7a4.5 4.5 0 0 1 4.5 4.5V21Z" fill="none" stroke={palette.muted} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg>
@@ -2822,63 +2901,7 @@ export default function RequestDetail() {
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="العودة إلى الرئيسية دون إلغاء الطلب" onPress={() => router.push("/home")} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
                 <Svg width={26} height={26} viewBox="0 0 24 24"><SvgPath d="m3 10 9-7 9 7M5.5 9v11h13V9M9.5 20v-6h5v6" fill="none" stroke={palette.muted} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" /></Svg>
               </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="خيارات أمان الرحلة" onPress={() => Alert.alert("أمان الرحلة", "اختر الإجراء المطلوب", [
-                { text: "مشاركة الموقع الحي", onPress: () => {
-                  void (async () => {
-                    const { data, error } = await supabase.functions.invoke("trip-share", {
-                      body: { action: "create", request_id: id },
-                    });
-                    if (error || !data?.share_url) {
-                      Alert.alert("تعذر إنشاء الرابط", "تأكد أن الرحلة مقبولة أو قيد التنفيذ، ثم حاول مرة ثانية.");
-                      return;
-                    }
-                    await Share.share({ message: `رابط متابعة رحلة ممنون:\n${data.share_url}\nينتهي الرابط تلقائياً بعد 6 ساعات.` });
-                  })().catch(() => Alert.alert("تعذر إنشاء الرابط", "صار خطأ أثناء إنشاء رابط المشاركة."));
-                }},
-                { text: "إلغاء رابط المشاركة الحية", style: "destructive", onPress: () => {
-                  void (async () => {
-                    const { data, error } = await supabase.functions.invoke("trip-share", {
-                      body: { action: "revoke", request_id: id },
-                    });
-                    if (error) {
-                      Alert.alert("تعذر إلغاء الرابط", "حاول مرة ثانية.");
-                      return;
-                    }
-                    if (!data?.revoked) {
-                      Alert.alert("ماكو رابط فعال", "ماكو رابط مشاركة حالي حتى نلغيه.");
-                      return;
-                    }
-                    Alert.alert("تم إلغاء الرابط", "ما راح يگدر أي شخص يفتح رابط المشاركة السابق.");
-                  })().catch(() => Alert.alert("تعذر إلغاء الرابط", "صار خطأ أثناء إلغاء المشاركة."));
-                }},
-                { text: "مشاركة تفاصيل الرحلة", onPress: () => {
-                  const location = isCustomer ? otherLocation ?? myLocation : myLocation ?? otherLocation;
-                  if (!location) { Alert.alert("الموقع غير متاح", "انتظر تحديث موقع الرحلة ثم حاول مجدداً."); return; }
-                  const details: string[] = ["تفاصيل رحلة ممنون"];
-                  if (isCustomer && otherProfile?.full_name) details.push(`الكابتن: ${otherProfile.full_name}`);
-                  if (isCustomer && vehicleDetails) {
-                    const vehicleLabel = [
-                      vehicleDetails.vehicle_make,
-                      vehicleDetails.vehicle_model,
-                      vehicleDetails.vehicle_color,
-                      vehicleDetails.vehicle_plate ? `اللوحة ${vehicleDetails.vehicle_plate}` : null,
-                    ].filter(Boolean).join(" · ");
-                    if (vehicleLabel) details.push(`السيارة: ${vehicleLabel}`);
-                  }
-                  if (request?.pickup_text) details.push(`الانطلاق: ${request.pickup_text}`);
-                  if (request?.dest_text) details.push(`الوصول: ${request.dest_text}`);
-                  if (request?.type === "taxi" && request.pickup_lat != null && request.pickup_lng != null && request.dest_lat != null && request.dest_lng != null) {
-                    details.push(`مسار الرحلة: https://www.google.com/maps/dir/?api=1&origin=${request.pickup_lat},${request.pickup_lng}&destination=${request.dest_lat},${request.dest_lng}`);
-                  }
-                  details.push(`الموقع الحالي: https://maps.google.com/?q=${location.latitude},${location.longitude}`);
-                  void Share.share({ message: details.join("\n") });
-                }},
-                { text: "اتصال طوارئ 911", style: "destructive", onPress: () => {
-                  void Linking.openURL("tel:911").catch(() => Alert.alert("تعذر الاتصال", "افتح تطبيق الهاتف واتصل بالرقم 911."));
-                }},
-                { text: "مساعدة ودعم", onPress: () => router.push("/support") },
-                { text: "إغلاق", style: "cancel" },
-              ])} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="خيارات أمان الرحلة" onPress={openTripSafetyMenu} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: palette.surface, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 7 }}>
                 <Svg width={26} height={26} viewBox="0 0 24 24"><SvgPath d="M12 2.5 19 5v5.6c0 4.5-2.8 8.5-7 10.9-4.2-2.4-7-6.4-7-10.9V5l7-2.5Z" fill="none" stroke="#0B8BCB" strokeWidth={2} strokeLinejoin="round"/><SvgPath d="m9 11.5 2 2 4-4" fill="none" stroke="#0B8BCB" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"/></Svg>
               </TouchableOpacity>
             </View>
@@ -3003,7 +3026,7 @@ export default function RequestDetail() {
             <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900" }}>إظهار التفاصيل</Text>
           </TouchableOpacity>
         )}
-        {acceptedMapMode && (
+        {acceptedMapMode && !trackingSheetExpanded && (
           <TouchableOpacity
             onPress={() => setMapFollowEnabled(true)}
             style={{ position: "absolute", right: 16, top: 210, zIndex: 30, width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 6 }}
@@ -3012,7 +3035,7 @@ export default function RequestDetail() {
             <Text style={{ color: "#0B63CE", fontSize: 26, fontWeight: "900" }}>◎</Text>
           </TouchableOpacity>
         )}
-        {acceptedMapMode && isCustomer && request.status === "accepted" && (
+        {acceptedMapMode && !trackingSheetExpanded && isCustomer && request.status === "accepted" && (
           <View
             pointerEvents="none"
             accessibilityLabel={driverEtaMinutes != null ? `الوصول المتوقع خلال ${driverEtaMinutes} دقيقة` : "جارٍ حساب وقت الوصول"}
@@ -3063,57 +3086,51 @@ export default function RequestDetail() {
         )}
         {!trackingSheetCompact && (
         <>
-        {acceptedMapMode && (
-          <View style={styles.mapLiveBadge}>
-            <View style={styles.mapLiveDot} />
-            <Text style={styles.mapLiveBadgeTitle}>التتبع المباشر</Text>
-            <Text style={styles.mapLiveBadgeText}>
-              {request.type === "taxi" && request.status === "in_progress"
-                ? "الرحلة مستمرة إلى وجهتك"
-                : request.provider_arrived_at
-                  ? request.type === "taxi" ? "وصل الكابتن إلى نقطة الانطلاق" : "وصل مقدم الخدمة إلى الموقع"
-                  : driverEtaMinutes != null
-                  ? `الوصول المتوقع خلال ${driverEtaMinutes} دقيقة`
-                  : driverLocationFresh
-                    ? "الموقع يتحدث مباشرة"
-                    : "بانتظار تحديث الموقع"}
-            </Text>
-            {nextRouteInstruction && <Text style={styles.mapLiveBadgeText} numberOfLines={1}>التالي: {nextRouteInstruction}</Text>}
-            {liveRouteSource === "google_routes_traffic" && <Text style={styles.mapTrafficLabel}>المسار وحركة المرور المباشرة من Google</Text>}
-          </View>
-        )}
-        {acceptedMapMode && ["accepted", "in_progress"].includes(request.status) && (isCustomer || request.provider_id === user?.id) && (
+        {(acceptedMapMode || otherProfile) && !["completed", "cancelled"].includes(request.status) && (() => {
+          const due = Number(request.customer_payable ?? request.customer_price ?? request.price_estimate ?? 0);
+          const dueText = due > 0 ? `${due.toLocaleString("ar-IQ")} د.ع` : "غير محدد";
+          const paid = ["zaincash", "customer_wallet"].includes(request.payment_method ?? "");
+          const method = request.payment_method === "zaincash" ? "تم الدفع عبر زين كاش" : request.payment_method === "customer_wallet" ? "تم الدفع من المحفظة" : request.payment_method === "cash" ? "الدفع نقداً" : "طريقة الدفع غير محددة";
+          const canChange = ["accepted", "in_progress"].includes(request.status) && (isCustomer || request.provider_id === user?.id);
+          const vehicleTitle = [vehicleDetails?.vehicle_make, vehicleDetails?.vehicle_model, vehicleDetails?.vehicle_color].filter(Boolean).join(" ");
+          const serviceTitle = request.services?.name_ar || "خدمة ميدانية";
+          const taxiTitle = request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "كيا راكب" : "كيا حمل") : request.vehicle_category === "economy" ? "تكسي اقتصادي" : request.vehicle_category === "premium" ? "تكسي متميز" : request.vehicle_category === "luxury" ? "تكسي فاخر" : "تكسي";
+          const short = !paid && customerWalletBalance != null && due > 0 && customerWalletBalance < due;
+          const walletText = customerWalletLoading ? "جارٍ تحديث الرصيد..." : customerWalletBalance == null ? "الرصيد غير متاح" : `رصيد محفظتك ${customerWalletBalance.toLocaleString("ar-IQ")} د.ع`;
+          return (
+            <TripInfoCard
+              title={request.type === "service" ? serviceTitle : isCustomer ? vehicleTitle || taxiTitle : `${taxiTitle}${request.pickup_text ? ` — ${request.pickup_text}` : ""}`}
+              name={otherProfile?.full_name || (isCustomer ? (request.type === "taxi" ? "السائق" : "مقدم الخدمة") : "الزبون")}
+              avatarUrl={otherProfile?.avatar_url}
+              subtitle={isCustomer && driverReputation ? `★ ${driverReputation.averageStars.toFixed(1)} · ${driverReputation.completedTrips.toLocaleString("ar-IQ")} رحلة` : isCustomer ? (request.type === "taxi" ? "السائق" : "مقدم الخدمة") : "الزبون"}
+              plate={isCustomer && request.type === "taxi" ? vehicleDetails?.vehicle_plate?.trim() || "غير مسجلة" : undefined}
+              expanded={acceptedMapMode && trackingSheetExpanded}
+              panHandlers={acceptedMapMode ? trackingSheetPanResponder.panHandlers : undefined}
+              onSummaryHeight={acceptedMapMode ? setTrackingSummaryHeight : undefined}
+              onCall={otherProfile?.phone ? () => callMamnoonPhone(otherProfile.phone!) : undefined}
+              onChat={chatId ? () => router.push({ pathname: "/request/chat/[id]", params: { id } }) : undefined}
+              unreadCount={unreadMessageCount}
+              payment={isCustomer ? {
+                title: short ? "الرصيد غير كافٍ" : method,
+                hint: `مبلغ الطلب: ${dueText} · ${walletText}`,
+                warning: short,
+                actionLabel: "الدفع",
+                busy: paymentBusy,
+                onAction: !paid && due > 0 ? () => Alert.alert("الدفع من المحفظة", `سيتم خصم ${dueText} من محفظتك.`, [{ text: "رجوع", style: "cancel" }, { text: "تأكيد الدفع", onPress: () => { void payRequestFromWallet(); } }]) : undefined,
+              } : { title: method, hint: `المبلغ المستحق من الزبون: ${dueText}` }}
+              rows={canChange ? [
+                { icon: "destination", label: request.type === "service" ? "تغيير موقع العمل" : "تغيير الوجهة", disabled: tripChangeBusy, onPress: () => openTripChangePicker("destination") },
+                { icon: "options", label: request.type === "service" ? "تمديد مدة العمل وخيارات أخرى" : request.vehicle_category === "large" ? "خيارات التحميل والتوقف" : "خيارات الرحلة", disabled: tripChangeBusy, onPress: openTripOptions },
+              ] : []}
+              onSafety={openTripSafetyMenu}
+              cancelLabel={isProvider ? "اعتذار عن الطلب" : request.type === "taxi" ? "إلغاء الرحلة" : "إلغاء الطلب"}
+              onCancel={canCancelRequest ? cancelRequest : undefined}
+            />
+          );
+        })()}
+        {acceptedMapMode && tripChangeProposal && ["accepted", "in_progress"].includes(request.status) && (isCustomer || request.provider_id === user?.id) && (
           <View style={{ backgroundColor: "#FFFFFF", borderRadius: 20, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: palette.line, gap: 10 }}>
-            <Text style={{ color: palette.ink, fontSize: 14, fontWeight: "900", textAlign: "right" }}>خيارات الرحلة والتعديل بموافقة الطرفين</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              <TouchableOpacity disabled={tripChangeBusy} onPress={() => openTripChangePicker("destination")} style={{ backgroundColor: "#EAF2FF", borderRadius: 13, paddingHorizontal: 12, paddingVertical: 11 }}>
-                <Text style={{ color: "#174EA6", fontSize: 11, fontWeight: "900" }}>تغيير الوجهة</Text>
-              </TouchableOpacity>
-              {request.type === "taxi" && (
-                <>
-                  <TouchableOpacity disabled={tripChangeBusy} onPress={() => openTripChangePicker("second_destination")} style={{ backgroundColor: "#EAF2FF", borderRadius: 13, paddingHorizontal: 12, paddingVertical: 11 }}>
-                    <Text style={{ color: "#174EA6", fontSize: 11, fontWeight: "900" }}>إضافة محطة</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity disabled={tripChangeBusy} onPress={openTripOptions} style={{ backgroundColor: "#F2F5F9", borderRadius: 13, paddingHorizontal: 12, paddingVertical: 11 }}>
-                    <Text style={{ color: palette.ink, fontSize: 11, fontWeight: "900" }}>{request.vehicle_category === "large" ? "خيارات التحميل والتوقف" : "خيارات الرحلة"}</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-              {request.type === "taxi" && request.vehicle_category === "large" && (
-              <Text style={{ color: palette.muted, fontSize: 10, textAlign: "right" }}>بعد الموافقة يتحدث المسار، ويبقى عرض النقل المتفق عليه ثابتاً.</Text>
-            )}
-            {request.type === "service" && (
-                <>
-                  <Text style={{ color: palette.muted, fontSize: 10, textAlign: "right" }}>يتطلب تعديل موقع العمل أو تمديد الوقت موافقة الطرف الآخر.</Text>
-                  <TouchableOpacity disabled={tripChangeBusy} onPress={openTripOptions} style={{ backgroundColor: "#EAF2FF", borderRadius: 13, paddingHorizontal: 12, paddingVertical: 11 }}>
-                    <Text style={{ color: "#174EA6", fontSize: 11, fontWeight: "900" }}>خيارات العمل الميداني</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </View>
-            {request.type === "taxi" && request.vehicle_category !== "large" && (
-              <Text style={{ color: palette.muted, fontSize: 10, textAlign: "right" }}>الكوبونات تُعتمد عند إنشاء الطلب فقط؛ لا نغيّر خصماً مسجلاً بعد قبول الرحلة.</Text>
-            )}
+            <Text style={{ color: palette.ink, fontSize: 14, fontWeight: "900", textAlign: "right" }}>تعديل الرحلة بموافقة الطرفين</Text>
             {tripChangeProposal && (
               <View style={{ borderRadius: 14, padding: 11, backgroundColor: "#F7F9FC", gap: 8 }}>
                 <Text style={{ color: palette.ink, fontSize: 11, fontWeight: "900", textAlign: "right" }}>
@@ -3142,70 +3159,15 @@ export default function RequestDetail() {
             )}
           </View>
         )}
-        {acceptedMapMode && isCustomer && (
-          <View style={{ marginBottom: 12, paddingHorizontal: 15, paddingVertical: 13, borderRadius: 18, backgroundColor: Appearance.getColorScheme() === "dark" ? "#10251F" : "#EFFAF4", borderWidth: 1, borderColor: Appearance.getColorScheme() === "dark" ? "#24513C" : "#CDEBDD", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <View style={{ flex: 1, alignItems: "flex-end", gap: 3 }}>
-              <Text style={{ color: Appearance.getColorScheme() === "dark" ? "#B8C9BF" : "#527363", fontSize: 11, fontWeight: "800" }}>رصيد محفظتك</Text>
-              <Text style={{ color: Appearance.getColorScheme() === "dark" ? "#74D9A2" : "#087A4B", fontSize: 17, fontWeight: "900" }}>
-                {customerWalletLoading ? "جارٍ التحديث..." : customerWalletBalance == null ? "غير متاح حالياً" : customerWalletBalance.toLocaleString("ar-IQ") + " د.ع"}
-              </Text>
-            </View>
-            <View style={{ width: 38, height: 38, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: Appearance.getColorScheme() === "dark" ? "#183A2A" : "#DDF5E7" }}>
-              <Text style={{ fontSize: 18 }}>◈</Text>
-            </View>
-          </View>
-        )}
-        {acceptedMapMode && isCustomer && ["accepted", "in_progress", "completed"].includes(request.status) && (
-          <View style={{ marginBottom: 12, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={{ color: palette.ink, fontSize: 12, fontWeight: "900" }}>
-              {request.payment_method === "zaincash" ? "تم الدفع عبر زين كاش" : request.payment_method === "customer_wallet" ? "تم الدفع من المحفظة" : request.payment_method === "cash" ? "الدفع نقداً" : "طريقة الدفع غير محددة"}
-            </Text>
-            <Text style={{ color: palette.muted, fontSize: 11, fontWeight: "800" }}>طريقة الدفع</Text>
-          </View>
-        )}
-        {otherProfile && !["completed", "cancelled"].includes(request.status) && (
-          <View style={[styles.personCard, request.type === "taxi" && isActive && styles.personCardCompact]}>
-            <View style={[styles.personAvatar, request.type === "taxi" && isActive && { width: 38, height: 38, borderRadius: 13 }]}>
-              {otherProfile.avatar_url && !avatarLoadFailed ? (
-                <Image source={{ uri: otherProfile.avatar_url }} style={styles.personAvatarImage} onError={() => setAvatarLoadFailed(true)} />
-              ) : (
-                <Text style={styles.personAvatarText}>{(otherProfile.full_name || "؟")[0]}</Text>
-              )}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.personName}>{otherProfile.full_name || "مستخدم"}</Text>
-              {isCustomer && request.type === "taxi" && driverReputation && (
-                <Text style={{ color: "#667085", fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 3 }}>
-                  ★ {driverReputation.averageStars.toFixed(1)} · {driverReputation.ratingsCount.toLocaleString("ar-IQ")} تقييم · {driverReputation.completedTrips.toLocaleString("ar-IQ")} رحلة مكتملة
-                </Text>
-              )}
-              <View style={styles.personQuickActions}>
-                {!!otherProfile.phone && <TouchableOpacity accessibilityRole="button" accessibilityLabel="اتصال هاتفي بالطرف الآخر" style={[styles.personQuickButton, styles.personCallButton]} onPress={() => callMamnoonPhone(otherProfile.phone!)}><Text style={styles.personQuickButtonText}>📞 اتصال هاتفي</Text></TouchableOpacity>}
-                {!!chatId && !["completed", "cancelled"].includes(request.status) && <TouchableOpacity accessibilityRole="button" accessibilityLabel="فتح المحادثة" style={[styles.personQuickButton, styles.personChatButton]} onPress={() => router.push({ pathname: "/request/chat/[id]", params: { id } })}><Text style={styles.personQuickButtonText}>💬 المحادثة{messages.length ? ` · ${messages.length}` : ""}</Text></TouchableOpacity>}
-              </View>
-              <Text style={styles.personRole}>{isCustomer ? (request.type === "taxi" ? "السائق" : "مقدم الخدمة") : "الزبون"}</Text>
-              {isCustomer && request.type === "taxi" && (
-                <View style={styles.vehicleIdentityCard}>
-                  <Text style={styles.vehicleIdentityTitle}>معلومات المركبة</Text>
-                  <Text style={styles.vehicleIdentityText}>
-                    {[vehicleDetails?.vehicle_make, vehicleDetails?.vehicle_model, vehicleDetails?.vehicle_year].filter(Boolean).join(" ") || (request.vehicle_category === "large" ? "سيارة كبيرة" : "سيارة أجرة")}
-                    {vehicleDetails?.vehicle_color ? ` · اللون ${vehicleDetails.vehicle_color}` : ""}
-                  </Text>
-                  <Text style={styles.vehicleIdentityPlate}>رقم اللوحة: {vehicleDetails?.vehicle_plate?.trim() || "غير مسجلة"}</Text>
-                </View>
-              )}
-            </View>
-          </View>
-        )}
         {!(searchingMapMode && request.type === "taxi" && request.vehicle_category === "large") && <View style={[styles.infoCard, request.type === "taxi" && isActive && styles.taxiInfoCard]}>
           {request.type === "service" && request.services?.slug && SERVICE_IMAGES[request.services.slug] ? (
             <Image source={SERVICE_IMAGES[request.services.slug]} style={styles.serviceIllustration} resizeMode="cover" />
           ) : null}
-          <Text style={[styles.infoType, request.type === "taxi" && isActive && styles.taxiInfoType]}>
+          {!acceptedMapMode && <Text style={[styles.infoType, request.type === "taxi" && isActive && styles.taxiInfoType]}>
             {request.vehicle_category === "large" ? `🚚 طلب سيارة كبيرة — ${request.vehicle_type === "kia_passenger" ? "كيا ركاب" : "كيا حمل"}` : request.type === "taxi" ? "🚕 طلب سيارة" : `🛠️ ${request.services?.name_ar || "خدمة ميدانية"}`}
-          </Text>
+          </Text>}
           {request.type !== "taxi" || !isActive ? <>{request.pickup_text && <Text style={styles.infoRow}>من: {request.pickup_text}</Text>}{request.dest_text && <Text style={styles.infoRow}>إلى: {request.dest_text}</Text>}</> : null}
-          {request.type === "taxi" && isActive && vehicleDetails && <Text style={styles.vehicleDetailsText}>السيارة: {[vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ")}{vehicleDetails.vehicle_color ? ` · ${vehicleDetails.vehicle_color}` : ""}{vehicleDetails.vehicle_plate ? ` · رقم اللوحة ${vehicleDetails.vehicle_plate}` : ""}</Text>}
+          {!acceptedMapMode && request.type === "taxi" && isActive && vehicleDetails && <Text style={styles.vehicleDetailsText}>السيارة: {[vehicleDetails.vehicle_make, vehicleDetails.vehicle_model, vehicleDetails.vehicle_year].filter(Boolean).join(" ")}{vehicleDetails.vehicle_color ? ` · ${vehicleDetails.vehicle_color}` : ""}{vehicleDetails.vehicle_plate ? ` · رقم اللوحة ${vehicleDetails.vehicle_plate}` : ""}</Text>}
           {request.work_description && <Text style={styles.infoRow}>تفاصيل العمل: {request.work_description}</Text>}
           {request.notes && (request.type !== "taxi" || request.vehicle_category === "large") && <Text style={styles.infoRow}>ملاحظات الطلب: {request.notes}</Text>}
           {attachmentUrl && (
@@ -3706,17 +3668,7 @@ export default function RequestDetail() {
               </View>
             </KeyboardAvoidingView>
           </Modal>
-          {(
-            (isCustomer && request.type === "taxi" &&
-              ["pending", "searching", "accepted"].includes(request.status) &&
-              !request.provider_arrived_at) ||
-            (isCustomer && request.type !== "taxi" &&
-              !["cancelled", "completed", "in_progress"].includes(request.status) &&
-              !request.provider_arrived_at) ||
-            (isProvider && request.type === "service" &&
-              !["cancelled", "completed", "in_progress"].includes(request.status) &&
-              !request.provider_arrived_at)
-          ) && (
+          {!acceptedMapMode && canCancelRequest && (
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: palette.danger }]}
               onPress={cancelRequest}
