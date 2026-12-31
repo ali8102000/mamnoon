@@ -86,7 +86,7 @@ function AnimatedSearchLens() {
   const sweepStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   return <View style={{ width: 88, height: 88, alignItems: "center", justifyContent: "center" }}>
-    <Animated.View style={[{ position: "absolute", width: 82, height: 82, borderRadius: 41, borderWidth: 1.5, borderColor: "#087A5B", backgroundColor: "#087A5B15" }, pulseStyle]} />
+    <Animated.View style={[{ position: "absolute", width: 56, height: 56, borderRadius: 41, borderWidth: 1.5, borderColor: "#087A5B", backgroundColor: "#087A5B15" }, pulseStyle]} />
     <View style={{ position: "absolute", width: 62, height: 62, borderRadius: 31, borderWidth: 1, borderColor: "#35B58A", backgroundColor: "#087A5B20" }} />
     <Animated.View style={[{ position: "absolute", width: 62, height: 62, alignItems: "center" }, sweepStyle]}><View style={{ width: 2, height: 30, borderRadius: 2, backgroundColor: "#065B45" }} /></Animated.View>
     <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", borderWidth: 3, borderColor: "#065B45", alignItems: "center", justifyContent: "center", elevation: 4 }}><Text style={{ fontSize: 23, color: "#064E3B" }}>⌕</Text></View>
@@ -1657,7 +1657,9 @@ export default function RequestDetail() {
       : null;
     const destination = tripStarted
       ? { latitude: Number(request!.dest_lat), longitude: Number(request!.dest_lng) }
-      : serviceTarget ?? (isCustomer ? myLocation : otherLocation);
+      : serviceTarget ?? (request?.type === "taxi" && request.pickup_lat != null && request.pickup_lng != null
+        ? { latitude: Number(request.pickup_lat), longitude: Number(request.pickup_lng) }
+        : (isCustomer ? myLocation : otherLocation));
     const routeIntermediates = request?.type === "service" && hasServiceWorkSites
       ? request.provider_arrived_at
         ? []
