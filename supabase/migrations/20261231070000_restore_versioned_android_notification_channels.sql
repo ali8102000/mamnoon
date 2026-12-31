@@ -98,8 +98,7 @@ BEGIN
   PERFORM public.process_mamnoon_push_outbox();
   RETURN NEW;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.enqueue_request_offer_push()
  RETURNS trigger
@@ -189,5 +188,4 @@ BEGIN
   PERFORM public.process_mamnoon_push_outbox();
   RETURN NEW;
 END;
-$function$
-
+$function$;
