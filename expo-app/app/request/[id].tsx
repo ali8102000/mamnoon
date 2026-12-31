@@ -86,7 +86,7 @@ function AnimatedSearchLens() {
   const sweepStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   return <View style={{ width: 88, height: 88, alignItems: "center", justifyContent: "center" }}>
-    <Animated.View style={[{ position: "absolute", width: 82, height: 82, borderRadius: 41, borderWidth: 1.5, borderColor: "#087A5B", backgroundColor: "#087A5B15" }, pulseStyle]} />
+    <Animated.View style={[{ position: "absolute", width: 48, height: 48, borderRadius: 41, borderWidth: 1.5, borderColor: "#087A5B", backgroundColor: "#087A5B15" }, pulseStyle]} />
     <View style={{ position: "absolute", width: 62, height: 62, borderRadius: 31, borderWidth: 1, borderColor: "#35B58A", backgroundColor: "#087A5B20" }} />
     <Animated.View style={[{ position: "absolute", width: 62, height: 62, alignItems: "center" }, sweepStyle]}><View style={{ width: 2, height: 30, borderRadius: 2, backgroundColor: "#065B45" }} /></Animated.View>
     <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", borderWidth: 3, borderColor: "#065B45", alignItems: "center", justifyContent: "center", elevation: 4 }}><Text style={{ fontSize: 23, color: "#064E3B" }}>⌕</Text></View>
@@ -371,7 +371,7 @@ function TaxiCarMarker({ coordinate, heading, imageSource }: { coordinate: Coord
   return (
     <Marker coordinate={coordinate} flat anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges>
       <Animated.View style={[{ width: 82, height: 82, alignItems: "center", justifyContent: "center" }, animatedStyle]}>
-        <Image source={imageSource ?? captainCar3d} resizeMode="contain" style={{ width: 82, height: 82 }} accessible accessibilityLabel="مركبة ممنون ثلاثية الأبعاد" />
+        <Image source={imageSource ?? captainCar3d} resizeMode="contain" style={{ width: 48, height: 48 }} accessible accessibilityLabel="مركبة ممنون ثلاثية الأبعاد" />
       </Animated.View>
     </Marker>
   );
@@ -1640,7 +1640,7 @@ export default function RequestDetail() {
       return;
     }
     // A short GPS/network gap should not erase the last confirmed road route.
-    if (!providerLiveLocation || !driverLocationFresh) {
+    if (!providerLiveLocation) {
       if (isCustomer && request?.type === "taxi" && request.status === "accepted") setDriverEtaMinutes(null);
       return;
     }
@@ -1657,7 +1657,9 @@ export default function RequestDetail() {
       : null;
     const destination = tripStarted
       ? { latitude: Number(request!.dest_lat), longitude: Number(request!.dest_lng) }
-      : serviceTarget ?? (isCustomer ? myLocation : otherLocation);
+      : serviceTarget ?? (request?.type === "taxi" && request.pickup_lat != null && request.pickup_lng != null
+        ? { latitude: Number(request.pickup_lat), longitude: Number(request.pickup_lng) }
+        : (isCustomer ? myLocation : otherLocation));
     const routeIntermediates = request?.type === "service" && hasServiceWorkSites
       ? request.provider_arrived_at
         ? []
@@ -2812,10 +2814,10 @@ export default function RequestDetail() {
                 <Circle center={{ latitude: request.pickup_lat, longitude: request.pickup_lng }} radius={2600} fillColor="#065B450A" strokeColor="#065B4555" strokeWidth={1} />
               </>
             )}
-            {visibleRoadRoute.points.length > 1 && (
+            {(visibleRoadRoute.points.length > 1 || (mapRouteOrigin && mapRouteTarget)) && (
               <>
                 <Polyline coordinates={visibleRoadRoute.points} strokeColor="#FFFFFF" strokeWidth={18} lineCap="round" lineJoin="round" />
-                <Polyline coordinates={visibleRoadRoute.points} strokeColor="#123BFA" strokeWidth={12} lineCap="round" lineJoin="round" />
+                <Polyline coordinates={visibleRoadRoute.points.length > 1 ? visibleRoadRoute.points : [mapRouteOrigin!, mapRouteTarget!]} strokeColor="#123BFA" strokeWidth={12} lineCap="round" lineJoin="round" />
                 {roadTrafficSegments.map((segment, index) => {
                   const segmentStart = Math.max(segment.startIndex, visibleRoadRoute.startIndex);
                   const segmentEnd = Math.min(segment.endIndex, roadRoutePoints.length);
@@ -3067,8 +3069,8 @@ export default function RequestDetail() {
         {!customerSearchScreen && (!acceptedMapMode || !trackingSheetHidden) && (
         <RNAnimated.ScrollView
           ref={scrollRef}
-          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, acceptedMapMode && { height: trackingSheetHeight, maxHeight: trackingSheetHeight, backgroundColor: isDarkTrackingTheme ? "#0E1824" : "#FCFEFF", borderColor: isDarkTrackingTheme ? "#2D3948" : "#E2E8F0", borderWidth: 1, borderTopLeftRadius: 26, borderTopRightRadius: 26, overflow: "hidden" }, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 12) : undefined }]}
-          contentContainerStyle={styles.requestScrollContent}
+          style={[styles.requestScroll, (acceptedMapMode || (searchingMapMode && request.type === "taxi" && request.vehicle_category === "large")) && styles.requestScrollOnMap, searchingMapMode && request.type === "taxi" && request.vehicle_category === "large" && styles.largeSearchScroll, acceptedMapMode && { height: trackingSheetHeight, maxHeight: trackingSheetHeight, backgroundColor: isDarkTrackingTheme ? "#0E1824" : "#FCFEFF", borderColor: isDarkTrackingTheme ? "#2D3948" : "#E2E8F0", borderWidth: 1, borderTopLeftRadius: 26, borderTopRightRadius: 26, overflow: "hidden" }, { bottom: (acceptedMapMode || searchingMapMode) ? Math.max(insets.bottom, 18) : undefined }]}
+          contentContainerStyle={[styles.requestScrollContent, (acceptedMapMode || searchingMapMode) && { paddingBottom: Math.max(insets.bottom, 18) + 18 }]}
           showsVerticalScrollIndicator
           keyboardShouldPersistTaps="handled"
           nestedScrollEnabled
@@ -3584,8 +3586,8 @@ export default function RequestDetail() {
                     </TouchableOpacity>
                   )
                 )}
-                <TouchableOpacity style={styles.actionBtn} onPress={startRide} disabled={transitionBusy}>
-                  <Text style={styles.actionBtnText}>{transitionBusy ? "جارٍ البدء..." : request.type === "taxi" ? (request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "بدأ صعود الركاب" : "بدأ التحميل") : "ركب الزبون") : "بدء تنفيذ الخدمة"}</Text>
+                <TouchableOpacity style={[styles.actionBtn, { backgroundColor: palette.success, borderColor: "#16A34A", borderWidth: 1 }]} onPress={startRide} disabled={transitionBusy} activeOpacity={0.82}>
+                  <Text style={styles.actionBtnText}>{transitionBusy ? "جارٍ البدء..." : "✓ "}{!transitionBusy && (request.type === "taxi" ? (request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "بدأ صعود الركاب" : "بدأ التحميل") : "ركب الزبون") : "بدء تنفيذ الخدمة")}</Text>
                 </TouchableOpacity>
               </>
           )}
@@ -4019,7 +4021,7 @@ const styles = StyleSheet.create({
   acceptedHint: { fontSize: 9, fontWeight: "800", color: palette.success, marginTop: 2 },
   personCard: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: palette.surface, borderRadius: radius.lg, padding: 15, marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderColor: palette.line },
   personCardCompact: { padding: 8, gap: 8, marginTop: 7 },
-  personAvatar: { width: 56, height: 56, borderRadius: 18, overflow: "hidden", backgroundColor: palette.brand, alignItems: "center", justifyContent: "center" },
+  personAvatar: { width: 48, height: 48, borderRadius: 18, overflow: "hidden", backgroundColor: palette.brand, alignItems: "center", justifyContent: "center" },
   personAvatarImage: { width: "100%", height: "100%" },
   personAvatarText: { color: palette.white, fontSize: 23, fontWeight: "900" },
   personName: { color: palette.ink, fontSize: 15, fontWeight: "900" },
@@ -4115,12 +4117,12 @@ largeOfferAcceptText: { color: palette.white, fontWeight: "900", fontSize: 13 },
   infoRow: { fontSize: 13, color: palette.muted, marginTop: 5 },
   requestAttachmentImage: { width: "100%", height: 240, alignSelf: "center", borderRadius: radius.md, backgroundColor: palette.surfaceSoft, borderWidth: 1, borderColor: palette.line },
   infoPrice: { fontSize: 18, fontWeight: "900", color: palette.brand, marginTop: 8 },
-  actionsRow: { flexDirection: "row", gap: 8, paddingHorizontal: 16, marginBottom: 8 },
-  actionBtn: { flex: 1, minHeight: 40, backgroundColor: palette.brand, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
+  actionsRow: { flexDirection: "row", gap: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12, marginBottom: 8 },
+  actionBtn: { flex: 1, minHeight: 68, backgroundColor: palette.brand, borderRadius: 22, paddingVertical: 17, paddingHorizontal: 20, alignItems: "center", justifyContent: "center", elevation: 3 },
   navigationButton: { minHeight: 45, marginHorizontal: 16, marginBottom: 10, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 16, backgroundColor: palette.brandSoft, borderWidth: 1, borderColor: palette.brand, alignItems: "center", justifyContent: "center" },
   navigationButtonText: { color: palette.brand, fontSize: 14, fontWeight: "900" },
   navigationButtonHint: { color: palette.muted, fontSize: 10, marginTop: 3 },
-  actionBtnText: { color: palette.white, fontSize: 14, fontWeight: "900" },
+  actionBtnText: { color: palette.white, fontSize: 17, lineHeight: 24, fontWeight: "900", textAlign: "center" },
   reportCard: { marginHorizontal: 16, marginBottom: 12, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: "#D6A936", backgroundColor: palette.surface },
   reportButton: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   reportButtonText: { color: "#9A6811", fontSize: 13, fontWeight: "900" },
