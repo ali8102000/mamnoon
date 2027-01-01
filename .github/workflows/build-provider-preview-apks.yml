@@ -196,7 +196,7 @@ jobs:
     name: Android 15 install and launch - ${{ matrix.variant }}
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -222,6 +222,8 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          emulator-boot-timeout: 1200
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: |
             set -euo pipefail
             APK="$(find ./apk -type f -name '*.apk' | head -n 1)"
