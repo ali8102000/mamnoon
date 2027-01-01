@@ -57,6 +57,8 @@ jobs:
         run: bun run test:fcm-config
       - name: Expo SDK dependency alignment
         run: bun run test:expo-sdk-alignment
+      - name: ZainCash app deep-link and callback regression checks
+        run: bun run test:zaincash-callback
       - name: Request loader safety regression checks
         run: bun run test:request-loader-safety
       - name: GPS fix selection regression checks
