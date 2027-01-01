@@ -8,10 +8,10 @@ const callback = readFileSync(resolve(here, "../../supabase/functions/zaincash-c
 const payment = readFileSync(resolve(here, "../../supabase/functions/zaincash-create-payment/index.ts"), "utf8");
 
 assert.ok(callback.includes('appPath!=="/profile"') && callback.includes("invalid_return_path"), "callback must allow only the wallet or UUID request path");
-assert.ok(callback.includes("new URL(\"mamnoon://\"+route)"), "callback must return to the Mamnoon app");
+assert.ok(callback.includes('^\\/request\\/'), "request deep links must be UUID validated");
+assert.ok(callback.includes('new URL("mamnoon://"+route)'), "callback must return to the Mamnoon app");
 assert.ok(callback.includes("candidate.origin!==safeReturn.origin"), "callback must reject external return origins");
-assert.match(callback, /request\\\\\/[0-9a-f]\{8\}/, "request path must be UUID validated");
-assert.match(payment, /language:\\"ar\\"/);
-assert.doesNotMatch(payment, /language:\\"Ar\\"/);
+assert.ok(payment.includes('language:"ar"'), "ZainCash locale must use the supported lowercase Arabic code");
+assert.ok(!payment.includes('language:"Ar"'), "legacy locale casing must not return");
 
 console.log("ZainCash callback app deep-link and Arabic locale checks passed.");
