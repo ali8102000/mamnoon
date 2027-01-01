@@ -60,9 +60,18 @@ Deno.serve(async(req:Request)=>{
   }
   const requestedReturn=(payment.metadata as any)?.returnUrl;
   const safeReturn=new URL(fallback);
-  const candidate=requestedReturn ? new URL(requestedReturn) : new URL("/home",fallback);
+  const candidate=requestedReturn ? new URL(requestedReturn) : new URL("/",fallback);
   if(candidate.origin!==safeReturn.origin) throw new Error("invalid_return_origin");
-  const finalUrl=candidate; finalUrl.searchParams.set("payment",finalStatus); finalUrl.searchParams.set("ref",reference);
+  // Redirect only into the Mamnoon app's wallet or a UUID-backed request route.
+  const appPath=candidate.pathname==="/" ? "/profile" : candidate.pathname;
+  if(appPath!=="/profile" && !/^\\/request\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(appPath)) {
+    throw new Error("invalid_return_path");
+  }
+  const route=appPath.replace(/^\\/+/, "");
+  const finalUrl=new URL("mamnoon://"+route);
+  candidate.searchParams.forEach((value,key)=>finalUrl.searchParams.set(key,value));
+  finalUrl.searchParams.set("payment",finalStatus);
+  finalUrl.searchParams.set("ref",reference);
   return Response.redirect(finalUrl.toString(),303);
  }catch(_error){
   const finalUrl=new URL("/home",fallback); finalUrl.searchParams.set("payment","pending");
