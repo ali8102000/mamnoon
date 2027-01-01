@@ -3528,6 +3528,9 @@ export default function RequestDetail() {
                     ? "موقعك وموقع الزبون ظاهران مباشرة"
                     : "بانتظار تحديث موقع الزبون"}
               </Text>}
+              {request.type === "taxi" && isCustomer && request.provider_arrived_at && (
+                <Text style={styles.trackingHint}>وصل الكابتن إلى نقطة الانطلاق</Text>
+              )}
             </View>
           )}
         {request.status === "accepted" &&
