@@ -15,6 +15,7 @@
     "test:parity": "bun run test:request-submission-lock && bun run test:location-fix && bun run test:zaincash-callback && node scripts/check-native-route-parity.mjs && node scripts/check-screen-parity.mjs && node scripts/check-offer-card-visual-parity.mjs",
     "test:visual-parity": "node scripts/compare-screen-captures.mjs",
     "test:customer-search-sheet": "node scripts/check-customer-search-sheet.mjs",
+    "test:service-map-diagnostic": "node scripts/check-service-map-diagnostic.mjs",
     "test:live-road-routing": "node scripts/check-live-road-routing.mjs",
     "test:animated-splash": "node scripts/check-animated-splash.mjs",
     "test:search-lens": "node scripts/check-search-lens-artwork.mjs",
