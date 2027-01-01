@@ -229,6 +229,35 @@ jobs:
           exit 1
         shell: bash
 
+      - name: Collect WorkManager and R8 release diagnostics
+        if: always()
+        working-directory: expo-app/android
+        run: |
+          set +e
+          OUT="$RUNNER_TEMP/workmanager-release-diagnostics"
+          mkdir -p "$OUT"
+          printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$OUT/build-context.txt"
+          for file in app/build/outputs/mapping/release/mapping.txt app/build/outputs/mapping/release/configuration.txt app/build/outputs/mapping/release/seeds.txt app/build/outputs/mapping/release/usage.txt; do
+            if [ -s "$file" ]; then cp "$file" "$OUT/"; else echo "NOT_FOUND: $file" >> "$OUT/missing-files.txt"; fi
+          done
+          find app/build/outputs -type f \( -iname '*manifest*' -o -iname '*mapping*' -o -iname '*configuration*' \) -print > "$OUT/release-output-index.txt"
+          find app/build/intermediates -type f -path '*merged_manifest*' -name AndroidManifest.xml -print -exec cp --parents {} "$OUT/" \; 2>/dev/null
+          ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --no-daemon > "$OUT/release-runtime-dependencies.txt" 2>&1
+          ./gradlew :app:dependencyInsight --dependency androidx.work --configuration releaseRuntimeClasspath --no-daemon > "$OUT/workmanager-dependency-insight.txt" 2>&1
+          ./gradlew :app:dependencyInsight --dependency androidx.room --configuration releaseRuntimeClasspath --no-daemon > "$OUT/room-dependency-insight.txt" 2>&1
+          grep -RInE 'androidx.startup.InitializationProvider|androidx.work.impl.WorkManagerInitializer|androidx.work.WorkManagerInitializer|androidx.work.impl.WorkDatabase' app/build/intermediates/merged_manifest "$OUT" 2>/dev/null > "$OUT/manifest-workmanager-matches.txt"
+          echo "Diagnostics collected; no app source or signing configuration changed."
+        shell: bash
+
+      - name: Upload WorkManager release diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mamnoon-workmanager-release-diagnostics
+          path: ${{ runner.temp }}/workmanager-release-diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Sign customer APK with official upload key
         working-directory: expo-app/android
         env:
