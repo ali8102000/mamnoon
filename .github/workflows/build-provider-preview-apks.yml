@@ -1,0 +1,252 @@
+name: Build provider preview APKs
+
+on:
+  push:
+    branches: [ci/three-provider-preview-apks]
+    paths:
+      - ".github/workflows/build-provider-preview-apks.yml"
+      - "expo-app/**"
+      - "config/public-backend.json"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-provider-preview-apks.yml"
+      - "expo-app/**"
+      - "config/public-backend.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provider-preview-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.variant }} preview APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: captain
+            package: com.mamnoon.captain
+          - variant: naql
+            package: com.mamnoon.naql
+          - variant: usta
+            package: com.mamnoon.usta
+    defaults:
+      run:
+        working-directory: expo-app
+    env:
+      MAMNOON_APP_VARIANT: ${{ matrix.variant }}
+      EAS_PROJECT_ID: a6c763c4-3a5c-4725-b370-81967e3c0aab
+      GOOGLE_SERVICES_FILE: ./google-services.json
+      EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK components
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
+          # sdkmanager may close stdin before yes exits; do not let pipefail treat that SIGPIPE as a license failure.
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+          # Reinstall the exact NDK revision requested by the generated React Native project.
+          rm -rf "$ANDROID_HOME/ndk/27.1.12297006"
+          "$SDKMANAGER" "ndk;27.1.12297006"
+          test -s "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
+          grep -F "Pkg.Revision = 27.1.12297006" "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
+
+      - name: Install locked dependencies
+        working-directory: .
+        run: bun install --frozen-lockfile
+
+      - name: Install Expo app dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Test build variant mapping
+        run: bun run test:app-build-variant
+
+      - name: Verify resolved app identity and Firebase registration
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_PUBLIC_GOOGLE_MAPS_API_KEY" || {
+            echo "::error::Missing EXPO_PUBLIC_GOOGLE_MAPS_API_KEY; no APK will be built without the configured map key."
+            exit 1
+          }
+          bunx expo config --json > "$RUNNER_TEMP/expo-config.json"
+          node <<'NODE'
+          const fs = require("node:fs");
+          const config = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/expo-config.json", "utf8"));
+          const expected = {
+            captain: { package: "com.mamnoon.captain", runtime: "driver" },
+            naql: { package: "com.mamnoon.naql", runtime: "large_driver" },
+            usta: { package: "com.mamnoon.usta", runtime: "worker" },
+          }[process.env.MAMNOON_APP_VARIANT];
+          if (!expected || config.android?.package !== expected.package ||
+              config.ios?.bundleIdentifier !== expected.package ||
+              config.extra?.appVariant !== expected.runtime) {
+            throw new Error("Expo build identity mismatch for " + process.env.MAMNOON_APP_VARIANT);
+          }
+          const firebase = JSON.parse(fs.readFileSync("google-services.json", "utf8"));
+          const packages = new Set((firebase.client ?? []).map(x =>
+            x.client_info?.android_client_info?.package_name
+          ));
+          if (firebase.project_info?.project_id !== "mamnoon-bbc0f" || !packages.has(expected.package)) {
+            throw new Error("Firebase Android client missing or project mismatch for " + expected.package);
+          }
+          console.log("Verified preview identity and Firebase client: " + expected.package);
+          NODE
+
+      - name: Verify app-specific role isolation
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const runtime = { captain: "driver", naql: "large_driver", usta: "worker" }[process.env.MAMNOON_APP_VARIANT];
+          const auth = fs.readFileSync("src/lib/auth-context.tsx", "utf8");
+          const index = fs.readFileSync("app/index.tsx", "utf8");
+          if (!auth.includes("filterRolesForApp") || !auth.includes("isRoleAllowedInApp") ||
+              !index.includes('APP_VARIANT === "' + runtime + '"')) {
+            throw new Error("Role isolation or startup route is missing for " + runtime);
+          }
+          console.log("Verified role isolation and onboarding route: " + runtime);
+          NODE
+
+      - name: Generate native Android project
+        env:
+          CI: "1"
+        run: bunx expo prebuild --platform android --no-install
+
+      - name: Build release APK
+        working-directory: expo-app/android
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew clean assembleRelease --no-daemon --stacktrace; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            echo "Gradle attempt $attempt failed; retrying after transient repository failure."
+            sleep 45
+          done
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          test -n "$APK" && test -s "$APK"
+          echo "Built APK: $APK"
+
+      - name: Sign preview APK with temporary CI-only key
+        working-directory: expo-app/android
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          KEYSTORE="$RUNNER_TEMP/mamnoon-preview.jks"
+          STORE_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$STORE_PASSWORD"
+          keytool -genkeypair -noprompt -v -keystore "$KEYSTORE" -storetype JKS \
+            -alias mamnoon-preview -keyalg RSA -keysize 2048 -validity 2 \
+            -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" \
+            -dname "CN=Mamnoon CI Preview, OU=Preview, O=Mamnoon, C=IQ"
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          test -n "$APK" && test -s "$APK"
+          "$BUILD_TOOLS/zipalign" -f -P 16 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-key-alias mamnoon-preview \
+            --ks-pass "pass:$STORE_PASSWORD" --key-pass "pass:$STORE_PASSWORD" \
+            --out "$RUNNER_TEMP/Mamnoon-${{ matrix.variant }}-PREVIEW.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$RUNNER_TEMP/Mamnoon-${{ matrix.variant }}-PREVIEW.apk"
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/Mamnoon-${{ matrix.variant }}-PREVIEW.apk" | \
+            grep -F "package: name='${{ matrix.package }}'"
+          mkdir -p app/build/outputs/apk/verified
+          cp "$RUNNER_TEMP/Mamnoon-${{ matrix.variant }}-PREVIEW.apk" app/build/outputs/apk/verified/
+
+      - name: Upload preview APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mamnoon-${{ matrix.variant }}-preview-apk
+          path: expo-app/android/app/build/outputs/apk/verified/Mamnoon-${{ matrix.variant }}-PREVIEW.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  emulator-smoke:
+    name: Android 15 install and launch - ${{ matrix.variant }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: captain
+            package: com.mamnoon.captain
+          - variant: naql
+            package: com.mamnoon.naql
+          - variant: usta
+            package: com.mamnoon.usta
+    steps:
+      - name: Download matching preview APK
+        uses: actions/download-artifact@v4
+        with:
+          name: mamnoon-${{ matrix.variant }}-preview-apk
+          path: ./apk
+
+      - name: Install, launch, and inspect on Android 15
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 1200
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: |
+            set -euo pipefail
+            APK="$(find ./apk -type f -name '*.apk' | head -n 1)"
+            test -s "$APK"
+            adb install "$APK"
+            adb logcat -c
+            adb shell monkey -p ${{ matrix.package }} 1
+            sleep 60
+            adb logcat -d -v threadtime > "$RUNNER_TEMP/${{ matrix.variant }}-logcat.txt"
+            if grep -E "FATAL EXCEPTION|Process: ${{ matrix.package }}.*has died|Fatal signal" "$RUNNER_TEMP/${{ matrix.variant }}-logcat.txt"; then
+              echo "::error::${{ matrix.variant }} preview crashed during cold launch"
+              exit 1
+            fi
+            adb shell dumpsys activity activities | grep -F "${{ matrix.package }}"
+            adb shell screencap -p /sdcard/mamnoon-preview.png
+            adb pull /sdcard/mamnoon-preview.png "$RUNNER_TEMP/${{ matrix.variant }}-preview.png"
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mamnoon-${{ matrix.variant }}-emulator-diagnostics
+          path: |
+            ${{ runner.temp }}/${{ matrix.variant }}-logcat.txt
+            ${{ runner.temp }}/${{ matrix.variant }}-preview.png
+          if-no-files-found: warn
+          retention-days: 7
