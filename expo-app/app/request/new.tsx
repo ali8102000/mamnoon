@@ -23,7 +23,7 @@ import {
   PanResponder,
   useWindowDimensions,
 } from "react-native";
-import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { SvgXml } from "react-native-svg";
@@ -323,6 +323,7 @@ export default function NewRequest() {
   const [activeRequestChoice, setActiveRequestChoice] = useState<"keep" | "cancel">("keep");
   const [activeRequestPromptVisible, setActiveRequestPromptVisible] = useState(false);
   const [routeKm, setRouteKm] = useState<number | null>(null);
+  const [routeCoordinates, setRouteCoordinates] = useState<Coordinates[]>([]);
   const [serverTaxiFare, setServerTaxiFare] = useState<number | null>(null);
   const [serverTaxiFares, setServerTaxiFares] = useState<Partial<Record<"economy" | "premium" | "luxury", number>>>({});
   const [routeDurationMin, setRouteDurationMin] = useState<number | null>(null);
@@ -476,10 +477,10 @@ export default function NewRequest() {
     setCouponPreview(null);
   }, [customerPrice, pricingMode, routeKm, tripType, extraMinutes, vehicleCat, selectedService, isTaxi, isLargeVehicle, isIntercity, urgencyEnabled]);
 
-  function moveMap(nextRegion: typeof region) {
+  function moveMap(nextRegion: typeof region, duration = 520) {
     regionRef.current = nextRegion;
     setRegion(nextRegion);
-    mapRef.current?.animateToRegion(nextRegion, 520);
+    mapRef.current?.animateToRegion(nextRegion, duration);
   }
 
   function handleMapReady() {
@@ -654,6 +655,7 @@ export default function NewRequest() {
   }, [pickupCoords?.latitude, pickupCoords?.longitude, isTaxi, selectedServiceId]);
   useEffect(() => {
     if (!pickupCoords || !destinationCoords || mapMode !== "destination" || !isTaxi || isLargeVehicle) {
+      setRouteCoordinates([]);
       setRouteKm(null);
       setRouteDurationMin(null);
       setRouteIsIntercity(false);
@@ -664,6 +666,7 @@ export default function NewRequest() {
 
     // Invalidate the previous quote immediately when either pin changes.
     // Never leave a stale route price tappable while the next route is loading.
+    setRouteCoordinates([]);
     setRouteKm(null);
     setServerTaxiFare(null);
     setServerTaxiFares({});
@@ -695,6 +698,17 @@ export default function NewRequest() {
         setPickupGovernorateKey(route.fromGovernorateKey);
         setDestinationGovernorateKey(route.toGovernorateKey);
         setRouteIsIntercity(Boolean(route.isIntercity));
+        const nextRouteCoordinates = Array.isArray(route.routePoints)
+          ? route.routePoints.flatMap((point: any) => {
+              const latitude = Number(point?.lat);
+              const longitude = Number(point?.lng);
+              return Number.isFinite(latitude) && Number.isFinite(longitude) &&
+                Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
+                ? [{ latitude, longitude }]
+                : [];
+            })
+          : [];
+        setRouteCoordinates(nextRouteCoordinates.length >= 2 ? nextRouteCoordinates : []);
         setRouteKm(route.distanceKm);
         setRouteDurationMin(route.durationMin);
         setServerTaxiFare(Number(route.priceEstimate));
@@ -713,6 +727,7 @@ export default function NewRequest() {
         }
       } catch (error) {
         if (!active) return;
+        setRouteCoordinates([]);
         setRouteKm(null);
         setRouteDurationMin(null);
         confirmDestinationPendingRef.current = false;
@@ -788,7 +803,7 @@ export default function NewRequest() {
           governorateKey: activeGovernorateKey,
         });
         if (active) {
-          const suggestions = (result.suggestions ?? []).slice(0, 30);
+          const suggestions = (result.suggestions ?? []).slice(0, 15);
           placeSearchCacheRef.current.set(cacheKey, suggestions);
           if (placeSearchCacheRef.current.size > 100) {
             const oldest = placeSearchCacheRef.current.keys().next().value;
@@ -804,7 +819,7 @@ export default function NewRequest() {
       } finally {
         if (active) setSearchingPlaces(false);
       }
-    }, 50);
+    }, 120);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -1054,7 +1069,7 @@ export default function NewRequest() {
       // Center the selection pin tightly on the chosen place for both pickup and destination.
       // The map camera moves to the exact resolved coordinates, not a text-only search result.
       const selectionZoom = 0.0015;
-      moveMap({ ...coords, latitudeDelta: selectionZoom, longitudeDelta: selectionZoom });
+      moveMap({ ...coords, latitudeDelta: selectionZoom, longitudeDelta: selectionZoom }, 280);
       setPlaceQuery("");
       setPlaceSuggestions([]);
       setServiceMapExpanded(false);
@@ -1468,6 +1483,9 @@ export default function NewRequest() {
             showsMyLocationButton={false}
             loadingEnabled
           >
+            {mapMode === "destination" && routeCoordinates.length > 1 && (
+              <Polyline coordinates={routeCoordinates} strokeColor="#0F9D75" strokeWidth={5} />
+            )}
             {mapMode === "destination" && pickupCoords && (
               <Marker coordinate={pickupCoords} title="نقطة الانطلاق" anchor={{ x: 0.5, y: 1 }}>
                 <MapCenterPin color="#1687F8" />
