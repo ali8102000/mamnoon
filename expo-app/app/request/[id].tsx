@@ -24,12 +24,14 @@ import {
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
 import { LinearGradient } from "expo-linear-gradient";
 import { SvgUri } from "react-native-svg";
-import Svg, { Circle as SvgCircle, Defs as SvgDefs, LinearGradient as SvgLinearGradient, Path as SvgPath, Rect as SvgRect, Stop as SvgStop } from "react-native-svg";
+import Svg, { Circle as SvgCircle, Path as SvgPath } from "react-native-svg";
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { getNotificationChannelId, loadNotificationPreferences } from "@/lib/notification-sound";
 import { supabase } from "@/lib/supabase";
+import { SlideToConfirm } from "@/components/trip-flow/slide-to-confirm";
+import { TripStepper } from "@/components/trip-flow/trip-stepper";
 import { useAuth } from "@/lib/auth-context";
 import service_build from "../../assets/services/build.jpg";
 import service_plaster from "../../assets/services/plaster.jpg";
@@ -61,7 +63,7 @@ import captainCar3d from "../../assets/markers/captain-car-3d.png";
 import ustaTechnician3d from "../../assets/markers/usta-technician-3d.png";
 import kiaCargo3d from "../../assets/markers/kia-cargo-3d.png";
 import kiaPassenger3d from "../../assets/markers/kia-passenger-iraqi-3d.png";
-import { TREASURE_MAP_IMAGE, SEARCH_LENS_IMAGE } from "../../assets/treasure-map-image";
+import { MamnoonSearchSheet } from "@/components/mamnoon-search";
 import { palette, radius } from "@/styles/theme";
 import { callMamnoonMapsApi } from "@/lib/maps-api";
 import { callMamnoonPhone } from "@/lib/contact-actions";
@@ -150,156 +152,6 @@ const SERVICE_IMAGES: Record<string, number> = {
   general: service_general,
 }
 
-function SearchingMapArtwork() {
-  const { width: windowWidth } = useWindowDimensions();
-  const sweep = useSharedValue(0);
-  const fogDrift = useSharedValue(0);
-
-  useEffect(() => {
-    sweep.value = withRepeat(
-      withTiming(1, { duration: 36000, easing: Easing.inOut(Easing.linear) }),
-      -1,
-      true,
-    );
-    fogDrift.value = withRepeat(
-      withTiming(1, { duration: 18000, easing: Easing.inOut(Easing.linear) }),
-      -1,
-      true,
-    );
-    return () => {
-      sweep.value = 0;
-      fogDrift.value = 0;
-    };
-  }, [fogDrift, sweep]);
-
-  const lensX = (progress: number) => {
-    "worklet";
-    return interpolate(progress, [0, 0.25, 0.5, 0.75, 1], [8, windowWidth - 94, windowWidth - 94, 8, 8]);
-  };
-  const lensY = (progress: number) => {
-    "worklet";
-    return interpolate(progress, [0, 0.25, 0.5, 0.75, 1], [8, 8, 154, 154, 8]);
-  };
-
-  const lensPositionStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: lensX(sweep.value) },
-      { translateY: lensY(sweep.value) },
-      { rotate: `${interpolate(sweep.value, [0, 1], [-7, 353]) + sweep.value * 360}deg` },
-    ],
-  }));
-
-  const fogDriftStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: interpolate(fogDrift.value, [0, 1], [-70, 35]) }],
-    opacity: interpolate(fogDrift.value, [0, 0.5, 1], [0.68, 0.82, 0.68]),
-  }));
-
-  const revealMapStyle = useAnimatedStyle(() => {
-    const x = lensX(sweep.value);
-    const y = lensY(sweep.value);
-    const zoom = 2.6;
-    return {
-      transform: [
-        { translateX: -x * (zoom - 1) },
-        { translateY: -y * (zoom - 1) },
-        { scale: zoom },
-      ],
-    };
-  });
-
-  return (
-    <View
-      style={{ width: "100%", height: 238, alignItems: "flex-start", justifyContent: "flex-start", overflow: "hidden", borderRadius: 18, backgroundColor: "#152B32" }}
-      accessibilityLabel="خريطة كنز واقعية يغطيها ضباب متحرك، والعدسة المكبرة تكشف الخريطة بوضوح"
-    >
-      <Image
-        source={{ uri: TREASURE_MAP_IMAGE }}
-        resizeMode="cover"
-        fadeDuration={0}
-        style={{ width: "100%", height: 238 }}
-        accessible
-        accessibilityLabel="خريطة الكنز بتفاصيلها الورقية"
-      />
-
-      {/* Soft moving mist sits above the map; the lens aperture is layered above it. */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          { position: "absolute", left: -70, top: 0, width: windowWidth + 140, height: 238, overflow: "hidden" },
-          fogDriftStyle,
-        ]}
-      >
-        <LinearGradient
-          colors={["rgba(220,232,235,0.10)", "rgba(232,239,239,0.70)", "rgba(205,220,224,0.18)"]}
-          start={{ x: 0, y: 0.2 }}
-          end={{ x: 1, y: 0.8 }}
-          style={{ position: "absolute", left: 0, top: 12, width: "100%", height: 118, borderRadius: 60 }}
-        />
-        <LinearGradient
-          colors={["rgba(245,247,244,0.05)", "rgba(231,238,238,0.76)", "rgba(213,225,227,0.12)"]}
-          start={{ x: 1, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={{ position: "absolute", left: 22, top: 82, width: "92%", height: 112, borderRadius: 56 }}
-        />
-        <LinearGradient
-          colors={["rgba(230,239,240,0.02)", "rgba(241,244,240,0.56)", "rgba(218,230,232,0.04)"]}
-          start={{ x: 0, y: 1 }}
-          end={{ x: 1, y: 0 }}
-          style={{ position: "absolute", left: 8, top: 154, width: "100%", height: 72, borderRadius: 36 }}
-        />
-      </Animated.View>
-
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          {
-            position: "absolute",
-            left: 0,
-            top: 0,
-            width: 84,
-            height: 84,
-            borderRadius: 42,
-            overflow: "hidden",
-            borderWidth: 1.5,
-            borderColor: "rgba(245,220,160,0.95)",
-            backgroundColor: "#FFFFFF",
-          },
-          lensPositionStyle,
-        ]}
-      >
-        <Animated.Image
-          source={{ uri: TREASURE_MAP_IMAGE }}
-          resizeMode="cover"
-          fadeDuration={0}
-          style={[{ width: windowWidth, height: 238 }, revealMapStyle]}
-        />
-        <Svg pointerEvents="none" width="100%" height="100%" viewBox="0 0 84 84" style={StyleSheet.absoluteFill}>
-          <SvgDefs>
-            <SvgLinearGradient id="treasureLensGlass" x1="0%" y1="0%" x2="100%" y2="100%">
-              <SvgStop offset="0%" stopColor="#FFFFFF" stopOpacity={0.34} />
-              <SvgStop offset="48%" stopColor="#DDF5FF" stopOpacity={0.04} />
-              <SvgStop offset="100%" stopColor="#FFFFFF" stopOpacity={0.22} />
-            </SvgLinearGradient>
-          </SvgDefs>
-          <SvgRect x="0" y="0" width="84" height="84" fill="url(#treasureLensGlass)" />
-          <SvgPath d="M8 19 Q22 3 43 7" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity={0.72} fill="none" />
-          <SvgPath d="M58 66 Q70 55 72 39" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" opacity={0.4} fill="none" />
-        </Svg>
-      </Animated.View>
-
-      <Animated.View pointerEvents="none" style={[{ position: "absolute", width: 94, height: 94, alignItems: "center", justifyContent: "center" }, lensPositionStyle]}>
-        <Image
-          source={{ uri: SEARCH_LENS_IMAGE }}
-          resizeMode="contain"
-          fadeDuration={0}
-          style={{ width: 94, height: 94 }}
-          accessible
-          accessibilityLabel="عدسة مكبرة واقعية تتحرك فوق الخريطة"
-        />
-      </Animated.View>
-    </View>
-  );
-}
 type Coordinates = { latitude: number; longitude: number; heading?: number | null; updatedAt?: string };
 
 function trimRoadRouteBehindProvider(route: Coordinates[], provider: Coordinates | null) {
@@ -363,6 +215,7 @@ type RequestRecord = {
   attachment_path?: string | null;
   created_at?: string;
   searching_started_at?: string | null;
+  staffing_search_paused_at?: string | null;
   provider_arrived_at?: string | null;
   cancellation_reason?: string | null;
   distance_km?: number | null;
@@ -547,45 +400,6 @@ export default function RequestDetail() {
   const [tripOptionsDraftRoundTrip, setTripOptionsDraftRoundTrip] = useState(false);
   const [tripOptionsDraftStopMinutes, setTripOptionsDraftStopMinutes] = useState<number | null>(null);
   const [tripOptionsDraftWorkHours, setTripOptionsDraftWorkHours] = useState<0.5 | 1 | 2 | null>(null);
-  const { height: windowHeight } = useWindowDimensions();
-  const [customerSearchSheetLevel, setCustomerSearchSheetLevel] = useState<"compact" | "default" | "expanded">("default");
-  const customerSearchSheetLevelRef = useRef<"compact" | "default" | "expanded">("default");
-  const customerSearchSheetExpanded = customerSearchSheetLevel !== "compact";
-  const customerSearchSheetProgress = useRef(new RNAnimated.Value(0.5)).current;
-  const setCustomerSearchSheet = useCallback((level: "compact" | "default" | "expanded") => {
-    customerSearchSheetLevelRef.current = level;
-    setCustomerSearchSheetLevel(level);
-    RNAnimated.spring(customerSearchSheetProgress, {
-      toValue: level === "compact" ? 0 : level === "default" ? 0.5 : 1,
-      useNativeDriver: false,
-      damping: 24,
-      stiffness: 190,
-      mass: 0.8,
-    }).start();
-  }, [customerSearchSheetProgress]);
-  const customerSearchSheetHeight = customerSearchSheetProgress.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: [
-      Math.min(windowHeight * 0.22, 190),
-      Math.min(windowHeight * 0.42, 430),
-      Math.min(windowHeight * 0.88, 820),
-    ],
-  });
-  const customerSearchPanResponder = useRef(PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_event, gesture) =>
-      Math.abs(gesture.dy) > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.15,
-    onMoveShouldSetPanResponder: (_event, gesture) =>
-      Math.abs(gesture.dy) > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.15,
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderRelease: (_event, gesture) => {
-      const currentLevel = customerSearchSheetLevelRef.current;
-      if (gesture.dy < -28) {
-        setCustomerSearchSheet(currentLevel === "compact" ? "default" : "expanded");
-      } else if (gesture.dy > 28) {
-        setCustomerSearchSheet(currentLevel === "expanded" ? "default" : "compact");
-      }
-    },
-  })).current;
   const trackingSheetPanResponder = useRef(PanResponder.create({
     // Claim vertical drags on the sheet handle before the parent ScrollView does.
     onMoveShouldSetPanResponderCapture: (_event, gesture) =>
@@ -886,11 +700,6 @@ export default function RequestDetail() {
     setTrackingSheetExpanded(true);
   }, [tripChangeProposal?.id, tripChangeProposal?.status, tripChangeProposal?.target_user, user?.id]);
 
-  useEffect(() => {
-    customerSearchSheetLevelRef.current = "default";
-    setCustomerSearchSheetLevel("default");
-    customerSearchSheetProgress.setValue(0.5);
-  }, [request?.id, customerSearchSheetProgress]);
   const providerLocationAgeMs = providerLiveLocation?.updatedAt
     ? freshnessClock - Date.parse(providerLiveLocation.updatedAt)
     : Number.POSITIVE_INFINITY;
@@ -2961,106 +2770,68 @@ export default function RequestDetail() {
                 <Text style={styles.customerSearchTopIcon}>⌕</Text>
               </View>
             </View>
-            <RNAnimated.View
-              {...customerSearchPanResponder.panHandlers}
-              style={[styles.customerSearchPanel, { height: customerSearchSheetHeight, bottom: Math.max(insets.bottom, 12) }]}
-              accessibilityLabel="لوحة البحث القابلة للسحب"
+            <MamnoonSearchSheet
+              resetKey={request.id}
+              active={!request.staffing_search_paused_at}
+              bottomOffset={Math.max(insets.bottom, 12)}
+              title={searchPanelTitle}
+              status={request.staffing_search_paused_at
+                ? "البحث متوقف مؤقتاً"
+                : nearbyProviderPins.length > 0
+                  ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر`
+                  : "جاري البحث ضمن محيط موقعك…"}
+              urgentLabel={urgencyBusy
+                ? "جارٍ تطبيق نسبة الاستعجال..."
+                : !urgencyAllowed
+                  ? "الاستعجال غير متاح حالياً"
+                  : Number(request.urgency_multiplier ?? 1) === 1
+                    ? "أنا مستعجل"
+                    : Number(request.urgency_multiplier ?? 1) === 2
+                      ? "زيادة الاستعجال"
+                      : "تم تفعيل الاستعجال"}
+              urgentDisabled={urgencyBusy || !urgencyAllowed || Number(request.urgency_multiplier ?? 1) >= 3}
+              onUrgent={handleRequestUrgencyPress}
+              cancelLabel={request.type === "taxi" && request.vehicle_category !== "large" ? "إلغاء الرحلة" : "إلغاء الطلب"}
+              onCancel={cancelRequest}
             >
-              <View
-                style={styles.customerSearchHandleArea}
-                accessibilityLabel={customerSearchSheetExpanded ? "اسحب للأسفل لعرض الخريطة" : "اسحب للأعلى لعرض تفاصيل الرحلة"}
-              >
-                <View style={styles.customerSearchHandle} />
-                <Text style={styles.customerSearchCollapsedHint}>
-                  {customerSearchSheetExpanded ? "اسحب للأسفل لتوسيع الخريطة" : "اسحب للأعلى لمواصفات الرحلة"}
-                </Text>
-              </View>
-              {!customerSearchSheetExpanded ? (
-                <View style={styles.customerSearchCollapsedRow}>
-                  <View style={styles.customerSearchCollapsedIcon}>
-                    <Text style={{ color: "#087653", fontSize: 22, fontWeight: "900" }}>⌕</Text>
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0, alignItems: "flex-end", gap: 3 }}>
-                    <Text numberOfLines={1} style={styles.customerSearchCollapsedTitle}>{searchPanelTitle}</Text>
-                    <Text numberOfLines={1} style={styles.customerSearchHint}>
-                      {nearbyProviderPins.length > 0
-                        ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر`
-                        : "جاري البحث عن مقدم خدمة قريب…"}
-                    </Text>
-                  </View>
-                  <Text style={{ color: "#087653", fontSize: 20, fontWeight: "900" }}>⌃</Text>
+              <Text style={styles.customerSearchSubtitle}>{searchPanelSubtitle}</Text>
+              <View style={styles.customerTripDetails}>
+                <Text style={styles.customerTripDetailsTitle}>مواصفات الرحلة</Text>
+                <View style={{ width: "100%", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: "#F2F7F5", marginBottom: 8 }}>
+                  <Text style={{ color: "#087653", fontSize: 11, fontWeight: "900", textAlign: "right" }}>رقم الرحلة: {request.request_code || request.id.slice(0, 8).toUpperCase()}</Text>
                 </View>
-              ) : (
-                <>
-                  <SearchingMapArtwork />
-                  <Text style={styles.customerSearchTitle}>{searchPanelTitle}</Text>
-                  <Text style={styles.customerSearchSubtitle}>{searchPanelSubtitle}</Text>
-                  <View style={styles.customerSearchProgressTrack}><View style={styles.customerSearchProgress} /></View>
-                  <Text style={styles.customerSearchHint}>
-                    {nearbyProviderPins.length > 0
-                      ? `تم رصد ${nearbyProviderPins.length} مقدم قريب · البحث مستمر حتى قبول الطلب`
-                      : "جاري البحث ضمن محيط موقعك…"}
-                  </Text>
-                  <TouchableOpacity
-                    activeOpacity={0.88}
-                    disabled={urgencyBusy || !urgencyAllowed || Number(request.urgency_multiplier ?? 1) >= 3}
-                    onPress={handleRequestUrgencyPress}
-                    style={[styles.customerUrgentButton, (urgencyBusy || !urgencyAllowed || Number(request.urgency_multiplier ?? 1) >= 3) && { opacity: 0.58 }]}
-                  >
-                    <Text style={styles.customerUrgentButtonText}>
-                      {urgencyBusy
-                        ? "جارٍ تطبيق نسبة الاستعجال..."
-                        : !urgencyAllowed
-                          ? "الاستعجال غير متاح حالياً"
-                          : Number(request.urgency_multiplier ?? 1) === 1
-                            ? "أنا مستعجل كثيراً"
-                            : Number(request.urgency_multiplier ?? 1) === 2
-                              ? "زيادة الاستعجال"
-                              : "تم تفعيل الاستعجال"}
-                    </Text>
-                  </TouchableOpacity>
-                  <View style={styles.customerTripDetails}>
-                    <Text style={styles.customerTripDetailsTitle}>مواصفات الرحلة</Text>
-                    <View style={{ width: "100%", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: "#F2F7F5", marginBottom: 8 }}>
-                      <Text style={{ color: "#087653", fontSize: 11, fontWeight: "900", textAlign: "right" }}>رقم الرحلة: {request.request_code || request.id.slice(0, 8).toUpperCase()}</Text>
-                    </View>
-                    <View style={styles.customerTripLocationRow}>
-                      <View style={[styles.customerTripDot, { backgroundColor: "#E87524" }]} />
-                      <Text style={styles.customerTripLocationText}>{request.pickup_text || "موقع الانطلاق المحدد"}</Text>
-                    </View>
-                    {!!request.dest_text && (
-                      <View style={styles.customerTripLocationRow}>
-                        <View style={[styles.customerTripDot, { backgroundColor: "#3157D5" }]} />
-                        <Text style={styles.customerTripLocationText}>{request.dest_text}</Text>
-                      </View>
+                <View style={styles.customerTripLocationRow}>
+                  <View style={[styles.customerTripDot, { backgroundColor: "#E87524" }]} />
+                  <Text style={styles.customerTripLocationText}>{request.pickup_text || "موقع الانطلاق المحدد"}</Text>
+                </View>
+                {!!request.dest_text && (
+                  <View style={styles.customerTripLocationRow}>
+                    <View style={[styles.customerTripDot, { backgroundColor: "#3157D5" }]} />
+                    <Text style={styles.customerTripLocationText}>{request.dest_text}</Text>
+                  </View>
+                )}
+                {(request.customer_payable ?? request.customer_price ?? request.price_estimate) != null && (
+                  <View style={{ alignItems: "flex-end", gap: 4 }}>
+                    {Number(request.coupon_discount ?? 0) > 0 && (
+                      <Text style={{ color: palette.muted, fontSize: 11, textDecorationLine: "line-through" }}>
+                        قبل الخصم: {Number(request.customer_price ?? request.price_estimate ?? 0).toLocaleString("ar-IQ")} د.ع
+                      </Text>
                     )}
-                    {(request.customer_payable ?? request.customer_price ?? request.price_estimate) != null && (
-                      <View style={{ alignItems: "flex-end", gap: 4 }}>
-                        {Number(request.coupon_discount ?? 0) > 0 && (
-                          <Text style={{ color: palette.muted, fontSize: 11, textDecorationLine: "line-through" }}>
-                            قبل الخصم: {Number(request.customer_price ?? request.price_estimate ?? 0).toLocaleString("ar-IQ")} د.ع
-                          </Text>
-                        )}
-                        <Text style={styles.customerTripPrice}>
-                          {Number(request.customer_payable ?? request.customer_price ?? request.price_estimate).toLocaleString("ar-IQ")} د.ع
-                        </Text>
-                        {Number(request.coupon_discount ?? 0) > 0 && (
-                          <Text style={{ color: "#087653", fontSize: 11, fontWeight: "900" }}>
-                            خصم ممنون: {Number(request.coupon_discount).toLocaleString("ar-IQ")} د.ع
-                          </Text>
-                        )}
-                      </View>
+                    <Text style={styles.customerTripPrice}>
+                      {Number(request.customer_payable ?? request.customer_price ?? request.price_estimate).toLocaleString("ar-IQ")} د.ع
+                    </Text>
+                    {Number(request.coupon_discount ?? 0) > 0 && (
+                      <Text style={{ color: "#087653", fontSize: 11, fontWeight: "900" }}>
+                        خصم ممنون: {Number(request.coupon_discount).toLocaleString("ar-IQ")} د.ع
+                      </Text>
                     )}
                   </View>
-                  <Text style={styles.customerTripSafetyNote}>
-                    قبل الركوب، تأكد مع السائق من تطابق مواصفات السيارة ومعلومات السائق. في حالة عدم تطابق المعلومات تواصل مع مركز الدعم.
-                  </Text>
-                  <TouchableOpacity onPress={() => setShowCancelSheet(true)} style={styles.customerCancelSearch}>
-                    <Text style={styles.customerCancelSearchText}>إلغاء الطلب</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </RNAnimated.View>
+                )}
+              </View>
+              <Text style={styles.customerTripSafetyNote}>
+                قبل الركوب، تأكد مع السائق من تطابق مواصفات السيارة ومعلومات السائق. في حالة عدم تطابق المعلومات تواصل مع مركز الدعم.
+              </Text>
+            </MamnoonSearchSheet>
           </>
         )}
         {acceptedMapMode && trackingSheetHidden && (
@@ -3115,6 +2886,7 @@ export default function RequestDetail() {
           keyboardShouldPersistTaps="handled"
           nestedScrollEnabled
         >
+          <TripStepper status={request.status} arrivedAt={request.provider_arrived_at} isService={request.type === "service"} />
         {acceptedMapMode && (
           <View style={[styles.expandedSheetHandle, { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14 }]} {...trackingSheetPanResponder.panHandlers}>
             <TouchableOpacity activeOpacity={0.85} onPress={() => { if (trackingSheetCompact) setTrackingSheetCompact(false); else setTrackingSheetExpanded((expanded) => !expanded); }} accessibilityRole="button" accessibilityLabel={trackingSheetCompact ? "إظهار تفاصيل التتبع" : trackingSheetExpanded ? "طي تفاصيل التتبع" : "توسيع تفاصيل التتبع"} style={{ flex: 1, alignItems: "center", justifyContent: "center", minHeight: 34 }}>
@@ -3601,15 +3373,11 @@ export default function RequestDetail() {
         )}
         <View style={styles.actionsRow}>
           {["pending", "searching"].includes(request.status) && canAccept && request.vehicle_category !== "large" && (
-            <TouchableOpacity style={styles.actionBtn} onPress={acceptRequest}>
-              <Text style={styles.actionBtnText}>قبول الطلب</Text>
-            </TouchableOpacity>
+            <SlideToConfirm label={"اسحب لقبول الطلب"} onConfirm={acceptRequest} />
           )}
           {request.status === "accepted" && isProvider &&
             !request.provider_arrived_at && (
-              <TouchableOpacity style={styles.actionBtn} onPress={markProviderArrived} disabled={transitionBusy}>
-                <Text style={styles.actionBtnText}>{transitionBusy ? "جارٍ التأكيد..." : request.type === "taxi" ? (request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "وصلت لنقطة انطلاق الركاب" : "وصلت لموقع التحميل") : "وصلت لمكان الانطلاق") : "وصلت للموقع"}</Text>
-              </TouchableOpacity>
+              <SlideToConfirm label={request.type === "taxi" ? "اسحب: وصلت لمكان الانطلاق" : "اسحب: وصلت للموقع"} onConfirm={markProviderArrived} busy={transitionBusy} color="#0B63CE" />
           )}
           {request.status === "accepted" && isProvider &&
             !!request.provider_arrived_at && (
@@ -3629,19 +3397,11 @@ export default function RequestDetail() {
                     </TouchableOpacity>
                   )
                 )}
-                <TouchableOpacity style={[styles.actionBtn, { backgroundColor: palette.success, borderColor: "#16A34A", borderWidth: 1 }]} onPress={startRide} disabled={transitionBusy} activeOpacity={0.82}>
-                  <Text style={styles.actionBtnText}>{transitionBusy ? "جارٍ البدء..." : "✓ "}{!transitionBusy && (request.type === "taxi" ? (request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "بدأ صعود الركاب" : "بدأ التحميل") : "ركب الزبون") : "بدء تنفيذ الخدمة")}</Text>
-                </TouchableOpacity>
+                <SlideToConfirm label={request.type === "taxi" ? "اسحب: ركب الزبون" : "اسحب لبدء الخدمة"} onConfirm={startRide} busy={transitionBusy} />
               </>
           )}
           {request.status === "in_progress" && isProvider && (
-            <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: palette.success }]}
-              onPress={completeRide}
-              disabled={transitionBusy}
-            >
-              <Text style={styles.actionBtnText}>{request.type === "taxi" && request.vehicle_category === "large" ? (request.vehicle_type === "kia_passenger" ? "تأكيد الوصول" : "تأكيد التسليم") : "تأكيد الإكمال"}</Text>
-            </TouchableOpacity>
+            <SlideToConfirm label={request.type === "taxi" ? "اسحب لإنهاء الرحلة" : "اسحب لإتمام الخدمة"} onConfirm={completeRide} busy={transitionBusy} color="#063D32" />
           )}
           <Modal
             visible={cashSettlementOpen && request.status === "in_progress" && isProvider}
@@ -4119,12 +3879,6 @@ const styles = StyleSheet.create({
   customerSearchTopTitle: { color: "#103C32", fontSize: 12, fontWeight: "900", textAlign: "right" },
   customerSearchTopSubtitle: { color: "#64748B", fontSize: 10, marginTop: 3, textAlign: "right" },
   customerSearchTopIcon: { color: "#087653", fontSize: 28, fontWeight: "900" },
-  customerSearchPanel: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "#FFFFFF", borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 8, paddingBottom: Platform.OS === "android" ? 24 : 30, alignItems: "center", zIndex: 40, elevation: 24, shadowColor: "#0F172A", shadowOpacity: 0.12, shadowRadius: 16, overflow: "hidden" },
-  customerSearchHandleArea: { width: "100%", alignItems: "center", minHeight: 28 },
-  customerSearchHandle: { width: 42, height: 5, borderRadius: 5, backgroundColor: "#CBD5E1", marginBottom: 4 },
-  customerSearchCollapsedRow: { width: "100%", flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 4, paddingBottom: 2 },
-  customerSearchCollapsedTitle: { color: "#102A43", fontSize: 13, fontWeight: "900", textAlign: "right" },
-  customerSearchCollapsedHint: { color: "#0D8060", fontSize: 10, fontWeight: "700", textAlign: "center", marginTop: 3 },
   customerTripDetails: { width: "100%", alignItems: "flex-end", gap: 12, marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: "#EEF1F4" },
   customerTripDetailsTitle: { color: "#263247", fontSize: 17, fontWeight: "800", textAlign: "right" },
   customerTripLocationRow: { width: "100%", flexDirection: "row-reverse", alignItems: "center", gap: 10 },
@@ -4132,17 +3886,7 @@ const styles = StyleSheet.create({
   customerTripLocationText: { flex: 1, color: "#737B88", fontSize: 13, textAlign: "right" },
   customerTripPrice: { color: "#737B88", fontSize: 16, fontWeight: "700", textAlign: "right" },
   customerTripSafetyNote: { width: "100%", color: "#737B88", fontSize: 13, lineHeight: 21, textAlign: "right", marginTop: 12 },
-  customerSearchCollapsedIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: "#EAF7F1", borderWidth: 1, borderColor: "#B8E4D2", alignItems: "center", justifyContent: "center" },
-  customerSearchCollapsedProgress: { width: "100%", alignItems: "center", paddingTop: 5 },
-  customerSearchTitle: { color: "#111827", fontSize: 25, fontWeight: "900", textAlign: "center", marginTop: 2 },
   customerSearchSubtitle: { color: "#64748B", fontSize: 13, lineHeight: 20, textAlign: "center", marginTop: 7, paddingHorizontal: 8 },
-  customerSearchProgressTrack: { width: "72%", height: 5, backgroundColor: "#E8F2EE", borderRadius: 8, marginTop: 18, overflow: "hidden" },
-  customerSearchProgress: { width: "42%", height: 5, backgroundColor: "#0D9B70", borderRadius: 8 },
-  customerSearchHint: { color: "#0D8060", fontSize: 12, fontWeight: "700", marginTop: 8 },
-  customerUrgentButton: { width: "100%", backgroundColor: "#063D32", borderRadius: 15, paddingVertical: 16, alignItems: "center", justifyContent: "center", marginTop: 18 },
-  customerUrgentButtonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "900" },
-  customerCancelSearch: { paddingVertical: 12, paddingHorizontal: 24, marginTop: 2 },
-  customerCancelSearchText: { color: "#64748B", fontSize: 13, fontWeight: "700" },
 largeOffersCard: { backgroundColor: palette.surface, borderRadius: 22, padding: 16, marginHorizontal: 16, marginTop: 14, borderWidth: 1, borderColor: palette.line, shadowColor: "#10243A", shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
 largeOffersTitle: { fontSize: 16, fontWeight: "900", color: palette.ink, marginBottom: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: palette.line, textAlign: "right" },
 largeOffersEmpty: { fontSize: 12, lineHeight: 19, color: palette.muted, textAlign: "right", marginBottom: 8 },

@@ -33,6 +33,8 @@ jobs:
           bun install --frozen-lockfile
       - name: Customer search sheet and Google Maps renderer regression checks
         run: bun run test:customer-search-sheet
+      - name: Check search sheet states and lens artwork
+        run: bun run test:search-lens && bun run test:search-sheet-state
       - name: Customer trip privacy and branding regression checks
         run: bun run test:customer-trip-privacy-brand
       - name: Urgency admin-pricing regression checks

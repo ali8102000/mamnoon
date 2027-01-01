@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 const source = readFileSync(new URL("../app/request/[id].tsx", import.meta.url), "utf8");
 
-assert.match(source, /onPress=\{handleRequestUrgencyPress\}/, "The customer urgent button must invoke the pricing-aware urgency handler.");
+assert.match(source, /onUrgent=\{handleRequestUrgencyPress\}/, "The customer urgent button must invoke the pricing-aware urgency handler.");
 assert.match(source, /applyRequestUrgency\(2\)/, "The first urgency action must apply the first admin-configured tier.");
 assert.match(source, /applyRequestUrgency\(3\)/, "The second urgency action must apply the higher tier only after consent.");
 assert.match(source, /تأكيد تعديل الأجرة/, "The second urgency increase must request explicit customer confirmation.");
@@ -27,9 +27,9 @@ const handler = source.slice(handlerStart, handlerEnd);
 assert.match(handler, /\["pending",\s*"searching"\]/, "Price changes are allowed only while the request is searching.");
 assert.match(handler, /if \(error\) throw error/, "RPC errors must prevent false success.");
 
-const urgentButtonStart = source.indexOf('disabled={urgencyBusy || !urgencyAllowed');
+const urgentButtonStart = source.indexOf('urgentDisabled={urgencyBusy || !urgencyAllowed');
 assert.notEqual(urgentButtonStart, -1, "Urgency must be disabled when the admin setting is unavailable.");
-const urgentButtonEnd = source.indexOf("</TouchableOpacity>", urgentButtonStart);
+const urgentButtonEnd = source.indexOf("</MamnoonSearchSheet>", urgentButtonStart);
 const urgentButton = source.slice(urgentButtonStart, urgentButtonEnd);
 assert.doesNotMatch(urgentButton, /\.update\(\{\s*\[urgencyField\]: true/, "The urgent button must not merely toggle a boolean without applying admin pricing.");
 
