@@ -196,7 +196,7 @@ jobs:
     name: Android 15 install and launch - ${{ matrix.variant }}
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
