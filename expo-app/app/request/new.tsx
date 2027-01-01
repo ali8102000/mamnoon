@@ -674,6 +674,10 @@ export default function NewRequest() {
       setRouteLoading(false);
       return;
     }
+    if (!isAppActive) {
+      setRouteLoading(false);
+      return;
+    }
 
     // Invalidate the previous quote immediately when either pin changes.
     // Never leave a stale route price tappable while the next route is loading.
@@ -755,7 +759,7 @@ export default function NewRequest() {
       active = false;
       clearTimeout(timer);
     };
-  }, [pickupCoords, destinationCoords, mapMode, isTaxi, isLargeVehicle, vehicleCat, tripType, extraMinutes, urgencyEnabled, routeRetry]);
+  }, [pickupCoords, destinationCoords, mapMode, isTaxi, isLargeVehicle, vehicleCat, tripType, extraMinutes, urgencyEnabled, routeRetry, isAppActive]);
 
   useEffect(() => {
     if (!isTaxi || isLargeVehicle || !pickupGovernorateKey) return;
