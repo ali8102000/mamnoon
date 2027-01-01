@@ -1,0 +1,71 @@
+name: Free isolated k6 load test
+
+on:
+  push:
+    branches: [test/free-k6-load]
+    paths:
+      - ".github/workflows/free-k6-load-test.yml"
+      - "tests/load/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/free-k6-load-test.yml"
+      - "tests/load/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mamnoon-free-k6-load-test
+  cancel-in-progress: false
+
+jobs:
+  isolated-load-test:
+    name: Synthetic load test (localhost only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "26"
+
+      - name: Verify mock API lifecycle
+        run: node --test tests/load/mock-api.test.mjs
+
+      - name: Start isolated mock API
+        run: |
+          node tests/load/mock-api.mjs > /tmp/mamnoon-mock-api.log 2>&1 &
+          echo $! > /tmp/mamnoon-mock-api.pid
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:8787/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/mamnoon-mock-api.log
+          exit 1
+
+      - name: Install k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Run staged synthetic load
+        run: |
+          k6 run --summary-export=load-test-summary.json tests/load/mamnoon-load.js
+          curl --fail --silent http://127.0.0.1:8787/metrics > mock-api-metrics.json
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mamnoon-free-k6-report
+          path: |
+            load-test-summary.json
+            mock-api-metrics.json
+            /tmp/mamnoon-mock-api.log
+          if-no-files-found: warn
+          retention-days: 7
