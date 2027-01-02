@@ -159,7 +159,7 @@ async function route(from:Point,to:Point,admin:any,intermediates:Point[] = []) {
     body:JSON.stringify({
       origin:{location:{latLng:{latitude:from.lat,longitude:from.lng}}},
       destination:{location:{latLng:{latitude:to.lat,longitude:to.lng}}},
-      travelMode:"DRIVE",routingPreference:"TRAFFIC_AWARE_OPTIMAL",
+      travelMode:"DRIVE",routingPreference:"TRAFFIC_AWARE",
       departureTime:new Date().toISOString(),computeAlternativeRoutes:false,
       languageCode:"ar",units:"METRIC",
       ...(intermediates.length ? {intermediates:intermediates.map((point)=>({location:{latLng:{latitude:point.lat,longitude:point.lng}}}))} : {})
