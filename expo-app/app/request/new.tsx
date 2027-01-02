@@ -299,9 +299,8 @@ export default function NewRequest() {
   const outsideGovernoratePromptShownRef = useRef(false);
   const nearbySelectionRef = useRef(0);
   const placeSelectionRef = useRef(0);
+  const latestPickupRef = useRef<Coordinates | null>(null);
   const reverseGeocodeRequestRef = useRef(0);
-  const [confirmDestinationPending, setConfirmDestinationPending] = useState(false);
-  const confirmDestinationPendingRef = useRef(false);
   useEffect(() => { if (pickupGovernorateKey) void SecureStore.setItemAsync("mamnoon_governorate", pickupGovernorateKey).catch(() => {}); }, [pickupGovernorateKey]);
   const [region, setRegion] = useState(IRAQ_REGION);
   const [nearbyDrivers, setNearbyDrivers] = useState<Array<{ pin_id: string; lat: number; lng: number; heading: number | null }>>([]);
@@ -732,21 +731,11 @@ export default function NewRequest() {
         setServerTaxiFares(route.categoryPrices && typeof route.categoryPrices === "object"
           ? route.categoryPrices
           : { [vehicleCat]: Number(route.priceEstimate) });
-        // If the user tapped confirm while the authoritative quote was loading,
-        // complete the confirmation immediately when that quote arrives.
-        if (confirmDestinationPendingRef.current) {
-          confirmDestinationPendingRef.current = false;
-        setConfirmDestinationPending(false);
-          destinationBackArmedRef.current = false;
-        setDestinationConfirmed(true);
-        }
       } catch (error) {
         if (!active) return;
         setRouteCoordinates([]);
         setRouteKm(null);
         setRouteDurationMin(null);
-        confirmDestinationPendingRef.current = false;
-        setConfirmDestinationPending(false);
         const warning = error instanceof Error ? error.message : "تعذّر حساب مسافة الطريق.";
         setRouteError(warning.includes("سنصل إليك قريباً")
           ? warning
@@ -759,7 +748,7 @@ export default function NewRequest() {
       active = false;
       clearTimeout(timer);
     };
-  }, [pickupCoords, destinationCoords, mapMode, isTaxi, isLargeVehicle, vehicleCat, tripType, extraMinutes, urgencyEnabled, routeRetry, isAppActive]);
+  }, [pickupCoords, destinationCoords, mapMode, isTaxi, isLargeVehicle, tripType, extraMinutes, urgencyEnabled, routeRetry, isAppActive]);
 
   useEffect(() => {
     if (!isTaxi || isLargeVehicle || !pickupGovernorateKey) return;
@@ -803,8 +792,14 @@ export default function NewRequest() {
       setPlaceSearchError(null);
       return () => { active = false; };
     }
-    // Keep old results non-selectable while the new query is loading.
-    setPlaceSuggestions([]);
+    // Show matches from an earlier, shorter search at once. Only results that
+    // still contain the new text stay, so nothing unrelated is selectable.
+    const typed = cacheKey.slice(cacheKey.indexOf("|") + 1);
+    const earlierKey = [...placeSearchCacheRef.current.keys()]
+      .filter((key) => cacheKey.startsWith(key))
+      .sort((left, right) => right.length - left.length)[0];
+    setPlaceSuggestions((earlierKey ? placeSearchCacheRef.current.get(earlierKey)! : []).filter((item) =>
+      `${item.text} ${item.address ?? ""}`.normalize("NFKC").toLocaleLowerCase("ar").includes(typed)));
     setSearchingPlaces(true);
     setPlaceSearchError(null);
     const timer = setTimeout(async () => {
@@ -834,7 +829,7 @@ export default function NewRequest() {
       } finally {
         if (active) setSearchingPlaces(false);
       }
-    }, 120);
+    }, 70);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -1124,30 +1119,39 @@ export default function NewRequest() {
       Alert.alert("حدد موقع الانطلاق", "حرّك الخريطة إلى موقعك أو استخدم البحث عن مكان.");
       return;
     }
-    try {
-      const governorateKey = await resolveGovernorate(pickupCoords);
-      setPickupGovernorateKey(governorateKey);
-      setPickupConfirmed(true);
-      if (isLargeVehicle) {
-        destinationBackArmedRef.current = false;
-        setDestinationConfirmed(true);
-        return;
-      }
-      destinationBackArmedRef.current = false;
+    const coords = pickupCoords;
+    // Move on right away with a provisional key, then correct it from the exact polygon check.
+    const provisionalKey = pickupGovernorateKey ?? nearestGovernorateKey(coords);
+    latestPickupRef.current = coords;
+    setPickupGovernorateKey(provisionalKey);
+    setPickupConfirmed(true);
+    destinationBackArmedRef.current = false;
+    if (isLargeVehicle) {
+      setDestinationConfirmed(true);
+    } else {
       setMapMode("destination");
       setDestinationConfirmed(false);
       setDestinationCoords(null);
       setDestination("");
-      setDestinationGovernorateKey(governorateKey);
+      setDestinationGovernorateKey(provisionalKey);
       // Keep the selected pickup, but zoom in closer for precise destination picking.
-      moveMap({ ...pickupCoords, latitudeDelta: 0.0025, longitudeDelta: 0.0025 });
+      moveMap({ ...coords, latitudeDelta: 0.0025, longitudeDelta: 0.0025 });
       outsideGovernoratePromptShownRef.current = false;
       setRouteKm(null);
       setRouteDurationMin(null);
       setRouteError(null);
-    } catch (error) {
-      Alert.alert("الموقع غير صالح", error instanceof Error ? error.message : "اختر موقعاً داخل العراق.");
     }
+    void resolveGovernorate(coords).then((governorateKey) => {
+      if (latestPickupRef.current !== coords) return;
+      setPickupGovernorateKey(governorateKey);
+      setDestinationGovernorateKey((current) => current === provisionalKey ? governorateKey : current);
+    }).catch((error) => {
+      if (latestPickupRef.current !== coords) return;
+      setPickupConfirmed(false);
+      setDestinationConfirmed(false);
+      setMapMode("pickup");
+      Alert.alert("الموقع غير صالح", error instanceof Error ? error.message : "اختر موقعاً داخل العراق.");
+    });
   }
 
   async function confirmServicePickup() {
@@ -1177,18 +1181,10 @@ export default function NewRequest() {
       Alert.alert("تعذّر تأكيد الطريق", routeError);
       return;
     }
-    if (routeLoading || routeKm === null || !pickupGovernorateKey || !destinationGovernorateKey) {
-      // Accept the tap immediately; the quote is already running in parallel.
-      // Auto-advance as soon as the validated route and fare return.
-      confirmDestinationPendingRef.current = true;
-      setConfirmDestinationPending(true);
-      return;
-    }
-    confirmDestinationPendingRef.current = false;
-        setConfirmDestinationPending(false);
+    // Open the fare screen at once. The quote is already running, and the
+    // request button stays disabled until the verified price arrives.
     destinationBackArmedRef.current = false;
-    destinationBackArmedRef.current = false;
-        setDestinationConfirmed(true);
+    setDestinationConfirmed(true);
   }
 
   async function submit(skipActiveRequestPrompt = false) {
@@ -1269,7 +1265,8 @@ export default function NewRequest() {
           return;
         }
       }
-      const effectivePickupGovernorateKey = pickupGovernorateKey || await resolveGovernorate(pickupCoords);
+      // A large-vehicle pickup key may still be the provisional one, so check it exactly.
+      const effectivePickupGovernorateKey = (!isLargeVehicle && pickupGovernorateKey) || await resolveGovernorate(pickupCoords);
       await SecureStore.setItemAsync("mamnoon_governorate", effectivePickupGovernorateKey).catch(() => {});
       if (isTaxi && !isLargeVehicle && (routeKm === null || serverTaxiFare === null)) {
         throw new Error("لم يصل تسعير موثوق من الخادم. أعد المحاولة.");
@@ -1694,12 +1691,12 @@ export default function NewRequest() {
                 )}
                 <TouchableOpacity
                   testID={mapMode === "pickup" ? "mamnoon-confirm-pickup" : "mamnoon-calculate-fare"}
-                  style={[styles.taxiPrimaryButton, mapMode === "destination" && styles.taxiDestinationButton, (mapMode === "pickup" ? !pickupCoords : !destinationCoords || !!routeError || confirmDestinationPending) && styles.taxiButtonDisabled]}
-                  disabled={mapMode === "pickup" ? !pickupCoords : !destinationCoords || !!routeError || confirmDestinationPending}
+                  style={[styles.taxiPrimaryButton, mapMode === "destination" && styles.taxiDestinationButton, (mapMode === "pickup" ? !pickupCoords : !destinationCoords || !!routeError) && styles.taxiButtonDisabled]}
+                  disabled={mapMode === "pickup" ? !pickupCoords : !destinationCoords || !!routeError}
                   onPress={mapMode === "pickup" ? confirmPickupStep : confirmDestinationStep}
                 >
                   <Text style={styles.taxiPrimaryButtonText}>
-                    {mapMode === "pickup" ? "تأكيد الانطلاق" : confirmDestinationPending || routeLoading ? "جارٍ تجهيز الوجهة..." : "تحديد الوجهة"}
+                    {mapMode === "pickup" ? "تأكيد الانطلاق" : "تحديد الوجهة"}
                   </Text>
                   <View style={styles.taxiPrimaryArrow}>
                     <Svg width={18} height={18} viewBox="0 0 24 24">
